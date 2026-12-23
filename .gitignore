@@ -1,0 +1,6 @@
+target/
+*.log
+dist/
+app/CarsVIMod.exe
+app/data/
+app/package/

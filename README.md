@@ -1,0 +1,466 @@
+<p align="center"><img src="app/CarsVIMod.png" width="96" alt="CarsVIMod"></p>
+
+<h1 align="center">CarsVIMod</h1>
+<p align="center">By Lqpv</p>
+
+[العربية](#العربية) | [English](#english)
+
+<div dir="rtl">
+
+## العربية
+
+مود واحد وبرنامج واحد للسيارات في اللعبة (GTA VI، نسخة إكس بوكس **1.0.2.1**) على **كل لانشرات اللعبة** من عائلة larp
+(larp وكل اللي مبني عليه، مهما كان اسمه). يجمع اللي كان في مودين: **ManualVI** (القير العادي والكراج والعداد) و **Czft**
+(تركيب سياراتك الخاصة في اللعبة). المود ما يعتمد على اسم اللانشر: يتعرف عليه من طريقة شغله.
+
+- **المود** `CarsVIMod.dll`: ينحط في مجلد `mods` حق اللانشر. فيه القير العادي بست سرعات، وتعديلات القيادة، وخيارات الكراج،
+  وعداد القير، وهو اللي يحمّل سياراتك المركّبة. كل خياراته في منيو واحد داخل اللعبة.
+- **البرنامج** `CarsVIMod.exe`: يثبّت المود ويحدّثه، وفيه إعدادات العداد، و**الورشة**: محرر واحد للتلبيسات وملصقات الزجاج وتركيب السيارات.
+
+اللي عنده ManualVI أو Czft من قبل: التثبيت يشيل `manual6.dll` و `carloader.dll` القديمين وينقل سياراتك المركّبة لمكانها
+الجديد (`mods\CarsVIMod\cars`)، وإعداداتك وتلبيساتك وملصقاتك تبقى.
+
+### المطلوب
+
+- ويندوز 10 أو 11.
+- لانشر للعبة يحمّل المودات من مجلد `mods`.
+- لتركيب السيارات وللتلبيسات: **ملفات اللعبة** (المجلد اللي فيه `levels.rpf`). البرنامج يقرا منها وما ينشر منها شي.
+
+### التثبيت
+
+1. سكّر اللعبة.
+2. نزّل **`CarsVIMod.exe`** من صفحة الإصدارات (Releases) وشغّله واضغط "ثبّت المود". يدوّر على مجلد اللانشر بنفسه (أو اختره من
+   "تغيير المجلد": المجلد اللي فيه برنامج اللانشر أو فيه `bin` ومجلد `mods`). ينزّل المود من GitHub ويتأكد إنه نفس اللي
+   في GitHub (SHA-256).
+3. أو بدون البرنامج: نزّل ملف `CarsVIMod-v….zip` وفكّه، وشغّل **`Install-CarsVIMod.cmd`**، وللإزالة **`Uninstall-CarsVIMod.cmd`**
+   (سياراتك المركّبة تبقى).
+
+كل ما تفتح البرنامج يتحقق إذا فيه نسخة جديدة من المود أو منه هو، وإذا فيه يحدّث بضغطة. وصفحة **التحديثات** فيها وش الجديد.
+
+إذا ويندوز طلع لك "Windows protected your PC" اضغط **More info** وبعدها **Run anyway** (البرنامج مو موقّع).
+
+### البرنامج
+
+- **الرئيسية**: تثبيت المود وتحديثه وحذفه، ومجلد اللانشر، والسجل.
+- **المميزات**: معاينة لمنيو المود مثل ما يطلع في اللعبة. حرّك الماوس على الصفوف واقرا شرح كل خيار، واضغط عليه تجربه. معاينة بس، ما تغيّر شي في لعبتك.
+- **العداد**: شكل عداد القير (عدادين، دائري، رقمي، رياضي، بسيط) ولونه (6 ألوان) وحجمه ووضوحه، وتسحبه لأي مكان في الشاشة.
+  التغيير ينحفظ على طول، وإذا اللعبة شغالة يتغير فيها خلال ثانية.
+- **الورشة**: محرر واحد فيه أربع أقسام من فوق:
+  - **تلبيسة**: تلبيسة (livery) كاملة لسيارتك على مجسمها 3D، سواء من سيارات اللعبة أو من اللي ركّبتها أنت. اختر السيارة من
+    الخانة فوق، لفّها بالماوس، وأضف صورك ونصوصك وأشكال جاهزة من عمود الأدوات، ورتّبها من لوحة الطبقات. فيه رجوع وتقديم
+    (Ctrl+Z و Ctrl+Y) والتصميم ينحفظ بعناصره. في اللعبة: الكراج ← Cosmetics ← Willie's Creations ← My Livery.
+  - **ملصقات**: ملصق للزجاج الأمامي ولين 6 للخلفي، صورة أو نص (عربي أو إنجليزي). والسيارة مفتوحة يطلع الملصق على زجاجها
+    في المعاينة (مكانه فيها تقريبي). في اللعبة: الكراج ← Cosmetics ← Decals ← Front Window Custom أو Rear Window Custom.
+  - **تركيب**: تحوّل ملف موتر إلى سيارة في اللعبة بثلاث خطوات (تحت).
+  - **سياراتي**: السيارات اللي ركّبتها، تعدّلها أو تحذفها.
+- **التحديثات**: وش تغيّر في كل نسخة.
+
+التلبيسات والملصقات تبان في اللعبة بعد ما تشغّلها من جديد.
+
+### تركيب سيارة
+
+**الصيغ:** glb أو gltf أو obj (اللي يطلع من بلندر أو أي برنامج ثلاثي الأبعاد)، أو سيارة بصيغ GTA V: ملف `yft` (والأحسن
+`اسم_hi.yft`) ومعه ملف `ytd` جنبه (منه تنتقل صور الموتر)، أو ملف `dlc.rpf` مفتوح (مو مشفّر). **ما يحتاج بلندر ولا أي
+برنامج ثاني.** استخدم ملف يحق لك تستخدمه.
+
+1. **الموتر**: اسحب الملف على النافذة أو اضغط على المربع وتختاره.
+2. **سيارة اللعبة**: اختر السيارة اللي موترك ياخذ منها المكينة والعجلات والصوت. الأنسب لمقاس موترك فوق، وعليها علامة:
+   أخضر تناسب، أصفر عليها ملاحظة، أحمر ما تناسب.
+3. **ركّب**: اضغط «حوّل وركّب». مع خيار **«سيارة جديدة»** موترك ينضاف للعبة كسيارة مستقلة باسمها وسيارة اللعبة تبقى مثل
+   ما هي، وبدونه ياخذ مكان سيارة اللعبة.
+
+الباقي اختياري تحت **«تعديلات إضافية»**: المقاس والاتجاه، مكان لوحة الأرقام، التصادم، قطع سيارة اللعبة، أجزاء الموتر،
+الأنوار، والفحص.
+
+**في اللعبة:** افتح منيو المود (R1 + ← أو Home) وأول صف فيه **«سياراتي المركّبة»**: اختر السيارة وتطلع وأنت راكبها.
+
+**وش يسوي من نفسه:** يلقى عجلات الموتر ويشيلها (اللعبة تركّب عجلاتها)، يعرف وحدة القياس والاتجاه، يخلي الموتر على مقاسه
+الحقيقي وينقل عجلات سيارة اللعبة لمكانها فيه، يوزع القطع (صبغ يتلون من الكراج، بلاستيك، زجاج، أنوار، داخلية)، يخلي
+الأبواب والكبوت والشنطة تتحرك على مفاصلها، ويربط البدي بقفص الصدمة عشان ينعفس مثل سيارات اللعبة.
+
+**الحدود:**
+- القيادة والصوت والعجلات تبقى حقت سيارة اللعبة اللي اخترتها، فاختر سيارة قريبة من حجم موترك.
+- صور الموتر تنتقل من سيارات GTA V بس (ملفات glb و gltf و obj تطلع بألوانها). وصور كل سيارة مركّبة تاخذ مكان صورة تلبيسة
+  وحدة من تلبيسات اللعبة (فيه 24 مكان).
+- الأنوار، ونزول زجاج الأبواب، وتعديلات الكراج على السيارات المركّبة لسا تتحسن وما تضبط على كل موتر.
+- الدراجات مو من ضمنها.
+- للمتقدمين: فيه خيار في إعدادات التركيب (الترس) يكتب السيارة داخل ملف اللعبة نفسه مع حفظ نسخة لترجيعه. فيه احتمال يخرب
+  ملف اللعبة، فخل عندك نسخة من ملفات اللعبة قبل ما تستخدمه.
+- ملفات الشغل والإعدادات في مجلد `data` جنب البرنامج. إذا صار خطأ، التفاصيل في `data\last-run.log`.
+
+### الأزرار
+
+| إكس بوكس | بلايستيشن | الوظيفة |
+|---|---|---|
+| B + X مع بعض | دائرة + مربع مع بعض | تشغيل وإطفاء القير العادي |
+| B | دائرة | قير لفوق |
+| X | مربع | قير لتحت |
+| LB | L1 | الكلتش |
+| RB + ← | R1 + ← | المنيو داخل اللعبة (أو Home في الكيبورد) |
+
+يشتغل مع يد إكس بوكس، ومع يد DualSense و DualShock 4 (سلك أو بلوتوث)، ومع أي يد يقراها اللانشر عن طريق SDL.
+
+### المنيو داخل اللعبة
+
+R1 + ← أو Home. كل خيارات المود فيه:
+
+- **السيارات**: سياراتي المركّبة.
+- **القيادة**: نوع الدفع، القير العادي، التبديل السريع، التحكم بالجر (TC)، لانش كنترول، مساعد التفحيط للخلف.
+- **الكراج**: قائمة تعديل الكراج (تفتح الكراج وين ما كنت)، وتحتها **خيارات الكراج**: كل تعديلات الكراج، تعديلات الكراج
+  مجانية، أي سيارة تدخل الكراج، ارتفاع السيارة، مكان الكفرات.
+- **الإعدادات**: العداد ولوحة الأداء، إعدادات المنيو، اللغة.
+
+لون المنيو من لون العداد، والأبيض هو الأساسي.
+
+### المميزات
+
+- **عداد القير**: عداد فوق اللعبة وأنت سايق، فيه القير والسرعة (الحقيقية من فيزياء اللعبة) والـ rpm والبنزين ونوع الدفع، ويشتغل
+  مع ملء الشاشة. شكله ولونه وحجمه ووضوحه ومكانه ووحدة السرعة تغيّرها من صفحة العداد في المنيو أو في البرنامج. يطلع وأنت راكب سيارة ويختفي لما تنزل أو توقف اللعبة (للحين
+  ممكن يرمش أحياناً أو يتأخر في الاختفاء، وبنصلحه في تحديث جاي).
+- **المنيو داخل اللعبة** (R1 + ← أو Home): كل خيار له أيقونة وتحت الخيارات سطر يشرح الخيار اللي أنت عليه. فيه نوع الدفع، وتشغيل
+  القير العادي وإطفاؤه، وزر "العداد ولوحة الأداء" يفتح صفحة العداد ومعها إعدادات لوحة الأداء، وزر "إعدادات المنيو" فيه
+  مكان المنيو (يسار، بالنص، يمين) وحجمه، واللغة (عربي أو إنجليزي) آخر خيار في الصفحة الرئيسية (✕ أو Enter يدخل، ○ أو Esc يرجع). وهو مفتوح، أزراره ما توصل للعبة (ما يطلع الجوال).
+- **التحكم بالجر (TC)** (من المنيو: خفيف، متوسط، قوي): إذا العجلات اللي تدفع زحلقت، يخفف ضغطة RT لين تمسك. لمبة
+  TC في العداد تومض وهو يخفف. LT مع RT (برن اوت) يوقفه لين تفك LT. يشتغل بالكنترولر بس.
+- **لانش كنترول** (من المنيو: 40٪ إلى 80٪ من أعلى لفة): وأنت واقف اضغط LT و RT كامل، يفك الكلتش ويثبّت اللفات
+  (لمبة LAUNCH خضراء)، وفك LT تنطلق. وهو شغّال، LT و RT وأنت واقف لانش مو برن اوت.
+- **التبديل السريع** (من المنيو، مع القير العادي): القير يدخل أول ما تضغط زر التبديل، بدون كلتش وبدون قطع بنزين،
+  وتقدر تنزّل لأي قير على أي سرعة، حتى من الرابع للأول وأنت مسرع (المكينة توقف عند حدها والتواير اللي تدفع تنسحب
+  لتحت). وهو طافي، التبديل على طريقة اللعبة، والتنزيل اللي يطلّع اللفات فوق الحد ينرفض.
+- **قائمة تعديل الكراج (تجريبي)** (من المنيو): تفتح قائمة تعديل السيارة حقت اللعبة نفسها وأنت في أي مكان، بدون ما تروح
+  الكراج، ومن أول ما تشغّل اللعبة بدون ما تزور أي كراج قبل. وأنت في مقعد السواق اضغط الزر وتطلع قائمة كراج
+  Vice Auto Customs والكاميرا عند سيارتك خلال ثواني، وين ما كنت وأي كراج دخلته قبل. تضغط الزر مرة
+  ثانية والقائمة مفتوحة يقفلها. وإذا الكراج ما يقبل السيارة الزر يكتب لك وما يعلّق. تشتغل على نسخة اللعبة 1.0.2.1 بس.
+- **كل خيارات الكراجات**: اللعبة تعرض لسيارتك خيارات نوع الكراج اللي أنت فيه بس (شارع، سباق، عضلات، لورايدر،
+  أوف رود وغيرها). مع المود أي كراج، ومعه القائمة اللي تفتحها من المنيو، يعرض لسيارتك خيارات كل الأنواع اللي
+  تركب عليها. تشتغل على نسخة اللعبة 1.0.2.1 بس.
+- **تعديلات الكراج مجانية** (من المنيو، طافي من الأصل): كل تعديل في الكراج ينكتب عليه «مجاني» وتشتريه بدون ما ينخصم
+  من فلوسك شي. يشتغل في الكراج الحقيقي وفي قائمة الكراج اللي تفتحها من المنيو.
+- **أي سيارة تدخل الكراج** (من المنيو، شغّال من الأصل): الكراج يقبل السيارات اللي اللعبة ترفضها، مثل سيارات الشرطة
+  والجيش، وتعدّلها مثل أي سيارة. اللي ينعرض لكل سيارة هو اللي اللعبة مجهّزته لها.
+- **كل تعديلات الكراج: مفتوحة أو مقفلة** (من المنيو): خيار واحد يفتح كل خيارات الكراجات ووزنية الدرفت لكل السيارات
+  (اللي تحت) أو يقفلها ويرجّع القوائم مثل اللعبة الأصلية. يمشي من فتحة الكراج الجاية، وخانة ارتفاع السيارة تبقى في
+  الحالتين.
+- **وزنية الدرفت لكل السيارات**: وزنية الدرفت (Drift Setup) في خانة Wheel Kit كانت تطلع لـ13 سيارة بس، وفي كراجات
+  الشارع بس. الحين تطلع لكل سيارة عندها وزنية الشارع (Street Racing Setup) في هالخانة، وفي أي كراج. السيارات
+  اللي ما فيها خانة Wheel Kit أصلاً، والدراجات، ما تتغير.
+- **ارتفاع السيارة من قائمة الكراج**: في تبويب PRO BUILDS داخل الكراج تطلع خانة جديدة تحت Wheel Kits اسمها
+  Suspensions. تدخلها مثل أي خانة ثانية وتلقى ثلاث اختيارات: الأمامي (Front) والخلفي (Rear) والاثنين مع بعض
+  (Front & Rear)، وكل واحد مربع فيه الارتفاع بالسنتيمتر. يمين ويسار تنقلك بينها، وفوق وتحت (الأسهم أو أسهم
+  اليد) ترفع وتنزل. الحد من 25 سم تحت إلى 25 سم فوق. الرفع والتنزيل معاينة بس: تشوفه على السيارة على طول
+  والرقم يصير أصفر، وما يثبت إلا لما تضغط X في اليد (أو Enter أو زر الشراء في الكيبورد). لو طلعت بدون ما
+  تضغط ترجع السيارة مثل ما كانت. الاختيار اللي ما له ارتفاع مثبّت مكتوب تحته Not owned، واللي مثبّت مكتوب تحته
+  Applied. التثبيت مجاني وما يخصم فلوس، وما يغيّر كفرات السيارة ولا شكلها، والارتفاع ينزاد فوق أي ترتيب كفرات
+  جاهز تركّبه، وينحفظ لكل موديل سيارة ويرجع لحاله كل ما ركبتها، حتى بعد ما تقفل اللعبة. تشتغل على نسخة اللعبة
+  1.0.2.1 بس، وللسيارات اللي فيها خانة Wheel Kits.
+- **مكان الكفرات من قائمة الكراج**: تحت Suspensions خانة ثانية اسمها Wheel Position، فيها اختيارين: الأمامي (Front)
+  والخلفي (Rear). فوق تقدّم الكفرات (المحور كله) لقدام سنتيمتر كل ضغطة، وتحت ترجعها لورا، لين 50 سم لكل جهة. مفيدة
+  لو بدّلت شكل السيارة بموديل ثاني وطلعت الكفرات مو في مكانها تحت الرفارف. مثل الارتفاع: معاينة لين تضغط X (أو
+  Enter)، وتنحفظ لكل موديل سيارة وترجع لحالها كل ما ركبتها. الكفرات تنتقل في الشكل وفي الفيزياء مع بعض (المسافة بين
+  المحورين تتغير فعلاً)، وكل سيارات نفس الموديل في الشارع تاخذ نفس المكان.
+- **ميلان الكفرات (Camber) من قائمة الكراج**: خانة Camber تحت Wheel Position، فيها الأمامي (Front) والخلفي (Rear).
+  تحت يميّل راس الكفرات لداخل (كامبر سالب) نص درجة كل ضغطة، وفوق يميّلها لبرا، لين 15 درجة لكل جهة. معاينة لين تضغط
+  X (أو Enter)، ومجاني، وينحفظ لكل موديل سيارة وينزاد فوق كامبر أي ترتيب كفرات جاهز. يغيّر سيارتك بس، مو باقي
+  سيارات نفس الموديل.
+- **تباعد الكفرات (Wheel Spacing) من قائمة الكراج**: خانة Wheel Spacing تحتها، الأمامي والخلفي. فوق يطلّع الكفرات
+  لبرا سنتيمتر كل ضغطة (مثل السبيسر)، وتحت يدخّلها، لين 30 سم لكل جهة. الكفرات تنتقل في الشكل وفي الفيزياء مع بعض
+  (عرض السيارة على الأرض يتغير فعلاً)، وينحفظ لكل موديل سيارة.
+- **تشغيل وإطفاء الارتفاع ومكان الكفرات** (من المنيو، قسم الكراج): خيار "ارتفاع السيارة" وخيار "مكان الكفرات". لو
+  طفيت واحد تختفي خانته من الكراج والسيارات ترجع لارتفاعها أو مكان كفراتها الأصلي، واللي ثبّته ما ينمسح: يرجع لما
+  تشغّله. الاثنين شغّالين من البداية. خيار "مكان الكفرات" يشغّل ويطفّي معه خانتي Camber و Wheel Spacing.
+- **الأداء** (من المنيو): لوحة جنب العداد فيها وقت 0-100 كم/س (أو 0-60 ميل/س) من الوقوف مع أفضل وقت، وأعلى
+  سرعة، وقوة G الحين وأعلى قيمة. تشغّلها وتطفيها وتصفّر أرقامها من صفحة العداد ولوحة الأداء في المنيو.
+- **الحصان والعزم** (من صفحة العداد ولوحة الأداء في المنيو): خانة جنب العداد فيها حصان المكينة وعزمها (نيوتن متر) الحين وأعلى
+  قيمة، محسوبة من عزم مكينة اللعبة ولفاتها. تشتغل لحالها أو مع لوحة الأداء.
+- **تبديل نوع الدفع** (من المنيو): دفع رباعي (AWD) أو خلفي (RWD) أو أمامي (FWD) للسيارة اللي أنت فيها. نوع الدفع
+  يطلع في العداد تحت الـ rpm: رمادي إذا هو الأصلي، وأزرق إذا أنت غيّرته. يرجع للأصلي إذا اخترت الأصلي أو ركبت
+  سيارة ثانية. وأنت مغيّره، ممكن السيارات اللي من نفس موديلك في الشارع تمشي بنفس الدفع.
+- **بدون فرامل إجبارية**: إذا السيارة تنزلق لورا وأنت دايس بنزين، ما تفرمل لحالها ولا تولّع لمبات الفرامل.
+- **العزم بعد لفة السيارة**: يظل عزم دوران المحرك متاحاً حتى بعد حدوث دوران غير منضبط للعجلات (انزلاق)؛ إذ ينزلق القابض (الكلاتش) بدلاً من أن تقطع اللعبة نقل الحركة، ولا ينخفض ​​دوران المحرك إلى مستوى الخمول (Idle)، بل يبقى عند المستوى الذي يحدده وضع دواسة الوقود إلى حين استعادة العجلات لتماسكها. وهكذا، فإن عزم الدوران الذي كانت اللعبة تهدره في السابق، يصل الآن إلى العجلات..
+- **فك الكلتش والسيارة راجعة لورا**: إذا فكيت الكلتش أو الجلنط والسيارة لسا راجعة لورا وأنت دايس بنزين، الكلتش يعض مثل الحقيقي: المكينة تعطي التواير عزمها ومعه دفعة الكلتش، وبعدها كل سيارة على قوة مكينتها والقير اللي هي فيه، يا تفحط التواير يا يطيح العزم.
+- **مساعد التفحيط للخلف: شغّال أو طافي** (من المنيو): خيار واحد يطفّي كل اللي يخص تراجع السيارة عكس اتجاهها: بدون
+  الفرامل الإجبارية، وبقاء عزم المكينة بعد اللفة، وعضّة الكلتش والسيارة راجعة لورا. وهو طافي ترجع طريقة اللعبة
+  الأصلية: السيارة تفرمل لحالها لين توقف.
+- **التبديل وقت التفحيط**: التبديل ما عاد يعلق وقت ما الكلتش ينزلق (كان ياخذ من ثانية إلى ثلاث ثواني).
+- **ملصقات الزجاج حقتك** (من البرنامج): خانتين جدد في الكراج تحت Decals، الزجاج الأمامي والخلفي، فيها صورك ونصوصك
+  اللي حطيتها في الورشة (ملصقات). تركّبها مثل أي ملصق في الكراج.
+- **تلبيستك الخاصة** (من البرنامج): خيار "Mystery Paint Job" في الكراج تحت Willie's Creations يصير "My Livery"
+  للسيارة اللي سويت لها تلبيسة في الورشة (تلبيسة)، وينرسم بتصميمك على السيارة: فوق صبغ اللعبة إذا خيار "اللون
+  من صبغ اللعبة" شغال، أو على السيارة كلها إذا طافي. تشتريه وتركّبه مثل أي تلبيسة ويبقى على السيارة. السيارات اللي
+  ما سويت لها تلبيسة تبقى مثل ما هي، إلا إن كل تلبيسة على صبغ اللعبة تستعير صورة "Mystery Paint Job" حقت سيارة
+  وحدة ما لها تلبيسة عندك (من آخر القائمة)، فخيار ذيك السيارة ممكن يطلع غلط.
+- **الكراج بالعربي** (من المنيو، صفحة إعدادات المنيو): خانات CarsVIMod في الكراج (ارتفاع السيارة، مكان الكفرات،
+  ملصقاتي) وأسماء ملصقاتك بالعربي. يحتاج مود التعريب، ويمشي من فتحة الكراج الجاية.
+
+### ملاحظات
+
+- `MANUAL6=0` يطفي جزء القير والكراج، و `CARSVIMOD_CARS=0` يطفي جزء السيارات المركّبة، و `MANUAL6_OVERLAY=0` يطفي العداد والمنيو.
+- `MANUAL6_MENU_KEY` يغيّر زر المنيو بدل Home (رقم الزر، مثلاً `0x76` لزر F7).
+- السجلات جنب مجلد `mods`: `logs\manual6.log` و `logs\carsvimod-cars.log`.
+- أول ما تشتغل اللعبة يشيّك المود على آخر إصدار في GitHub، وإذا فيه تحديث يطلع تنبيه فوق الشاشة (التحديث نفسه من
+  `CarsVIMod.exe`). `MANUAL6_UPDATE_CHECK=0` يطفّي الفحص.
+
+### شكر
+
+ملاحظات صيغة ملفات اللعبة من مشروع vicerpf (رخصة MIT، Ethan Aldrich).
+
+### الرخصة
+
+كل الحقوق محفوظة © 2026 Lqpv (شوف ملف `LICENSE`). مسموح تنزّل الإصدارات الرسمية من هنا وتستخدمها مجاناً لنفسك، والملفات
+اللي تطلعها بالبرنامج من مودلاتك لك. ممنوع تعيد نشره أو ترفعه في مكان ثاني أو تبيعه أو تنشر نسخة معدّلة منه بدون إذن.
+GTA VI وأسماؤها لأصحابها، والمود مو تابع لهم.
+
+خط البرنامج هو IBM Plex Sans Arabic (حقوقه لشركة IBM)، وهو برخصة SIL Open Font License 1.1: شوف
+`app/fonts/OFL.txt`.
+
+</div>
+
+---
+
+## English
+
+One mod and one app for cars in the game (GTA VI, Xbox build **1.0.2.1**) on **every runner** of larp's family (larp and
+everything built on it, whatever it is called). It joins what used to be two mods: **ManualVI** (manual gearbox, garage,
+gauge) and **Czft** (your own cars in the game). The mod never goes by the runner's name: it tells it by how it works.
+
+- **The mod** `CarsVIMod.dll` goes in the runner's `mods` folder: the six-speed manual gearbox, the driving changes, the
+  garage options, the gear gauge, and the loader of your installed cars. All its options are in one in-game menu.
+- **The app** `CarsVIMod.exe` installs and updates the mod, holds the gauge settings, and the **workshop**: one editor
+  for liveries, window stickers and installing cars.
+
+Coming from ManualVI or Czft: the install removes the old `manual6.dll` and `carloader.dll` and moves your installed cars
+to their new place (`mods\CarsVIMod\cars`); your settings, liveries and stickers stay.
+
+### Requirements
+
+- Windows 10 or 11.
+- A runner of the game that loads mods from a `mods` folder.
+- For installing cars and for liveries: **the game files** (the folder with `levels.rpf`). The app reads from them;
+  nothing of the game is shipped.
+
+### Install
+
+1. Close the game.
+2. Download **`CarsVIMod.exe`** from the Releases page, run it and press "Install the mod". It finds the runner's folder
+   itself (or pick it with "Change folder": the folder with the runner's program, or with `bin` and a `mods` folder). It
+   downloads the mod from GitHub and checks it against GitHub's SHA-256.
+3. Or without the app: download `CarsVIMod-v….zip`, unzip it and run **`Install-CarsVIMod.cmd`**;
+   **`Uninstall-CarsVIMod.cmd`** removes the mod (your installed cars stay).
+
+Each time the app opens it checks for a newer mod or app and updates on a press. The **Updates** page lists what is new.
+
+If Windows shows "Windows protected your PC", press **More info** then **Run anyway** (the app is not signed).
+
+### The app
+
+- **Home**: install, update and remove the mod; the runner's folder; the log.
+- **Features**: a preview of the mod's menu as it shows in the game. Move the mouse over the rows to read each option's
+  note and click one to try it. A preview only: nothing changes in your game.
+- **Gauge**: the gear gauge's style (dual, round, digital, sport, minimal), colour (6), size and opacity, dragged to any
+  place on the screen. Saved at once; a running game follows within a second.
+- **Workshop**: one editor with four workspaces at the top:
+  - **Livery**: a whole livery on the car's 3D model, for the game's cars and for the ones you installed. Pick the car in
+    the field at the top, turn it with the mouse, add pictures, text and ready shapes from the tool column, and order
+    them in the layers panel. Undo and redo (Ctrl+Z, Ctrl+Y); the design is saved with its items. In the game: garage,
+    Cosmetics, Willie's Creations, My Livery.
+  - **Stickers**: one sticker for the windscreen and up to 6 for the rear window, a picture or text (Arabic or English).
+    With a car open the sticker shows on its glass in the preview (its place there is approximate). In the game: garage,
+    Cosmetics, Decals, Front Window Custom or Rear Window Custom.
+  - **Install**: turns a car model file into a car in the game in three steps (below).
+  - **My cars**: the cars you installed, to edit or remove.
+- **Updates**: what changed in each version.
+
+Liveries and stickers show in the game after it is started again.
+
+### Installing a car
+
+**Formats:** glb, gltf or obj (what Blender or any 3D program exports), or a car in GTA V formats: a `yft` file (best the
+`name_hi.yft`) with its `ytd` beside it (the car's pictures come from it), or an open (not encrypted) `dlc.rpf`.
+**No Blender, nothing else to install.** Use a model you have the right to use.
+
+1. **The model**: drop the file on the window, or click the box and pick it.
+2. **The game car**: pick the car your model takes its engine, wheels and sound from. The best fits for your model's size
+   come first, each with a mark: green fits, yellow has a note, red does not fit.
+3. **Install**: press "Convert and install". With **"New car"** on, your model is added to the game as a car of its own
+   under its own name and the game car stays as it is; with it off it takes the game car's place.
+
+The rest is optional under **"More adjustments"**: size and direction, the number plate's place, collision, the game
+car's parts, the model's parts, lights, and the check.
+
+**In the game:** open the mod's menu (R1 + Left, or Home); its first row is **"My installed cars"**: pick one and it
+appears with you in the driver's seat.
+
+**What it does by itself:** finds the model's wheels and leaves them out (the game fits its own), works out the unit and
+the direction, keeps the model at its real size and moves the game car's wheels to their place on it, sorts the parts
+(paint the garage can recolour, trim, glass, lights, interior), keeps doors, bonnet and boot opening on their hinges, and
+ties the body to the crash cage so it dents as the game's cars do.
+
+**Limits:**
+- Handling, sound and wheels stay those of the game car you picked, so pick one near your model's size.
+- A model's pictures are carried over from GTA V cars only (glb, gltf and obj files come out in their colours). Each
+  installed car's pictures take the place of one livery picture of the game's (there are 24 places).
+- Lights, door windows winding down and garage tuning on installed cars are still being improved and do not come out
+  right on every model.
+- No bikes.
+- For advanced users: an option in the install settings (the gear button) writes the car inside the game's own file,
+  with a backup to restore it. It can break the game file, so keep a copy of the game files before using it.
+- Working files and settings are in the `data` folder beside the app. When something fails, the details are in
+  `data\last-run.log`.
+
+### Controls
+
+| Xbox | PlayStation | |
+|---|---|---|
+| B + X | Circle + Square | Manual on / off |
+| B | Circle | Gear up |
+| X | Square | Gear down |
+| LB | L1 | Clutch |
+| RB + ← | R1 + ← | The in-game menu (or Home on the keyboard) |
+
+Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itself (USB or Bluetooth), and with any pad the runner reads through SDL.
+
+- **Gear gauge**: drawn over the game (full screen too) while you drive: gear, speed (the real one, from the game's physics), rpm, throttle
+  and drive layout. Style, colours, size, opacity, place and speed unit are set on the menu's gauge page or the app's. It shows in a car and hides on foot or while the game is paused (it may
+  still flicker now and then or hide late; a later update will fix that). `MANUAL6_OVERLAY=0` turns it off.
+- **In-game menu** (R1 + ← or Home): every row has an icon, and a line under the rows says what the selected one
+  does. Drive layout, manual gearbox on / off, "Gauge and performance", which opens the gauge's page with the
+  performance panel's settings, "Menu settings": the menu's place (left, centre, right) and size, and the language
+  (Arabic or English) as the last row of the main page (A / ✕ or Enter opens, B / ○ or Escape goes back). While it is open its buttons do not reach the game
+  (no phone).
+- **Traction control** (in the menu: low, medium, high): when the driven wheels spin, RT is eased back until they
+  grip. The gauge's TC lamp flashes while it does. LT with RT (a burnout) stands it aside until LT is let go. Pad only.
+- **Launch control** (in the menu: 40% to 80% of the top revs): standing, press LT and RT fully; the clutch goes in and
+  the revs are held (a green LAUNCH lamp); let LT go to launch. While it is on, LT and RT standing launch instead of a
+  burnout.
+- **Quick shift** (in the menu, with the manual gearbox): the gear is in the moment the shift button is pressed, with no
+  clutch work and no throttle cut, and any gear goes in at any speed, even first from fourth at full speed (the
+  engine stops at its limiter and drags the driven wheels down). While it is off the game shifts its own way, and a
+  downshift that would take the revs past the top is refused.
+- **Garage tuning menu (beta)** (in the menu): opens the game's own car tuning menu wherever you are, without
+  driving to the garage, and from the start of the game with no garage visited first. In the driver's seat,
+  press it: the menu of Vice Auto Customs opens with the camera at your car in a few seconds, wherever you are
+  and whichever garage you were in before. Pressing the row again while the menu is open closes it, and when
+  the garage does not take the vehicle the row says so instead of hanging. Game build 1.0.2.1 only.
+- **Every garage's options**: the game lists for your car only the options of the style of the garage you are in
+  (street, race, muscle, lowrider, off-road and so on). With the mod any garage, and the menu opened from the
+  in-game menu, lists the options of every style that fits your car. Game build 1.0.2.1 only.
+- **Free garage** (in the menu, off by default): every garage item reads "FREE" and is bought with nothing taken
+  from your money. Works in a real garage and in the garage menu opened from the mod's menu.
+- **Any vehicle in garages** (in the menu, on by default): garages take the vehicles the game turns away, such as
+  police and army ones, and tune them like any car. What each vehicle is offered is what the game has for it.
+- **All garage options: unlocked or locked** (in the menu): one switch opens every garage's options and the Drift
+  Setup on all cars (below), or locks them, and the lists are as the game has them. From the next time a garage
+  opens; the ride height's row stays either way.
+- **Drift Setup on all cars**: the Drift Setup in the Wheel Kit slot used to be offered on 13 cars only, and only in
+  street garages. It is now offered on every car that has the Street Racing Setup in that slot, in any garage.
+  Cars with no Wheel Kit slot at all, and motorbikes, are unchanged.
+- **Ride height from the garage's own list**: the garage's PRO BUILDS tab has a new row under Wheel Kits,
+  Suspensions. Open it like any other row and there are three choices: Front, Rear, and Front & Rear, each a
+  square with the height in centimetres. Left and right move between them, up and down (arrow keys or the D-pad)
+  raise and lower. The range is from 25 cm down to 25 cm up. Raising and lowering is a preview: the car moves at
+  once and the number turns amber, and it is only set when you press X on the pad (or Enter, or the keyboard's
+  buy key). Leave without pressing it and the car goes back as it was. A choice with no height set reads
+  Not owned, a set one reads Applied. Setting is free and takes no money, and changes neither the wheels nor the
+  look of the car; the height adds to whatever wheel kit is fitted, is kept per car model and is set again
+  whenever you drive it, also after the game is closed. Game version 1.0.2.1 only, on cars that have a Wheel Kits
+  slot.
+- **Wheel position from the garage's own list**: under Suspensions there is a second row, Wheel Position, with two
+  choices: Front and Rear. Up moves that axle (both its wheels) forward a centimetre a press, down moves it back, up
+  to 50 cm either way. Made for a car whose body was swapped for another model and whose wheels no longer sit
+  under the arches. As with the height: a preview until you press X (or Enter), kept per car model and set again
+  whenever you drive it. The wheels move in the look and in the physics alike (the distance between the axles
+  really changes), and every car of the same model on the road gets the same position.
+- **Camber from the garage's own list**: a Camber row under Wheel Position, with Front and Rear. Down leans the
+  tops of those wheels in (negative camber) half a degree a press, up leans them out, up to 15 degrees either way.
+  A preview until you press X (or Enter), free, kept per car model, and added to the camber of whatever wheel kit
+  is fitted. It changes your car only, not the other cars of the model.
+- **Wheel spacing from the garage's own list**: a Wheel Spacing row under it, Front and Rear. Up moves those wheels
+  out a centimetre a press (as spacers do), down moves them in, up to 30 cm either way. The wheels move in the look
+  and in the physics alike (the car's track really changes), and it is kept per car model.
+- **Ride height and wheel position on / off** (in the menu, Garage section): the "Ride height" and "Wheel position"
+  switches. Turn one off and its row is gone from the garage and cars are back at their own height or wheel
+  position; what you set is not lost and comes back when you turn it on. Both are on to begin with. The "Wheel
+  position" switch turns the Camber and Wheel Spacing rows on and off with it.
+- **Performance** (in the menu): a panel by the gauge with the time from a standstill to 100 km/h (or 60 mph) and
+  the best, the top speed, and the G force now and its peak. Turned on / off and reset on the menu's "Gauge and performance" page.
+- **Power and torque** (on the menu's "Gauge and performance" page): a row by the gauge with the engine's horsepower and torque
+  (Nm) now and their peaks, worked out from the game engine's torque and revs. On its own or with the panel.
+- **Drive layout** (in the menu): all-wheel, rear-wheel or front-wheel drive for the car you drive, shown under the
+  rpm (grey: the car's own, blue: switched). Back to the car's own with stock or when you drive another car.
+  Cars of the same model nearby may drive the same way while it is switched. `MANUAL6_MENU_KEY` sets another menu
+  key than Home (a virtual-key code, e.g. `0x76` for F7).
+- `MANUAL6=0` turns the whole mod off. Log: `logs\manual6.log` beside the `mods` folder the mod is in.
+- When the game starts the mod asks GitHub for its latest release; if there is a newer one, a note at the top of
+  the screen says so (the update itself is done with `CarsVIMod.exe`). `MANUAL6_UPDATE_CHECK=0` turns the check off.
+- **Your own window stickers** (from the app): two new garage rows under Decals, windscreen and rear window, with
+  the pictures and texts you put in the app's workshop (Stickers). Fitted like any garage sticker.
+- **Your own livery** (from the app): the "Mystery Paint Job" item of the garage's Willie's Creations row becomes
+  "My Livery" for a car you made a livery for on the app's "Liveries" page, and is drawn with your design on the car:
+  over the game's paint when "Paint from the game" is ticked, over the whole car when it is not. Bought and fitted
+  like any livery, and it stays on the car. Cars without a livery of yours are as they were, except that each livery
+  over the game's paint borrows the "Mystery Paint Job" picture of one car you have no livery for (from the end of
+  the list), so that car's item may look wrong.
+- **Garage in Arabic** (in the menu, on the menu settings page): CarsVIMod's garage rows (ride height, wheel
+  position, stickers) and your stickers' names in Arabic. Needs an Arabic translation mod; from the next time a
+  garage opens.
+
+### Driving changes
+
+- No forced brake (and no brake lights) when the car slides backwards with the throttle held.
+- Drive layout switch: the wheels' drive weights (`[wheel + 0x1188] + 4`), from which the drivetrain makes
+  each wheel's share every frame.
+- Engine torque kept after a spin: the clutch slips instead of the game cutting the drive, and the engine is
+  not dragged to idle: it stays where the throttle holds it until the wheels catch up. The torque the game threw
+  away now reaches the wheels.
+- A clutch let out while the car still slides backwards (after a spin, the clutch or the handbrake let go, throttle held)
+  bites as a real one does: the wheels get the engine's torque and what the engine gives up coming down, and from
+  there each car spins its tyres or bogs by its own engine and gear.
+- "Reverse slide assist" in the menu turns the three above off together (no forced brake, torque kept after a
+  spin, the clutch biting while the car slides backwards): off, the game drives its own way and brakes the car to a
+  stop first.
+- A gear change no longer hangs while the clutch slips (it used to take one to three seconds in a drift).
+
+### How it works
+
+- The game image is found with `LdrRegisterDllNotification` (the runner maps it with `LoadLibraryExW`); the gearbox
+  hooks go in before game code runs.
+- Pad input: the runner's imports are redirected, whatever the runner is: `XInputGetState` for XInput pads,
+  `CreateFileW` / `ReadFile` / `GetOverlappedResultEx` for the Sony HID reports (edited before the runner parses
+  them), and `GetProcAddress` so that a runner reading pads through SDL3 gets the mod's `SDL_GetGamepadButton` /
+  `SDL_GetGamepadAxis` (`src/sdl.rs`). `MANUAL6_SDL=0` leaves SDL alone.
+- A runner is told by what its program holds (the mods switch `<NAME>_NO_MODS`), never by its name
+  (`app/Runners.cs`, `scripts/install.ps1`).
+- Installed cars: files in `mods\CarsVIMod\cars` are given to the game in place of its own files of the same name, and
+  new cars are added to the game's car records at start-up (`src/cars/`). `CARSVIMOD_CARS=0` turns this part off.
+
+### Notes
+
+- `MANUAL6=0` turns the gearbox and garage part off, `CARSVIMOD_CARS=0` the installed cars, `MANUAL6_OVERLAY=0` the gauge
+  and the menu.
+- `MANUAL6_MENU_KEY` changes the menu's key from Home (a key number, for example `0x76` for F7).
+- Logs beside the `mods` folder: `logs\manual6.log` and `logs\carsvimod-cars.log`.
+- `MANUAL6_UPDATE_CHECK=0` turns off the in-game check for a newer release.
+
+### Build
+
+```powershell
+cargo build --release
+copy target\release\CarsVIMod.dll package\
+app\build.cmd
+```
+
+`app\build.cmd` builds `CarsVIMod.exe` with the C# compiler that comes with Windows. `tools\measure.py <game files folder>`
+remakes `app\cars.json`.
+
+### Thanks
+
+Game file format notes from vicerpf (MIT, Ethan Aldrich).
+
+### License
+
+All rights reserved, © 2026 Lqpv (see `LICENSE`). Free to download from here and use for yourself; the files you make
+with the app from your own models are yours. No redistributing, re-uploading, selling or publishing modified versions
+without permission. GTA VI and its names belong to their owners; CarsVIMod is not affiliated with or endorsed by them.
+
+The app's typeface is IBM Plex Sans Arabic (© IBM Corp.), under the SIL Open Font License 1.1: see
+`app/fonts/OFL.txt`.
