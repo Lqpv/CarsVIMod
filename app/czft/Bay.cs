@@ -1,4 +1,4 @@
-// Bay.cs: the game car's engine room under the model's bonnet.
+﻿// Bay.cs: the game car's engine room under the model's bonnet.
 // The game car's engine and what stands around it stay in the car (they are among the parts that are kept), as
 // high as the game car's bonnet lets them be. Under a lower bonnet their top would stand out of it. So:
 //   the engine itself (what hangs under the bone "engineblock") goes down as one piece, by as much as the
@@ -63,6 +63,17 @@ namespace Czft
         static readonly Regex Body = new Regex(@"^(bodyshell|bumper_.*|bonnet.*|boot.*|wing_.*|door_[dp]side_[fr]|quarter.*|roof.*|grill.*|windscreen.*|window_.*|wiper.*|mirror.*|headlight.*|taillight.*|indicator.*)$", RegexOptions.IgnoreCase);
         // What the user took out by hand: names of groups of the game car's pieces (Group below).
         public static HashSet<string> Dropped = new HashSet<string>();
+        // A car of its own: nothing of the game car's kept pieces stays (--own).
+        public static bool All;
+        // The game car whose engine the user chose (a car of its own): its file of the same distance, so the engine
+        // under the bonnet is that car's and not the base car's. Null: the base car's engine stays.
+        public static Stock Motor;
+        // (the engine was changed in this file: the base car's own engine triangles are left out)
+        public static bool Swapped;
+        // (the bones of the changed engine that turn about themselves, and where they now are; null: none)
+        public static Dictionary<string, double[]> MotorBones;
+        // The engine itself by its bones' names (not the soft bones Group counts in, which some cars have all along the frame).
+        public static bool Motor_(string bone) { return bone != null && (bone.StartsWith("engine") || bone.StartsWith("radiator")); }
 
         // Pieces go by the bone they hang on; the four wheels' and the two sides' copies of a thing are one group.
         static readonly Regex SideEnd = new Regex(@"_(lf|rf|lr|rr|lm|rm|l|r|dside_[fr]|pside_[fr])$", RegexOptions.IgnoreCase);
@@ -207,6 +218,17 @@ namespace Czft
                 res.Add(p.Tris[t]); res.Add(p.Tris[t + 1]); res.Add(p.Tris[t + 2]);
             }
             int[] left = res.Count == p.Tris.Length || res.Count == 0 ? p.Tris : res.ToArray();
+            if (All)
+            {
+                // a car of its own keeps one thing of the game car: the engine under the bonnet
+                var eng = new List<int>();
+                for (int t = 0; t + 2 < left.Length; t += 3)
+                {
+                    int b = TriBone(bb, left, t);
+                    if (!Swapped && b >= 0 && b < bones.Count && Group(bones[b].Name) == "engine") { eng.Add(left[t]); eng.Add(left[t + 1]); eng.Add(left[t + 2]); }
+                }
+                return eng.ToArray();
+            }
             if (Dropped.Count > 0)
             {
                 var kept = new List<int>(left.Length);

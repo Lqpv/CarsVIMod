@@ -1,4 +1,4 @@
-// NewCar.cs: a converted car as a car of its own, beside the game's cars (nothing of the game's is replaced).
+﻿// NewCar.cs: a converted car as a car of its own, beside the game's cars (nothing of the game's is replaced).
 //
 // The game knows a car by these things, and a new one needs all of them at once:
 //   1. its five records (vehicleinfo, lights, hullinfo, handlinginfo, vehicleinfostr), named <car>/<record>. They
@@ -182,6 +182,49 @@ namespace Czft
 
         // The handling table: a row of its own for the new car's short name, sharing the game car's parts. The
         // list of rows is at the start of its block and cannot grow there, so it is written anew at the block's end.
+        // The kinds of a row's parts that are the engine and what it drives (88d3a1a3: the engine, its inertia,
+        // torque and rev limit; c746f5ed, 82173b9e: the gearbox and the driven axles; 70317f27: its charger).
+        static readonly uint[] Drive = { 0x88d3a1a3, 0xc746f5ed, 0x82173b9e, 0x70317f27 };
+
+        int RowOf(uint car)
+        {
+            byte[] rows = Blocks[Block(0x90779a14)];
+            var at = Enumerable.Range(0, rows.Length / 0x48).Select(i => i * 0x48).Where(i => BitConverter.ToUInt32(rows, i + 8) == car).ToList();
+            Check(at.Count == 1, "جدول القيادة: صف السيارة");
+            return at[0];
+        }
+
+        List<ulong> PartsOf(int row)
+        {
+            byte[] rows = Blocks[Block(0x90779a14)];
+            int n = BitConverter.ToInt32(rows, row + 0x10);
+            ulong p = BitConverter.ToUInt64(rows, row + 0x18);
+            var res = new List<ulong>();
+            if (n == 0) return res;
+            Check(n > 0 && n < 64 && BlockOf(p) >= 2 && BlockOf(p) - 2 < Blocks.Count && Types[BlockOf(p) - 2] == 7 && OffsetOf(p) + n * 8 <= Blocks[BlockOf(p) - 2].Length, "جدول القيادة: أجزاء الصف");
+            for (int i = 0; i < n; i++) res.Add(BitConverter.ToUInt64(Blocks[BlockOf(p) - 2], OffsetOf(p) + i * 8));
+            Check(res.All(q => BlockOf(q) >= 2 && BlockOf(q) - 2 < Blocks.Count), "جدول القيادة: جزء");
+            return res;
+        }
+
+        // The new car's row drives with another game car's engine and gearbox: its parts of those kinds in place
+        // of the row's own.
+        public void EngineOf(uint name, uint engine)
+        {
+            int row = RowOf(name), from = RowOf(engine);
+            var mine = PartsOf(row).Where(q => !Drive.Contains(Types[BlockOf(q) - 2])).ToList();
+            var theirs = PartsOf(from).Where(q => Drive.Contains(Types[BlockOf(q) - 2])).ToList();
+            Check(theirs.Any(q => Types[BlockOf(q) - 2] == 0x88d3a1a3), "جدول القيادة: محرك السيارة المختارة");
+            mine.AddRange(theirs);
+            int bp = Block(7);
+            if (Blocks[bp].Length % 8 != 0) Grow(bp, new byte[8 - Blocks[bp].Length % 8]);
+            int list = Blocks[bp].Length;
+            Grow(bp, Words(mine.ToArray()));
+            byte[] rows = Blocks[Block(0x90779a14)];
+            Buffer.BlockCopy(BitConverter.GetBytes(mine.Count), 0, rows, row + 0x10, 4); Buffer.BlockCopy(BitConverter.GetBytes(mine.Count), 0, rows, row + 0x14, 4);
+            Buffer.BlockCopy(BitConverter.GetBytes(Ptr(bp + 2, list)), 0, rows, row + 0x18, 8);
+        }
+
         public void AddHandling(uint donor, uint name)
         {
             int br = Block(0x90779a14), bp = Block(7), bt = Block(0xc182020b);
@@ -307,6 +350,20 @@ namespace Czft
                         for (int k = 0; k < oldText.Length && same; k++) same = char.ToLowerInvariant((char)d[i + k]) == (char)oldText[k];
                         if (same) { Buffer.BlockCopy(newText, 0, d, i, newText.Length); texts++; }
                     }
+                    if (record == "vehicleinfo")
+                    {
+                        // the sound: the car's the game car was given (named by a short name the renaming above took),
+                        // or that of the car asked for
+                        byte[] from = v.Read(e);
+                        if (!string.IsNullOrEmpty(Sound) && Sound != donor)
+                        {
+                            RpfEntry se = v.Find(Sound + "/vehicleinfo");
+                            if (se == null || se.Rsc == null) throw new Failure("ما لقيت سجل سيارة اللعبة " + Sound + " عشان آخذ صوتها");
+                            from = v.Read(se);
+                        }
+                        int was = SoundAt(new CarRecord(from)), now = SoundAt(new CarRecord(d));
+                        if (was >= 0 && now >= 0) Buffer.BlockCopy(from, was, d, now, 4);
+                    }
                     if (record == "vehicleinfo" && (texts == 0 || keys == 0 || shorts == 0)) throw new Failure("سجل سيارة اللعبة " + donor + " مو مثل المعروف: ما تنفع كأساس لسيارة جديدة");
                     data.Add(d); rsc.Add(e.Rsc);
                 }
@@ -431,7 +488,13 @@ namespace Czft
             if (cars.Count > 0)
             {
                 var table = new Psin(Handling(game, dataDir));
-                foreach (var c in cars) table.AddHandling(Gta5.Joaat(c.Donor), Gta5.Joaat(c.Name));
+                foreach (var c in cars)
+                {
+                    table.AddHandling(Gta5.Joaat(c.Donor), Gta5.Joaat(c.Name));
+                    string motor;
+                    if (c.Made.TryGetValue("motor", out motor) && motor != "" && motor != c.Donor && table.HasHandling(Gta5.Joaat(motor)))
+                        table.EngineOf(Gta5.Joaat(c.Name), Gta5.Joaat(motor));
+                }
                 want["vehiclehandling.zmt"] = table.Build();
                 foreach (var g in cars.GroupBy(c => c.Group))
                 {
@@ -487,6 +550,20 @@ namespace Czft
         // Puts a new car in every mods folder: `models` are its three loose model files by suffix ("", "_hi", "_mid"),
         // `pictures` its picture sheet or null.
         const string LedFile = "leds.bin";
+        // The game cars whose engine with gearbox, and whose sound, the next new car takes (--motor, --sound);
+        // null: the game car it is built on.
+        public static string Motor, Sound;
+        // The field of a car's record that names the car whose sound it has.
+        const uint SoundField = 0x120e5836;
+
+        static int SoundAt(CarRecord r)
+        {
+            CarRecord.Shape s;
+            if (!r.Shapes.TryGetValue(CarRecord.CarObject, out s)) return -1;
+            var f = s.Fields.FirstOrDefault(x => x.Name == SoundField && x.Kind == 74);
+            var at = r.ElementsOf(CarRecord.CarObject);
+            return f == null || at.Count != 1 ? -1 : at[0] + f.Offset;
+        }
 
         public static string Install(string game, string dataDir, List<string> modsDirs, Car donor, string name, string title,
             Dictionary<string, string> models, string pictures, Action<string> log)
@@ -510,7 +587,8 @@ namespace Czft
                 byte[] leds = Lamps.Strips(new Psin(GroupMap(game, dataDir, donor.Group)).Leds(Hashes.Name64(donor.Name)));
                 if (leds != null && leds.Length > 0) File.WriteAllBytes(Path.Combine(dir, LedFile), leds);
                 else if (File.Exists(Path.Combine(dir, LedFile))) File.Delete(Path.Combine(dir, LedFile));
-                File.WriteAllText(Path.Combine(dir, "car.txt"), "group=" + donor.Group + "\r\ndonor=" + donor.Name + "\r\ntitle=" + (title ?? "").Replace("\r", " ").Replace("\n", " ") + "\r\n", new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(dir, "car.txt"), "group=" + donor.Group + "\r\ndonor=" + donor.Name + "\r\ntitle=" + (title ?? "").Replace("\r", " ").Replace("\n", " ") + "\r\n"
+                    + (string.IsNullOrEmpty(Motor) ? "" : "motor=" + Motor + "\r\n") + (string.IsNullOrEmpty(Sound) ? "" : "sound=" + Sound + "\r\n"), new UTF8Encoding(false));
                 Tables(game, dataDir, mods);
                 log("new car " + name + " (from " + donor.Name + ", " + donor.Group + ") in " + dir);
                 if (first == null) first = dir;

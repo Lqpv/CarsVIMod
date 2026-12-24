@@ -152,7 +152,9 @@ unsafe fn seat(base: usize, since: std::time::Instant) -> bool {
         if ped[0] == 0 {
             return true;
         }
+        crate::crashlog::doing(2);
         native(base + INTO, &mut [ped[0], ped[1], name[0], name[1], 0xFFFF_FFFF, 0]);
+        crate::crashlog::doing(0);
         log("car list: the player was put in the driver's seat");
         true
     }
@@ -344,7 +346,10 @@ unsafe extern "C" fn on_turn(_regs: *mut Regs) {
         let last = (base + LAST) as *mut u32;
         last.write_unaligned(last.read_unaligned() | NONE);
         let make: unsafe extern "C" fn(u64) = std::mem::transmute(base + MAKE);
+        crate::crashlog::game(base);
+        crate::crashlog::doing(1);
         make(name);
+        crate::crashlog::doing(0);
         log(&format!("car list: {name:#018x} loaded after {} ms, the game was asked to make it", since.elapsed().as_millis()));
         drop_request(state);
         if SEAT.load(Relaxed) {

@@ -1,4 +1,4 @@
-// Editor.cs: the window's main page, laid out as an editor: the sections on one side, the car in the middle (turned,
+﻿// Editor.cs: the window's main page, laid out as an editor: the sections on one side, the car in the middle (turned,
 // moved and brought nearer with the mouse), and what the chosen section sets on the other side.
 // Copyright (c) 2026 Lqpv. See the LICENSE file.
 using System;
@@ -193,7 +193,21 @@ namespace Czft
             NavSwitch(g, "asnew", 232, "سيارة جديدة", asNew, () => { if (!busy) { asNew = !asNew; if (asNew) install = true; SaveSettings(); } });
             Txt(g, !install ? "تنحفظ ملفاتها بس" : asNew ? "ما تبدّل سيارة اللعبة" : archive ? "بدل سيارة اللعبة · داخل ملف اللعبة" : "بدل سيارة اللعبة", F(10.5f, false), A(140, 255, 255, 255), M(NavX + 10, 262, NavW - 20, 18), 1);
 
-            const float BtnY = 286, BarY = BtnY + 54;
+            // a new car: the game cars its engine and its sound come from, chosen here before the build
+            if (asNew)
+            {
+                string[] ids = { "newname", "motor", "sound" };
+                string[] texts = { "الاسم: " + (editOver != null ? editTitle : NewName()), "المكينة والعزم: " + (motorCar ?? "نفس السيارة"), "صوت المحرك: " + (soundCar ?? "نفس السيارة") };
+                Action[] acts = { PickName, () => PickCar(true), () => PickCar(false) };
+                for (int i = 0; i < 3; i++)
+                {
+                    var rr = M(NavX + 8, 284 + i * 28, NavW - 16, 26);
+                    Fill(g, rr, 8, A(Hov(ids[i]) ? 46 : 26, 255, 255, 255));
+                    Txt(g, texts[i], F(11.5f, false), Color.White, M(NavX + 14, 284 + i * 28, NavW - 28, 26));
+                    AddHot(ids[i], rr, acts[i]);
+                }
+            }
+            float BtnY = asNew ? 374 : 286, BarY = BtnY + 54;
             var br = M(NavX + 8, BtnY, NavW - 16, 48);
             if (busy) Fill(g, br, 10, A(255, 60, 60, 62));
             else if (!ready) Fill(g, br, 10, A(60, 255, 255, 255));
@@ -666,8 +680,8 @@ namespace Czft
 
         // Which pieces of the model are its doors, bonnet and boot lid: told by the engine from their shape and
         // place, and put right here by clicking pieces in the picture.
-        static readonly string[] TagKeys = { "door_dside_f", "door_pside_f", "door_dside_r", "door_pside_r", "bonnet", "boot" };
-        static readonly string[] TagNames = { "باب السواق", "باب الراكب", "خلفي يسار", "خلفي يمين", "الكبوت", "الشنطة" };
+        static readonly string[] TagKeys = { "door_dside_f", "door_pside_f", "door_dside_r", "door_pside_r", "bonnet", "boot", "steeringwheel", "seat_base_lf", "seat_base_rf", "shifter_head" };
+        static readonly string[] TagNames = { "باب السواق", "باب الراكب", "خلفي يسار", "خلفي يمين", "الكبوت", "الشنطة", "الدركسون", "كرسي السواق", "كرسي الراكب", "القير" };
         void PropTags(Graphics g)
         {
             Head(g, "أجزاء الموتر", "عشان الباب يفتح والكبوت والشنطة يتحركون صح، لازم كل قطعة تتبع جزءها. البرنامج يعرفها من شكلها ومكانها، وتصححها أنت بالضغط.");
@@ -678,7 +692,8 @@ namespace Czft
                 int n = pieceTags.Count(t => t == key);
                 Chip(g, "tag" + i, M(PX + (i % 2) * (PW / 2), py + (i / 2) * 34, PW / 2 - 4, 28), TagNames[i] + " · " + n, tagPick == key, () => { tagPick = key; scene.Show = key; viewDirty = true; viewFine = true; });
             }
-            py += 3 * 34 + 10;
+            py += ((TagKeys.Length + 1) / 2) * 34 + 10;
+            Note(g, "الدركسون والكرسيين الأماميين والقير: إذا انعرفوا، تبديلهم من القراج يشيل حق الموديل ويحط حق اللعبة مكانه، والدركسون يلف مع اللفة.", 54);
             Note(g, "اختر الجزء فوق فيتلون أخضر في المعاينة. اضغط أي قطعة تنضاف له، واضغط قطعة خضراء ترجع للهيكل. الزجاج ما ينضغط؛ يتبع بابه تلقائي.", 62);
             if (tagDirty) { Chip(g, "tagapply", M(PX, py, 130, 28), "طبّق التعديل", true, () => { if (!busy) { SaveTags(); Prep(); } }); }
             if (tagSaid.Count > 0) Chip(g, "tagreset", M(PX + 138, py, 130, 28), "رجّع التلقائي", false, () => { if (!busy) { tagSaid.Clear(); SaveTags(); Prep(); } });
@@ -717,7 +732,7 @@ namespace Czft
                 if (py > BodyY + BodyH - 70) { Note(g, "وباقي " + (lampGroups.Count - shown) + " مجموعات أصغر تبقى تلقائي."); break; }
                 shown++;
                 string key = (string)grp["key"], end = (string)grp["end"], auto = (string)grp["auto"];
-                string where = end == "f" ? "قدام" : end == "r" ? "ورا" : end == "fl" ? "قدام تحت (الصدام)" : end == "rl" ? "ورا تحت (الصدام)" : "على الجنب";
+                string where = end == "f" ? "قدام" : end == "r" ? "ورا" : end == "fl" ? "قدام تحت (الصدام)" : end == "rl" ? "ورا تحت (الصدام)" : end == "rc" ? "ورا تحت الزجاج الأحمر" : end == "rm" ? "ورا فوق بالنص (البريك الثالث)" : "على الجنب";
                 Txt(g, (string)grp["material"] + " · " + where, F(12.5f, false), A(230, 255, 255, 255), M(PX, py, PW - 70, 22));
                 Txt(g, autoName.ContainsKey(auto) ? "تلقائي: " + autoName[auto] : "", F(10.5f, false), A(130, 255, 255, 255), M(PX + PW - 110, py + 2, 110, 20));
                 py += 22;
@@ -943,6 +958,12 @@ namespace Czft
             if (page == 1)
             {
                 instScroll = Math.Max(0, Math.Min(Math.Max(0, installed.Count - InstRows), instScroll - Math.Sign(e.Delta)));
+                Invalidate();
+                return;
+            }
+            if (page == 3)
+            {
+                showScroll = Math.Max(0, Math.Min(Math.Max(0, showCars.Count - ShowRows), showScroll - Math.Sign(e.Delta)));
                 Invalidate();
                 return;
             }

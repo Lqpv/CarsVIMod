@@ -47,27 +47,25 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.0.0", UpdatesDate = "2026-12-23";
+        public const string UpdatesVersion = "1.1.0", UpdatesDate = "2026-12-24";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "مود واحد: CarsVIMod", "القير العادي ومحمّل السيارات صاروا ملف واحد (CarsVIMod.dll) بدل مودين." },
-                new[] { "برنامج واحد", "إعدادات المود وورشة السيارات في برنامج واحد بتصميم جديد." },
-                new[] { "سياراتك في منيو اللعبة", "أول صف في المنيو (Home أو R1 + ←) يعرض سياراتك المركّبة: اختر وحدة وتطلع وأنت راكبها." },
-                new[] { "التثبيت ينقل القديم", "يشيل ملفات المودين القدام وينقل سياراتك المركّبة لمكانها الجديد بدون ما تعيد تركيبها." },
-                new[] { "صبغ التمويه على الأبواب", "الصبغات المنقوشة (مثل الجيش) صارت تركب على أبواب وكبوت وشنطة السيارات المركّبة." },
-                new[] { "تفاصيل السيارة كاملة", "الورشة تركّب الموتر بتفاصيله بدون تخفيف واضح، مع خيار للجودة وخيار للأنوار." },
-                new[] { "قطع ما تدور", "انحلّت مشكلة القطع الصغيرة اللي كانت تدور أو تتمطط مع حركة السيارة." },
-                new[] { "معاينة الأنوار", "تشوف أنوار الموتر في معاينة الورشة قبل ما تركّبه في اللعبة." } } },
+                new[] { "المعرض", "قسم جديد في الورشة: سيارات مجرّبة بصورها وملاحظاتها. تختار السيارة، ينزل موديلها هي بس وينفتح بإعداداته جاهز للتركيب." },
+                new[] { "سيارة جديدة مستقلة", "تركّب موترك كسيارة جديدة جنب سيارات اللعبة بدون ما تبدّل ولا وحدة، وتختار اسمها ومكينتها وصوتها قبل التركيب." },
+                new[] { "خيارات الكراج تشتغل على سيارتك", "مادة الصدام الأمامي والخلفي، الشكمان، لون الجلد، وتبديل الدركسون والكراسي والقير صارت تأثر على السيارة المركّبة." },
+                new[] { "مكينة تحت الكبوت", "شكل المكينة ياخذه من سيارة اللعبة اللي اخترت مكينتها." },
+                new[] { "الأنوار الخلفية", "البريك الثالث والإشارات الخلفية والنور اللي تحت الزجاج الأحمر صار يتعرف عليها." },
+                new[] { "المحرر يعرف قطع السيارة", "قبل التركيب يسمّي لك القطع (الصدامات، الأبواب، الكراسي، القير...) وتقدر تصحّح اللي غلط فيه." },
+                new[] { "سجل الكراش", "لو طاحت اللعبة ينكتب السبب في logs\\carsvimod-crash.txt عشان ينعرف وين المشكلة." } } },
             { "en", new[] {
-                new[] { "One mod: CarsVIMod", "The manual gearbox and the car loader are one file now (CarsVIMod.dll) instead of two mods." },
-                new[] { "One app", "The mod's settings and the car workshop in one program with a new look." },
-                new[] { "Your cars in the game's menu", "The menu's first row (Home or R1 + Left) lists your installed cars: pick one and it comes with you in it." },
-                new[] { "Installing moves the old", "It removes the two older mods' files and moves your installed cars to their new place, no re-installing." },
-                new[] { "Camo paint on the doors", "Patterned paint jobs (the army ones) now go on the doors, bonnet and boot of installed cars." },
-                new[] { "The car's full detail", "The workshop installs the model with its detail kept, with a quality option and a lamps option." },
-                new[] { "No spinning pieces", "Small pieces that spun or stretched as the car moved are fixed." },
-                new[] { "Lamp preview", "See the car's lamps in the workshop's preview before it goes into the game." } } },
+                new[] { "Gallery", "A new workshop page: tried cars with their pictures and notes. Pick a car; only its model is downloaded and it opens with its settings, ready to install." },
+                new[] { "A car of its own", "Install your model as a new car beside the game's cars without replacing any, and choose its name, engine and sound before installing." },
+                new[] { "Garage options act on your car", "Front and rear bumper material, the exhaust, the leather colour, and the steering wheel, seat and shifter swaps now act on an installed car." },
+                new[] { "An engine under the bonnet", "The engine's shape comes from the game car whose engine you chose." },
+                new[] { "Rear lamps", "The third brake lamp, the rear indicators and the lamp behind red glass are now told apart." },
+                new[] { "The editor knows the car's parts", "Before installing it names the parts (bumpers, doors, seats, shifter...) and you can correct what it got wrong." },
+                new[] { "Crash record", "If the game goes down, the place is written to logs\\carsvimod-crash.txt so the cause can be found." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -258,7 +256,7 @@ namespace ManualVI
 
     class App : Form
     {
-        public const string AppVersion = "1.0.0";
+        public const string AppVersion = "1.1.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -301,7 +299,8 @@ namespace ManualVI
             var app = new App(args.Contains("--updated"));
             // (--page <name>: opens on that section)
             int at = Array.IndexOf(args, "--page");
-            if (at >= 0 && at + 1 < args.Length && (Pages.Contains(args[at + 1]) || InShop(args[at + 1]))) app.page = args[at + 1];
+            if (at >= 0 && at + 1 < args.Length && args[at + 1] == "showroom") { app.page = "czft"; app.shopTab = 3; app.shopShow = true; }        // the workshop's showroom
+            else if (at >= 0 && at + 1 < args.Length && (Pages.Contains(args[at + 1]) || InShop(args[at + 1]))) app.page = args[at + 1];
             Application.Run(app);
         }
 
@@ -502,7 +501,7 @@ namespace ManualVI
         LiveryCar ledCar;
         StickerSide stk;
         Panel clip;
-        bool ledStk, shopCars, syncing;
+        bool ledStk, shopCars, shopShow, syncing;
         string shopPage = "liveries";
 
         // A place in the tools' column (beside the rail, under the top bar).
@@ -520,15 +519,17 @@ namespace ManualVI
         // car, the installed ones.
         void DrawTools(Graphics g, float x)
         {
-            string[] ids = { "liveries", "stickers", "czft", "cars" }, icons = { "liveries", "stickers", "czft", "list" };
-            string[] names = { LV("تلبيسة", "Livery"), LV("ملصقات", "Stickers"), LV("تركيب", "Install"), LV("سياراتي", "My cars") };
-            var all = M(x, 11, 4 * 90 + 8, 38);
+            string[] ids = { "liveries", "stickers", "czft", "cars", "showroom" }, icons = { "liveries", "stickers", "czft", "list", "features" };
+            string[] names = { LV("تلبيسة", "Livery"), LV("ملصقات", "Stickers"), LV("تركيب", "Install"), LV("سياراتي", "My cars"), LV("المعرض", "Gallery") };
+            // (the workshop moves between its own pages too: a showroom car opens in the editor)
+            if (shop != null && page == "czft" && shopTab < 0) { shopShow = shop.TabNow == 3; if (shop.TabNow == 0) shopCars = false; }
+            var all = M(x, 11, 5 * 84 + 8, 38);
             Fill(g, all, 12, Theme.Field);
             for (int i = 0; i < ids.Length; i++)
             {
                 string id = ids[i], hot = "tool" + i;
-                var r = M(x + 4 + i * 90, 15, 88, 30);
-                bool on = id == "cars" ? page == "czft" && shopCars : id == "czft" ? page == "czft" && !shopCars : page == id;
+                var r = M(x + 4 + i * 84, 15, 82, 30);
+                bool on = id == "showroom" ? page == "czft" && shopShow : id == "cars" ? page == "czft" && shopCars && !shopShow : id == "czft" ? page == "czft" && !shopCars && !shopShow : page == id;
                 if (on) Fill(g, r, 9, Color.FromArgb(236, 236, 239));
                 else if (Hov(hot)) Fill(g, r, 9, A(26, 255, 255, 255));
                 var c = on ? Theme.OnAccent : Hov(hot) ? Color.White : A(190, 255, 255, 255);
@@ -537,7 +538,9 @@ namespace ManualVI
                 AddHot(hot, r, () =>
                 {
                     if (shop != null && shop.Busy) return;
-                    if (id == "cars") { shopCars = true; shopTab = 1; page = "czft"; }
+                    shopShow = id == "showroom";
+                    if (id == "showroom") { shopCars = false; shopTab = 3; page = "czft"; }
+                    else if (id == "cars") { shopCars = true; shopTab = 1; page = "czft"; }
                     else if (id == "czft") { shopCars = false; shopTab = 0; page = "czft"; }
                     else page = id;
                     shopPage = page;
@@ -703,7 +706,7 @@ namespace ManualVI
                     string[] gl = { "gear", "help" };
                     for (int i = 0; i < 2; i++)
                     {
-                        var br = M(676 + i * 40, 13, 34, 34);
+                        var br = M(732 + i * 40, 13, 34, 34);
                         string id = "shopbtn" + i; int n = i;
                         Fill(g, br, 17, Hov(id) ? Theme.PanelHot : Theme.Field);
                         Border(g, br, 17, Theme.FieldLine);

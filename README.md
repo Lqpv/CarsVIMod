@@ -45,7 +45,7 @@
 - **المميزات**: معاينة لمنيو المود مثل ما يطلع في اللعبة. حرّك الماوس على الصفوف واقرا شرح كل خيار، واضغط عليه تجربه. معاينة بس، ما تغيّر شي في لعبتك.
 - **العداد**: شكل عداد القير (عدادين، دائري، رقمي، رياضي، بسيط) ولونه (6 ألوان) وحجمه ووضوحه، وتسحبه لأي مكان في الشاشة.
   التغيير ينحفظ على طول، وإذا اللعبة شغالة يتغير فيها خلال ثانية.
-- **الورشة**: محرر واحد فيه أربع أقسام من فوق:
+- **الورشة**: محرر واحد فيه خمس أقسام من فوق:
   - **تلبيسة**: تلبيسة (livery) كاملة لسيارتك على مجسمها 3D، سواء من سيارات اللعبة أو من اللي ركّبتها أنت. اختر السيارة من
     الخانة فوق، لفّها بالماوس، وأضف صورك ونصوصك وأشكال جاهزة من عمود الأدوات، ورتّبها من لوحة الطبقات. فيه رجوع وتقديم
     (Ctrl+Z و Ctrl+Y) والتصميم ينحفظ بعناصره. في اللعبة: الكراج ← Cosmetics ← Willie's Creations ← My Livery.
@@ -53,6 +53,8 @@
     في المعاينة (مكانه فيها تقريبي). في اللعبة: الكراج ← Cosmetics ← Decals ← Front Window Custom أو Rear Window Custom.
   - **تركيب**: تحوّل ملف موتر إلى سيارة في اللعبة بثلاث خطوات (تحت).
   - **سياراتي**: السيارات اللي ركّبتها، تعدّلها أو تحذفها.
+  - **المعرض**: سيارات مجرّبة بصورها وملاحظاتها من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom). تختار السيارة،
+    ينزل موديلها هي بس، وينفتح في قسم التركيب بإعداداته. المعرض فيه الموديل وإعداداته فقط، والبرنامج يبني السيارة على لعبتك.
 - **التحديثات**: وش تغيّر في كل نسخة.
 
 التلبيسات والملصقات تبان في اللعبة بعد ما تشغّلها من جديد.
@@ -258,7 +260,7 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
   note and click one to try it. A preview only: nothing changes in your game.
 - **Gauge**: the gear gauge's style (dual, round, digital, sport, minimal), colour (6), size and opacity, dragged to any
   place on the screen. Saved at once; a running game follows within a second.
-- **Workshop**: one editor with four workspaces at the top:
+- **Workshop**: one editor with five workspaces at the top:
   - **Livery**: a whole livery on the car's 3D model, for the game's cars and for the ones you installed. Pick the car in
     the field at the top, turn it with the mouse, add pictures, text and ready shapes from the tool column, and order
     them in the layers panel. Undo and redo (Ctrl+Z, Ctrl+Y); the design is saved with its items. In the game: garage,
@@ -268,6 +270,9 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
     Cosmetics, Decals, Front Window Custom or Rear Window Custom.
   - **Install**: turns a car model file into a car in the game in three steps (below).
   - **My cars**: the cars you installed, to edit or remove.
+  - **Gallery**: tried cars with their pictures and notes, from the [CarsVIMod showroom](https://github.com/Lqpv/CarsVIMod-Showroom).
+    Pick a car: only its model is downloaded, and it opens in Install with its settings. The showroom holds the model and
+    its settings only; the program builds the car on your own game.
 - **Updates**: what changed in each version.
 
 Liveries and stickers show in the game after it is started again.

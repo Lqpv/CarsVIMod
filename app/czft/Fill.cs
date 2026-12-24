@@ -1,4 +1,4 @@
-// Fill.cs: puts the new model's pieces into the game car's parts and writes the car file.
+﻿// Fill.cs: puts the new model's pieces into the game car's parts and writes the car file.
 // What a new vertex gets: its position and normal from the model; the rest (colours, texture coordinates, tangent's
 // sign) from the nearest vertex of the game car's same part. Its bone comes from a vertex of the game car: for a
 // door, bonnet or boot piece that panel's bone, for the rest of the body the bone of one that stands still and
@@ -129,6 +129,8 @@ namespace Czft
         // Parts that stand in for another one of the same file (the body's paint over more parts): part -> the part
         // whose material it draws with. Set for the car's nearest file only.
         public static Dictionary<string, string> Alias;
+        // The seats, the cabin's leather and the doors' cards take the game car's upholstery numbers (Engine.GameInterior).
+        public static bool Upholster;
         // A unit normal as format 0x29 (10-bit octahedral map, bit 31 set); bits 20 to 30 from old.
         static uint OctWord(double x, double y, double z, uint old)
         {
@@ -427,6 +429,8 @@ namespace Czft
                     }
                     if (q.Role == "trim") continue;          // drawn with its picture: it stays on the body, the lights still go to it
                     int first = ctx.LampBone(Lamps.Wanted(own, glass)), second = -1;
+                    // (a car with no middle brake lamp: the model's glows with the tail lamps)
+                    if (first < 0 && own == "brakelight_m" && !glass) first = ctx.LampBone(new[] { "taillight_l", "brakelight_l" });
                     // a tail lamp that is the brake lamp too
                     if (!glass && own.StartsWith("taillight_") && !ctx.ModelLamps.Contains("brakelight_" + own.Substring(10)))
                         second = ctx.LampBone(new[] { "brakelight_" + own.Substring(10) });
@@ -682,6 +686,113 @@ namespace Czft
         }
 
         // A kept part with the engine room pressed under the model's bonnet (Bay.cs).
+        // The part is emptied and takes the engine of Bay.Motor: every vertex with all it carries (its look numbers,
+        // its places on the pictures), brought to where the base car's engine was: the same middle, the same top.
+        // Each vertex rides the bone of the same name. False: nothing of that car's engine fits this part.
+        static bool EngineSwap(Part p, int lod, Box3 baseBox, Ctx ctx, Action<string> log)
+        {
+            Stock m = Bay.Motor;
+            List<Bone> mb = Zft.Bones(m.Res, m.Drawable);
+            int far = m.Parts.Max(gp => gp.Key.Lod), from = Math.Min(lod, far);
+            int fallback = ctx.Names.IndexOf("engine_mesh");
+            if (fallback < 0) fallback = ctx.Names.IndexOf(Bay.Engine);
+            if (fallback < 0 || baseBox == null || baseBox.Count == 0) return false;
+            int[] copied = p.Slots.Keys.Where(k => k != 0 && k != 16 && k != 17 && k != 20 && k != 21).ToArray();
+            var pts = new List<double>(); var tris = new List<int>(); var bone = new List<int>();
+            var src = new List<KeyValuePair<Part, int>>();
+            var box = new Box3(); var room = new Box3();
+            foreach (var gp in m.Parts)
+            {
+                Part sp = gp.Value; int[] bb = gp.Key.Lod != from || sp.Count == 0 || sp.Points == null ? null : sp.BonesAny();
+                for (int i = 0; bb != null && i < sp.Count; i++)
+                    if (bb[i] >= 0 && bb[i] < mb.Count && Bay.Motor_(mb[bb[i]].Name)) room.Add(sp.Points[i * 3], sp.Points[i * 3 + 1], sp.Points[i * 3 + 2]);
+            }
+            foreach (var gp in m.Parts)
+            {
+                Part sp = gp.Value;
+                if (gp.Key.Lod != from || sp.Count == 0 || sp.Tris == null || sp.Points == null) continue;
+                if (!Texturing.Generic(Zft.ShaderHash(m.Res, m.Drawable, gp.Key.Shader))) continue;
+                int[] bb = sp.BonesAny();
+                if (bb == null) continue;
+                // (a place on the pictures kept another way in that car's part: its next one is the same thing here)
+                Func<int, int> twin = k => sp.Slots.ContainsKey(k) && sp.Slots[k].Size == p.Slots[k].Size && sp.Slots[k].Fmt == p.Slots[k].Fmt ? k
+                                         : k == 30 && sp.Slots.ContainsKey(31) && sp.Slots[31].Size == p.Slots[k].Size ? 31
+                                         : k == 31 && sp.Slots.ContainsKey(30) && sp.Slots[30].Size == p.Slots[k].Size ? 30 : -1;
+                if (copied.Any(k => twin(k) < 0)) continue;
+                var map = new Dictionary<int, int>();
+                for (int t = 0; t + 2 < sp.Tris.Length; t += 3)
+                {
+                    int b = Bay.TriBone(bb, sp.Tris, t);
+                    if (b < 0 || b >= mb.Count) continue;
+                    // (the engine itself, and the hoses on the bay's own soft bones that lie in the engine's room)
+                    bool hose = !Bay.Motor_(mb[b].Name) && mb[b].Name.StartsWith("deform_skinbone") && room.Count > 0;
+                    for (int k = 0; hose && k < 3; k++)
+                    {
+                        int hv = sp.Tris[t + k] * 3;
+                        for (int a3 = 0; a3 < 3; a3++) if (sp.Points[hv + a3] < room.Lo[a3] - 0.05 || sp.Points[hv + a3] > room.Hi[a3] + 0.05) hose = false;
+                    }
+                    if (!Bay.Motor_(mb[b].Name) && !hose) continue;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int v = sp.Tris[t + k], to;
+                        if (!map.TryGetValue(v, out to))
+                        {
+                            map[v] = to = bone.Count;
+                            pts.Add(sp.Points[v * 3]); pts.Add(sp.Points[v * 3 + 1]); pts.Add(sp.Points[v * 3 + 2]);
+                            if (!hose) box.Add(sp.Points[v * 3], sp.Points[v * 3 + 1], sp.Points[v * 3 + 2]);
+                            int vb = bb[v] >= 0 && bb[v] < mb.Count ? ctx.Names.IndexOf(mb[bb[v]].Name) : -1;
+                            bone.Add(vb >= 0 ? vb : fallback);
+                            src.Add(new KeyValuePair<Part, int>(sp, v));
+                        }
+                        tris.Add(to);
+                    }
+                }
+            }
+            int n = bone.Count;
+            if (n < 3 || n > 60000) return false;
+            // (the same middle across, the same front end behind the grille, the same top under the bonnet)
+            double dx = (baseBox.Lo[0] + baseBox.Hi[0]) / 2 - (box.Lo[0] + box.Hi[0]) / 2, dy = baseBox.Hi[1] - box.Hi[1], dz = baseBox.Hi[2] - box.Hi[2];
+            if (lod == 0)
+            {
+                // the fan turns about its own bone: the bone goes to where that car's fan now is
+                Bay.MotorBones = new Dictionary<string, double[]>();
+                foreach (Bone fb in mb.Where(x => x.Name.StartsWith("engine_fan") && ctx.Names.Contains(x.Name)))
+                    Bay.MotorBones[fb.Name] = new[] { Math.Round(fb.Pos[0] + dx, 4), Math.Round(fb.Pos[1] + dy, 4), Math.Round(fb.Pos[2] + dz, 4) };
+            }
+            var P = pts.ToArray();
+            for (int i = 0; i < n; i++) { P[i * 3] += dx; P[i * 3 + 1] += dy; P[i * 3 + 2] += dz; }
+            var raw = new Dictionary<int, byte[]>();
+            foreach (var kv in p.Slots) raw[kv.Key] = new byte[kv.Value.Size * n];
+            for (int i = 0; i < n; i++)
+            {
+                Part sp = src[i].Key; int v = src[i].Value;
+                foreach (int k in copied)
+                {
+                    int size = p.Slots[k].Size;
+                    int sk = sp.Slots.ContainsKey(k) && sp.Slots[k].Size == size && sp.Slots[k].Fmt == p.Slots[k].Fmt ? k : k == 30 ? 31 : 30;
+                    Buffer.BlockCopy(sp.Raw[sk], v * size, raw[k], i * size, size);
+                }
+            }
+            // (what of that car's engine runs on behind the base car's engine, its gearbox under the floor, is left
+            // out: this car's cabin floor is the model's own)
+            {
+                var kept = new List<int>(tris.Count); double back = baseBox.Lo[1] - 0.15;
+                for (int t = 0; t + 2 < tris.Count; t += 3)
+                    if (P[tris[t] * 3 + 1] >= back || P[tris[t + 1] * 3 + 1] >= back || P[tris[t + 2] * 3 + 1] >= back) { kept.Add(tris[t]); kept.Add(tris[t + 1]); kept.Add(tris[t + 2]); }
+                if (kept.Count >= 3) tris = kept;
+            }
+            p.Count = n; p.Points = P; p.Tris = tris.ToArray(); p.Changed = true;
+            foreach (var kv in raw) p.Raw[kv.Key] = kv.Value;
+            for (int i = 0; i < n; i++) if (!SetBone(p, p.Raw, i, bone[i])) SetBone(p, p.Raw, i, fallback);
+            byte[] head;
+            p.Raw[0] = Zft.PackPositions(P, out head);
+            var h = (byte[])p.Header.Clone();
+            Buffer.BlockCopy(head, 0, h, 0x60, 0x20);
+            p.Header = h;
+            if (log != null) log(string.Format(" engine: the shape of {0}'s engine, {1} triangles, moved {2:0.00} {3:0.00} {4:0.00} to where the base car's engine was", m.Name, tris.Count / 3, dx, dy, dz));
+            return true;
+        }
+
         static void PressBay(Part p, BayPlan plan)
         {
             double[] pts = Bay.Press(p, plan);
@@ -957,7 +1068,7 @@ namespace Czft
                 var of = new Dictionary<string, List<int>>();
                 for (int k = 0; k < sp.Count; k++)
                 {
-                    if (bb[k] >= names.Count || !Fitting.Panel.IsMatch(names[bb[k]])) continue;
+                    if (bb[k] >= names.Count || !(Fitting.Panel.IsMatch(names[bb[k]]) || Fitting.Bumper.IsMatch(names[bb[k]]))) continue;
                     // (the panel's skin hangs on the hinge bone in one car and on its _mesh bone in another)
                     string pn = Fitting.PanelName(names[bb[k]]);
                     List<int> l; if (!of.TryGetValue(pn, out l)) of[pn] = l = new List<int>();
@@ -969,6 +1080,12 @@ namespace Czft
                 foreach (string pk in of.Keys.ToList())
                 {
                     byte top = of[pk].GroupBy(k => sp.Raw[24][k * 4 + 3]).OrderByDescending(g => g.Count()).First().Key;
+                    // (a bumper's painted skin has the bumper's own number, 2 at the front and 3 at the rear: the garage's
+                    // bumper materials go by it. Most of a game bumper can be its lower plastic, with another number.)
+                    byte own = pk == "bumper_f" ? (byte)2 : pk == "bumper_r" ? (byte)3 : (byte)0;
+                    string forced = Environment.GetEnvironmentVariable(pk == "bumper_f" ? "CZFT_BUMPF" : "CZFT_BUMPR");     // test switch
+                    if (own != 0 && forced != null) own = Convert.ToByte(forced, 16);
+                    if (own != 0 && of[pk].Count(k => sp.Raw[24][k * 4 + 3] == own) >= 12) top = own;
                     // (and of those, the ones whose other three bytes are not all zero: seen in the game, a panel's vertex
                     // with the number alone takes neither the panel's material nor a patterned paint job)
                     of[pk] = of[pk].Where(k => sp.Raw[24][k * 4 + 3] == top).ToList();
@@ -1030,10 +1147,107 @@ namespace Czft
                     }
                 }
             }
+            // The game car's upholstery: the material most of its seats' vertices draw with, and in it the number
+            // most of the seats carry (the first upholstery), the seats' next (the second), and the doors' cards'.
+            // Each is kept with every vertex of that material that carries it.
+            var leather = new Dictionary<string, Part>(); var leatherGrid = new Dictionary<string, Grid>();
+            byte[] flatSpot = null;                 // a plain place of the game car's own baked picture of seams and folds (slot 28)
+            double grain = 0;                       // how much of the upholstery's picture a metre of the game car's leather takes
+            if (Upholster)
+            {
+                var seatsOf = new Dictionary<int, int>();
+                Func<KeyValuePair<Geometry, Part>, bool> soft = gp => gp.Value.BonesAny() != null && gp.Value.Slots.ContainsKey(24) && gp.Value.Slots[24].Size == 4
+                    && gp.Value.Slots.ContainsKey(25) && gp.Value.Slots[25].Size == 4 && Texturing.Generic(Zft.ShaderHash(r, dr, gp.Key.Shader));
+                foreach (var gp in stock)
+                {
+                    if (!soft(gp)) continue;
+                    int[] bb = gp.Value.BonesAny(); int n = 0;
+                    for (int k = 0; k < gp.Value.Count; k++) if (bb[k] < names.Count && names[bb[k]].StartsWith("seat_")) n++;
+                    int had; seatsOf.TryGetValue(gp.Key.Shader, out had); seatsOf[gp.Key.Shader] = had + n;
+                }
+                if (seatsOf.Count > 0 && seatsOf.Values.Max() > 0)
+                {
+                    int mat = seatsOf.OrderByDescending(e => e.Value).First().Key;
+                    var seatNum = new Dictionary<byte, int>(); var doorNum = new Dictionary<byte, int>();
+                    foreach (var gp in stock)
+                    {
+                        if (gp.Key.Shader != mat || !soft(gp)) continue;
+                        int[] bb = gp.Value.BonesAny();
+                        for (int k = 0; k < gp.Value.Count; k++)
+                        {
+                            if (bb[k] >= names.Count) continue;
+                            byte num = gp.Value.Raw[24][k * 4 + 3]; int had;
+                            if (names[bb[k]].StartsWith("seat_")) { seatNum.TryGetValue(num, out had); seatNum[num] = had + 1; }
+                            else if (names[bb[k]].StartsWith("doorcard_")) { doorNum.TryGetValue(num, out had); doorNum[num] = had + 1; }
+                        }
+                    }
+                    var order = seatNum.OrderByDescending(e => e.Value).ToList();
+                    byte first = order[0].Key, second = order.Count > 1 && order[1].Value * 4 >= order[0].Value ? order[1].Key : first;
+                    byte card = doorNum.Count > 0 ? doorNum.OrderByDescending(e => e.Value).First().Key : second;
+                    string tc = Environment.GetEnvironmentVariable("CZFT_CABIN"), td = Environment.GetEnvironmentVariable("CZFT_CARD");       // test switches
+                    if (tc != null) second = Convert.ToByte(tc, 16);
+                    if (td != null) card = Convert.ToByte(td, 16);
+                    foreach (var want in new[] { new KeyValuePair<string, byte>("seats", first), new KeyValuePair<string, byte>("interior", second), new KeyValuePair<string, byte>("doorinner", card) })
+                    {
+                        var pt = new List<double>(); var b24 = new List<byte>(); var b25 = new List<byte>();
+                        foreach (var gp in stock)
+                        {
+                            if (gp.Key.Shader != mat || !soft(gp)) continue;
+                            Part sp = gp.Value;
+                            for (int k = 0; k < sp.Count; k++)
+                            {
+                                if (sp.Raw[24][k * 4 + 3] != want.Value) continue;
+                                pt.Add(sp.Points[k * 3]); pt.Add(sp.Points[k * 3 + 1]); pt.Add(sp.Points[k * 3 + 2]);
+                                for (int a = 0; a < 4; a++) { b24.Add(sp.Raw[24][k * 4 + a]); b25.Add(sp.Raw[25][k * 4 + a]); }
+                            }
+                        }
+                        if (pt.Count == 0) continue;
+                        var snap = new Part { Points = pt.ToArray(), Count = pt.Count / 3 };
+                        snap.Raw[24] = b24.ToArray(); snap.Raw[25] = b25.ToArray();
+                        leather[want.Key] = snap;
+                    }
+                    // the grain's size: the picture's area over the surface's, on the game car's seats
+                    double onPicture = 0, onCar = 0, widest = 0;
+                    foreach (var gp in stock)
+                    {
+                        Part sp = gp.Value;
+                        if (gp.Key.Shader != mat || !soft(gp) || sp.Tris == null || !sp.Slots.ContainsKey(29) || sp.Slots[29].Size != 4) continue;
+                        int us = 4; byte[] ur = sp.Raw[29];
+                        Func<int, int, double> uvAt = (k, a) => us == 8 ? BitConverter.ToSingle(ur, k * 8 + a * 4) : BitConverter.ToInt16(ur, k * 4 + a * 2) / 8192.0;
+                        for (int t = 0; t + 2 < sp.Tris.Length; t += 3)
+                        {
+                            int a = sp.Tris[t], b = sp.Tris[t + 1], c = sp.Tris[t + 2];
+                            if (sp.Raw[24][a * 4 + 3] != first || sp.Raw[24][b * 4 + 3] != first || sp.Raw[24][c * 4 + 3] != first) continue;
+                            double ux = uvAt(b, 0) - uvAt(a, 0), uy = uvAt(b, 1) - uvAt(a, 1), vx = uvAt(c, 0) - uvAt(a, 0), vy = uvAt(c, 1) - uvAt(a, 1);
+                            double ex = sp.Points[b * 3] - sp.Points[a * 3], ey = sp.Points[b * 3 + 1] - sp.Points[a * 3 + 1], ez = sp.Points[b * 3 + 2] - sp.Points[a * 3 + 2];
+                            double fx = sp.Points[c * 3] - sp.Points[a * 3], fy = sp.Points[c * 3 + 1] - sp.Points[a * 3 + 1], fz = sp.Points[c * 3 + 2] - sp.Points[a * 3 + 2];
+                            double nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
+                            double area = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+                            onPicture += Math.Abs(ux * vy - uy * vx); onCar += area;
+                            // The first coordinates (a sheet whose places the game car's seats share; the second ones are even all over, for the grain and the pattern) lay the seats' own folds and seams (made for the game car's
+                            // shapes) on the leather: the model's leather takes one plain place of that picture, the
+                            // middle of the seats' widest flat triangle.
+                            if (area > widest && sp.Slots.ContainsKey(28) && sp.Slots[28].Size == 4)
+                            {
+                                widest = area; byte[] fr = sp.Raw[28];
+                                int fu = (BitConverter.ToInt16(fr, a * 4) + BitConverter.ToInt16(fr, b * 4) + BitConverter.ToInt16(fr, c * 4)) / 3;
+                                int fv = (BitConverter.ToInt16(fr, a * 4 + 2) + BitConverter.ToInt16(fr, b * 4 + 2) + BitConverter.ToInt16(fr, c * 4 + 2)) / 3;
+                                flatSpot = new byte[4]; Zft.Put16(flatSpot, 0, fu & 0xFFFF); Zft.Put16(flatSpot, 2, fv & 0xFFFF);
+                            }
+                        }
+                    }
+                    if (onCar > 0.05 && onPicture > 0) grain = Math.Sqrt(onPicture / onCar);
+                    if (log != null) log(string.Format(" upholstery: material {0}, numbers {1:x2} (seats, {2} vertices), {3:x2} (cabin), {4:x2} (doors' cards), its picture {5:0.00} to a metre", mat, first,
+                        leather.ContainsKey("seats") ? leather["seats"].Count : 0, second, card, grain));
+                }
+            }
+            var bumpers = Fitting.BumpersOf(pieces);
+            if (log != null && bumpers.Count > 0) log(" bumpers: " + string.Join(", ", bumpers.Select(e => e.Key.Name + " = " + e.Value).ToArray()));
             var byPart = new Dictionary<string, List<Piece>>();
             foreach (var q in pieces)
             {
                 if (q.Part == null || q.T.Length == 0) continue;
+                if (q.Role == "glass" && Environment.GetEnvironmentVariable("CZFT_NOGLASS") != null) continue;      // test: a look into the cabin
                 // a logo is its picture: without the sheet, or in a part that cannot hold its place on it, it is left out
                 if (q.Role == "decal" && (tex == null || q.Image < 0 || !stock.Any(gp => gp.Key.Key == q.Part && Texturing.Holds(gp.Value)))) continue;
                 if (!byPart.ContainsKey(q.Part)) byPart[q.Part] = new List<Piece>();
@@ -1059,6 +1273,40 @@ namespace Czft
                     if (log != null) log(" pieces with pictures move from part " + key + " to part " + spare);
                 }
             used = 0;
+            // A car of its own with the engine of another game car: in each level of detail the kept part that holds
+            // most of the base car's engine takes the other car's engine in its place (EngineSwap).
+            var engineHost = new Dictionary<int, string>(); var engineBox = new Dictionary<int, Box3>();
+            Bay.Swapped = false;
+            if (Bay.All && Bay.Motor != null)
+            {
+                var most = new Dictionary<int, int>();
+                foreach (var gp in stock)
+                {
+                    Part sp = gp.Value;
+                    if (!keep.Contains(gp.Key.Key) || byPart.ContainsKey(gp.Key.Key) || sp.Count == 0 || sp.Tris == null || sp.Points == null) continue;
+                    int[] bb = sp.BonesAny();
+                    if (bb == null) continue;
+                    int n = 0; Box3 bx;
+                    if (!engineBox.TryGetValue(gp.Key.Lod, out bx)) engineBox[gp.Key.Lod] = bx = new Box3();
+                    for (int t = 0; t + 2 < sp.Tris.Length; t += 3)
+                    {
+                        int b = Bay.TriBone(bb, sp.Tris, t);
+                        if (b < 0 || b >= ctx.Bones.Count || !Bay.Motor_(ctx.Bones[b].Name)) continue;
+                        n++;
+                        for (int k = 0; k < 3; k++) { int v = sp.Tris[t + k] * 3; bx.Add(sp.Points[v], sp.Points[v + 1], sp.Points[v + 2]); }
+                    }
+                    int had;
+                    bool fits = Texturing.Generic(Zft.ShaderHash(r, dr, gp.Key.Shader)) && sp.Slots[0].Size == 8 && sp.Slots[0].Fmt == 0x10 && sp.Slots.ContainsKey(24);
+                    if (n > 0 && fits && (!most.TryGetValue(gp.Key.Lod, out had) || n > had)) { most[gp.Key.Lod] = n; engineHost[gp.Key.Lod] = gp.Key.Key; }
+                }
+                foreach (var gp in stock)
+                {
+                    string hk;
+                    if (!engineHost.TryGetValue(gp.Key.Lod, out hk) || hk != gp.Key.Key) continue;
+                    if (!EngineSwap(gp.Value, gp.Key.Lod, engineBox[gp.Key.Lod], ctx, log)) engineHost.Remove(gp.Key.Lod);
+                }
+                Bay.Swapped = engineHost.Count > 0;
+            }
             foreach (var gp in stock)
             {
                 string key = gp.Key.Key; Part p = gp.Value;
@@ -1152,6 +1400,8 @@ namespace Czft
                                 // the number and the places go together (the boot's number with the bumper's places under
                                 // it is painted plain)
                                 int only = -1; Part pp; double[] fit = null;
+                                string bump;
+                                if (q.Rigid == null && bumpers.TryGetValue(q, out bump) && panelPart.TryGetValue(bump, out pp)) only = pp.Raw[24][3];
                                 if (q.Rigid != null && panelPart.TryGetValue(Fitting.PanelName(q.Rigid.StartsWith("bone:") ? q.Rigid.Substring(5) : q.Rigid), out pp))
                                 {
                                     only = pp.Raw[24][3];
@@ -1180,6 +1430,94 @@ namespace Czft
                         if (laid > 0 && shots != null) shots.AddRange(LiverySurface.Of(p));
                         if (log != null && laid > 0) log(string.Format("   liveries: {0} vertices take their place on the game car's livery pictures ({1} made twice at seams)", laid, twice));
                         if (log != null && livery.OnPanel + livery.Missed > 0) log("   liveries: of the panels' vertices " + livery.OnPanel + " lie on their own panel's picture and " + livery.Missed + " found none of it so far");
+                    }
+                    // The model's bumpers take the numbers of the game car's bumpers (nearest vertex of that bumper), so the
+                    // garage's bumper materials act on them.
+                    if (bumpers.Count > 0 && Texturing.Generic(Zft.ShaderHash(r, dr, gp.Key.Shader)) && p.Slots.ContainsKey(24) && p.Slots[24].Size == 4)
+                    {
+                        int bat = 0; var done = new Dictionary<string, int>();
+                        foreach (var q in mine)
+                        {
+                            string bump; Part sp; List<int> of;
+                            if (bumpers.TryGetValue(q, out bump) && panelPart.TryGetValue(bump, out sp) && panelAll.TryGetValue(bump, out of) && of.Count > 0)
+                            {
+                                bool with25 = p.Slots.ContainsKey(25) && p.Slots[25].Size == 4 && sp.Raw.ContainsKey(25);
+                                for (int i = bat; i < bat + q.Verts && i < p.Count; i++)
+                                {
+                                    int best = of[0]; double bd = double.MaxValue;
+                                    foreach (int k in of)
+                                    {
+                                        double dx = sp.Points[k * 3] - p.Points[i * 3], dy = sp.Points[k * 3 + 1] - p.Points[i * 3 + 1], dz = sp.Points[k * 3 + 2] - p.Points[i * 3 + 2];
+                                        double dd = dx * dx + dy * dy + dz * dz;
+                                        if (dd < bd) { bd = dd; best = k; }
+                                    }
+                                    Buffer.BlockCopy(sp.Raw[24], best * 4, p.Raw[24], i * 4, 4);
+                                    if (with25) Buffer.BlockCopy(sp.Raw[25], best * 4, p.Raw[25], i * 4, 4);
+                                }
+                                int had; done.TryGetValue(bump, out had); done[bump] = had + q.Verts;
+                            }
+                            bat += q.Verts;
+                        }
+                        if (log != null && done.Count > 0) log("   bumpers: " + string.Join(", ", done.Select(e => e.Key + " " + e.Value).ToArray()) + " vertices carry the game car's bumper paint numbers");
+                    }
+                    // The seats, the cabin's leather and the doors' cards take the game car's upholstery numbers (the
+                    // nearest vertex that carries the number of their kind): the garage's interior choices act on them.
+                    if (leather.Count > 0 && Texturing.Generic(Zft.ShaderHash(r, dr, gp.Key.Shader)) && p.Slots.ContainsKey(24) && p.Slots[24].Size == 4)
+                    {
+                        int lat = 0; var did = new Dictionary<string, int>();
+                        bool with25 = p.Slots.ContainsKey(25) && p.Slots[25].Size == 4;
+                        foreach (var q in mine)
+                        {
+                            Part sp;
+                            if (q.Image < 0 && q.Role != null && leather.TryGetValue(q.Role, out sp))
+                            {
+                                Grid lg;
+                                if (!leatherGrid.TryGetValue(q.Role, out lg)) leatherGrid[q.Role] = lg = new Grid(sp.Points);
+                                for (int i = lat; i < lat + q.Verts && i < p.Count; i++)
+                                {
+                                    int best = lg.Nearest(p.Points[i * 3], p.Points[i * 3 + 1], p.Points[i * 3 + 2]);
+                                    Buffer.BlockCopy(sp.Raw[24], best * 4, p.Raw[24], i * 4, 4);
+                                    if (with25) Buffer.BlockCopy(sp.Raw[25], best * 4, p.Raw[25], i * 4, 4);
+                                    if (flatSpot != null && p.Slots.ContainsKey(28) && p.Slots[28].Size == 4 && Environment.GetEnvironmentVariable("CZFT_FOLDS") == null)
+                                        Buffer.BlockCopy(flatSpot, 0, p.Raw[28], i * 4, 4);
+                                }
+                                // the model's own unfolding of the piece, at the game leather's grain size
+                                double mine2 = 0, car2 = 0;
+                                if (grain > 0 && q.UV != null && p.Slots.ContainsKey(29) && p.Slots[29].Size == 4 && Environment.GetEnvironmentVariable("CZFT_FOLDS") == null)
+                                    for (int t = 0; t + 2 < q.T.Length; t += 3)
+                                    {
+                                        int a = q.T[t], b = q.T[t + 1], c = q.T[t + 2];
+                                        double ux = q.UV[b * 2] - q.UV[a * 2], uy = q.UV[b * 2 + 1] - q.UV[a * 2 + 1], vx = q.UV[c * 2] - q.UV[a * 2], vy = q.UV[c * 2 + 1] - q.UV[a * 2 + 1];
+                                        double ex = q.P[b * 3] - q.P[a * 3], ey = q.P[b * 3 + 1] - q.P[a * 3 + 1], ez = q.P[b * 3 + 2] - q.P[a * 3 + 2];
+                                        double fx = q.P[c * 3] - q.P[a * 3], fy = q.P[c * 3 + 1] - q.P[a * 3 + 1], fz = q.P[c * 3 + 2] - q.P[a * 3 + 2];
+                                        double nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx;
+                                        mine2 += Math.Abs(ux * vy - uy * vx); car2 += Math.Sqrt(nx * nx + ny * ny + nz * nz);
+                                    }
+                                if (mine2 > 1e-9 && car2 > 1e-6)
+                                {
+                                    double k = grain / Math.Sqrt(mine2 / car2);
+                                    double u0 = double.MaxValue, v0 = double.MaxValue, u1 = double.MinValue, v1 = double.MinValue;
+                                    for (int i = 0; i < q.Verts; i++)
+                                    {
+                                        u0 = Math.Min(u0, q.UV[i * 2]); u1 = Math.Max(u1, q.UV[i * 2]); v0 = Math.Min(v0, q.UV[i * 2 + 1]); v1 = Math.Max(v1, q.UV[i * 2 + 1]);
+                                    }
+                                    int size = p.Slots[29].Size;
+                                    // (16-bit numbers hold less than four pictures either way)
+                                    if (size == 4) k = Math.Min(k, 7.6 / Math.Max(1e-6, Math.Max(u1 - u0, v1 - v0)));
+                                    double um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+                                    for (int i = 0; i < q.Verts && lat + i < p.Count; i++)
+                                    {
+                                        double u = (q.UV[i * 2] - um) * k, v = (q.UV[i * 2 + 1] - vm) * k; int at = lat + i;
+                                        if (size == 8) { Zft.PutF(p.Raw[29], at * 8, u); Zft.PutF(p.Raw[29], at * 8 + 4, v); }
+                                        else { Zft.Put16(p.Raw[29], at * 4, (int)Math.Round(u * 8192) & 0xFFFF); Zft.Put16(p.Raw[29], at * 4 + 2, (int)Math.Round(v * 8192) & 0xFFFF); }
+                                    }
+                                    int hadU; did.TryGetValue("unfolded", out hadU); did["unfolded"] = hadU + q.Verts;
+                                }
+                                int had; did.TryGetValue(q.Role, out had); did[q.Role] = had + q.Verts;
+                            }
+                            lat += q.Verts;
+                        }
+                        if (log != null && did.Count > 0) log("   upholstery: " + string.Join(", ", did.Select(e => e.Key + " " + e.Value).ToArray()) + " vertices carry the game car's upholstery numbers");
                     }
                     // The bonnet, the boot and each door are painted on their own by the numbers their vertices carry
                     // (slots 24 and 25: the panel's number, and its zone). A vertex of the model on such a bone takes
@@ -1245,6 +1583,8 @@ namespace Czft
                     }
                 }
                 else if (!keep.Contains(key)) p.Clear();
+                else if (engineHost.ContainsKey(gp.Key.Lod) && engineHost[gp.Key.Lod] == key) PressBay(p, bay);       // the other car's engine, whole
+                else if (engineHost.Count > 0 && !engineHost.ContainsKey(gp.Key.Lod) && Bay.Swapped) p.Clear();   // (no engine of the other car this far away)
                 else
                 {
                     int[] machinery = Bay.Machinery(p, ctx.Bones);
@@ -1296,6 +1636,33 @@ namespace Czft
         public static string DoorOf(string window) { return "door_" + (window[7] == 'l' ? "dside_" : "pside_") + window[8]; }
         public static string PanelName(string bone) { return bone.Replace("_mesh", ""); }
         // Panels the garage paints on their own: the bonnet, the boot and the doors.
+        // The bumpers: painted on their own too (a material of their own in the garage), by their numbers.
+        public static readonly Regex Bumper = new Regex(@"^bumper_[fr]$");
+
+        // Which of the model's painted body pieces are its bumpers, told by the model's own shape: a piece across the
+        // middle line, most of the car's width wide, at one end of the car and wholly in the lower half of it. Whole
+        // pieces, so the edge of the bumper's paint runs along the model's own seam.
+        public static Dictionary<Piece, string> BumpersOf(IEnumerable<Piece> pieces)
+        {
+            var res = new Dictionary<Piece, string>();
+            var body = pieces.Where(q => (q.Role == "paint" || q.Role == "paintdoor") && q.P != null && q.Verts > 0).ToList();
+            var car = new Box3();
+            foreach (var q in body) for (int i = 0; i < q.Verts; i++) car.Add(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2]);
+            if (car.Count == 0) return res;
+            double wide = car.Hi[0] - car.Lo[0], tall = car.Hi[2] - car.Lo[2];
+            foreach (var q in body)
+            {
+                if (q.Role != "paint" || q.Rigid != null || q.Verts < 24) continue;
+                var b = new Box3();
+                for (int i = 0; i < q.Verts; i++) b.Add(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2]);
+                if (b.Hi[0] - b.Lo[0] < 0.6 * wide || b.Lo[0] > -0.2 * wide || b.Hi[0] < 0.2 * wide) continue;
+                if (b.Hi[2] > car.Lo[2] + 0.55 * tall) continue;
+                if (b.Hi[1] > car.Hi[1] - 0.45) res[q] = "bumper_f";
+                else if (b.Lo[1] < car.Lo[1] + 0.45) res[q] = "bumper_r";
+            }
+            return res;
+        }
+
         public static readonly Regex Panel = new Regex(@"^(bonnet(_?mesh)?|boot(_?mesh)?|door_[dp]side_[fr])$");
     }
 

@@ -1,4 +1,4 @@
-// Lamps.cs: the model's lamps on the game car's lamps.
+﻿// Lamps.cs: the model's lamps on the game car's lamps.
 // A lamp of the game glows by the bone its vertices hang on: what hangs on brakelight_l glows when the car brakes,
 // on reversinglight_l when it reverses, and so on, and the light a lamp throws comes from where that bone stands.
 // So a lamp of the model has to hang on the game car's bone for the same lamp (not on the bone of whatever lamp of
@@ -55,6 +55,7 @@ namespace Czft
             var w = new List<string> { bone };
             string word = Word(bone), tail = Tail(bone);
             if (word == "taillight") w.Add("brakelight" + tail);
+            else if (bone == "brakelight_m") { }       // (the middle brake lamp or none: Fill falls back to a tail lamp itself)
             else if (word == "brakelight") w.Add("taillight" + tail);
             else if (bone == "headlight_l") w.Add("headlight_hi_l");
             else if (bone == "headlight_r") w.Add("headlight_hi_r");

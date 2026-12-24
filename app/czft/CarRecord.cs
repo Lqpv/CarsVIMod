@@ -1,4 +1,4 @@
-// CarRecord.cs: the game's vehicle records, and putting a new car inside the one record the game makes its cars from.
+﻿// CarRecord.cs: the game's vehicle records, and putting a new car inside the one record the game makes its cars from.
 //
 // A vehicle record ("0DRP" at +0x10; the same form for a car's own `vehicleinfo` or `lights` record and for the
 // game's one record of all cars) is a memory image whose addresses start at 0x50000000:
@@ -150,6 +150,7 @@ namespace Czft
         // a look, so a car with another body comes without them. The one kind that every car has exactly once
         // (its base set) stays. Returns how many places changed.
         public const uint Part = 0x0caef606, PartRow = 0x6442e507, BaseSet = 0xd418625e, Nothing = 0x3adb3357;
+        const uint Exhaust = 0x80116e55;
         public int NoBodyParts()
         {
             Shape part;
@@ -159,7 +160,9 @@ namespace Czft
             {
                 if (TypeOf(o) != Part) continue;
                 int at = (int)Blocks[o.Key].At + o.Value;
-                if (BitConverter.ToUInt32(Image, at + 12) != BaseSet && BitConverter.ToInt32(Image, at + 32) > 0) withModels.Add(NameOf(o));
+                uint cat = BitConverter.ToUInt32(Image, at + 12);
+                // (the exhausts stay: the garage changes them on a new car as on a game car)
+                if (cat != BaseSet && cat != Exhaust && BitConverter.ToInt32(Image, at + 32) > 0) withModels.Add(NameOf(o));
             }
             int n = 0;
             for (int b = 0; b < Blocks.Count; b++)

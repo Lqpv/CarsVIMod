@@ -1,4 +1,4 @@
-// Hinge.cs: the hinges of the doors, the bonnet and the boot, moved to where the model's own panels are.
+﻿// Hinge.cs: the hinges of the doors, the bonnet and the boot, moved to where the model's own panels are.
 // A panel of the model hangs on the game car's bone for it and turns about that bone when it opens. The bone
 // stands where the game car's hinge is, and the model's door is rarely there: it would swing about a line beside
 // its own edge. So the bone is moved: to the model's own hinge bone when the model brings one that sits where a
@@ -61,7 +61,7 @@ namespace Czft
         // would have on the model's panel; a hinge is not moved further than Reach.
         const double Trust = 0.30, Reach = 1.5;
 
-        static bool Under(List<Bone> bones, int b, int root)
+        public static bool Under(List<Bone> bones, int b, int root)
         {
             for (int hops = 0; b >= 0 && hops < 64; b = bones[b].Parent, hops++) if (b == root) return true;
             return false;

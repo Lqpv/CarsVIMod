@@ -16,7 +16,6 @@
 
 #![allow(clippy::missing_safety_doc, non_snake_case)]
 
-#[cfg(feature = "shop-diag")]
 mod crashlog;
 mod cars;
 #[cfg(feature = "shop-diag")]
@@ -68,7 +67,6 @@ pub(crate) fn root() -> &'static Path {
 
 fn start() {
     logging();
-    #[cfg(feature = "shop-diag")]
     crashlog::start();
     tracing::info!(version = env!("CARGO_PKG_VERSION"), root = %root().display(), "manual6.dll loaded");
     // SAFETY: the runner's own import table, patched once (before its input starts).

@@ -1,4 +1,4 @@
-// Czft.exe: puts a car model (glb, gltf, obj, or a Grand Theft Auto V car: yft, dlc.rpf) into the game in the place of
+﻿// Czft.exe: puts a car model (glb, gltf, obj, or a Grand Theft Auto V car: yft, dlc.rpf) into the game in the place of
 // one of its cars. Drop the model on the window: Czft measures it, ranks the game's cars by how close they are in
 // size, shows it fitted on the one picked, and converts it to that car's _hi.zft (and puts it in the game's
 // mods\CarsVIMod\cars). The work is done by Engine.cs, in a second copy of this program (Czft.exe --engine ...): no
@@ -99,6 +99,9 @@ namespace Czft
         PointF[] gripDots = new PointF[4];  // the handles in the window, as last drawn
         int hitMode;                        // the collision shape in the picture: 0 not, 1 over the body, 2 alone
         int engineDrop;                     // the user's own change to the engine's height, cm down (Bay.cs); per model
+        // A new car: the game cars whose engine with gearbox and whose sound it takes (null: the car it is built
+        // on), and whether nothing of the game car's own pieces stays in it.
+        string motorCar, soundCar, newCarName; bool ownCar = true;
         bool asNew;                         // as a car of its own beside the game's, replacing none (NewCar.cs)
 
         // what is on screen
@@ -372,7 +375,7 @@ namespace Czft
             else
             {
                 mw = 1000; ox = (W - 1000) / 2; oy = 56;
-                if (page == 1) DrawInstalled(g); else DrawManual(g);
+                if (page == 1) DrawInstalled(g); else if (page == 3) DrawShowroom(g); else DrawManual(g);
                 mw = W; ox = 0; oy = 0;
             }
             DrawTopBar(g);
@@ -405,9 +408,10 @@ namespace Czft
             Tab(g, "tab1", M(310, 14, 142, 32), installed.Count > 0 ? "سياراتي المركّبة  " + installed.Count : "سياراتي المركّبة", page == 1,
                 () => { if (!busy) { page = 1; instScroll = 0; instNote = ""; LoadInstalled(); } });
             // the workshop's other tools: they are pages of the program around this one
-            Tab(g, "liv", M(456, 14, 92, 32), "التلبيسات", false, () => { if (!busy && Go != null) Go("liveries"); });
-            Tab(g, "stk", M(552, 14, 88, 32), "الملصقات", false, () => { if (!busy && Go != null) Go("stickers"); });
-            Tab(g, "help", M(644, 14, 70, 32), "الشرح", false, ShowHelp);
+            Tab(g, "tab3", M(456, 14, 80, 32), "المعرض", page == 3, () => { if (!busy) { page = 3; ShowLoad(false); } });
+            Tab(g, "liv", M(540, 14, 92, 32), "التلبيسات", false, () => { if (!busy && Go != null) Go("liveries"); });
+            Tab(g, "stk", M(636, 14, 88, 32), "الملصقات", false, () => { if (!busy && Go != null) Go("stickers"); });
+            Tab(g, "help", M(728, 14, 70, 32), "الشرح", false, ShowHelp);
 
             Color dot; string pill; Action act;
             Pill(out dot, out pill, out act);
@@ -443,7 +447,9 @@ namespace Czft
         internal void OpenSettings() { if (!busy) ShowSettings(); }
         internal void OpenHelp() { ShowHelp(); }
         // Opens the editor (0) or the installed cars (1).
-        public void OpenTab(int n) { if (busy) return; page = n; if (n == 1) { instScroll = 0; instNote = ""; LoadInstalled(); } Invalidate(); }
+        // (the page it shows: 0 the editor, 1 the installed cars, 3 the showroom)
+        public int TabNow { get { return page; } }
+        public void OpenTab(int n) { if (busy) return; page = n; if (n == 1) { instScroll = 0; instNote = ""; LoadInstalled(); } if (n == 3) ShowLoad(false); Invalidate(); }
 
         void Tab(Graphics g, string id, RectangleF r, string text, bool on, Action act)
         {
@@ -989,7 +995,7 @@ namespace Czft
 
         // The settings window: same colours as the main one.
         // The name a new car gets in the game: asked once for each. The engine fits it to the game's letters and length.
-        string AskName(string first)
+        string AskName(string first, bool fixedName = false)
         {
             var f = new Form
             {
@@ -1001,17 +1007,64 @@ namespace Czft
             var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
             t.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 8),
                 Text = "اكتب اسم للسيارة بحروف إنجليزية وأرقام. بهالاسم تطلّعها من منيو داخل اللعبة." });
-            var box = new TextBox { Width = 420, Text = first, BackColor = Color.FromArgb(33, 33, 35), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, RightToLeft = RightToLeft.No, MaxLength = 24 };
+            var box = new TextBox { Width = 420, Text = first, BackColor = Color.FromArgb(33, 33, 35), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, RightToLeft = RightToLeft.No, MaxLength = 24, Enabled = !fixedName };
             t.Controls.Add(box);
             t.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = Color.FromArgb(170, 170, 185), Margin = new Padding(3, 8, 3, 8),
                 Text = "البرنامج يضبط الاسم على طول اسم سيارة اللعبة اللي اخترتها (يقصّه أو يكمّله)، ويعطيك الاسم النهائي بعد التحويل.\r\nسيارة اللعبة نفسها ما تتغير، والسيارة الجديدة تاخذ منها القيادة والصوت." });
-            var ok = Btn("حوّل"); ok.DialogResult = DialogResult.OK;
+            var ok = Btn("تم"); ok.DialogResult = DialogResult.OK;
             t.Controls.Add(ok);
             f.Controls.Add(t);
             f.AcceptButton = ok;
             if (CarsVI.Inside.Show(f, this, 0) != DialogResult.OK) return null;
             string name = new string(box.Text.Trim().Where(c => c < 128).ToArray());
             return name.Any(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ? name : "car";
+        }
+
+        // The new car's name as it stands: the user's, else the model file's.
+        string NewName()
+        {
+            string n = new string((newCarName ?? Path.GetFileNameWithoutExtension(model ?? "car")).Trim().Where(c => c < 128).ToArray());
+            if (n.Length > 24) n = n.Substring(0, 24);
+            return n.Any(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) ? n : "car";
+        }
+
+        void PickName()
+        {
+            if (busy || editOver != null) return;
+            string n = AskName(NewName());
+            if (n != null) { newCarName = n; Invalidate(); }
+        }
+
+        // Which game car a new car takes its engine with gearbox (motor) or its sound from: asked inside the window.
+        void PickCar(bool motor)
+        {
+            if (busy) return;
+            var f = new Form
+            {
+                Text = motor ? "سيارة المكينة" : "سيارة الصوت", RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = Theme.UiFont(10f, false),
+                FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+                StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(14), BackColor = Color.FromArgb(23, 23, 25), ForeColor = Color.White
+            };
+            var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+            t.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 8),
+                Text = motor ? "اختر سيارة اللعبة اللي تاخذ سيارتك مكينتها وقيرها وعزمها." : "اختر سيارة اللعبة اللي تاخذ سيارتك صوت محركها." });
+            const string same = "نفس السيارة المختارة في القائمة";
+            var names = new List<string> { same };
+            names.AddRange(cars.Where(c => c.ContainsKey("name")).Select(c => c["name"].ToString()).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+            var box = new ListBox { Width = 420, Height = 320, BackColor = Color.FromArgb(33, 33, 35), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, RightToLeft = RightToLeft.No };
+            box.Items.AddRange(names.ToArray());
+            box.SelectedIndex = Math.Max(0, names.IndexOf((motor ? motorCar : soundCar) ?? same));
+            t.Controls.Add(box);
+            var ok = Btn("اختر"); ok.DialogResult = DialogResult.OK;
+            t.Controls.Add(ok);
+            f.Controls.Add(t);
+            f.AcceptButton = ok;
+            box.DoubleClick += (s, e) => { f.DialogResult = DialogResult.OK; };
+            if (CarsVI.Inside.Show(f, this, 0) != DialogResult.OK) return;
+            string got = box.SelectedIndex > 0 ? box.SelectedItem.ToString() : null;
+            if (motor) motorCar = got; else soundCar = got;
+            Invalidate();
         }
 
         void ShowSettings()
@@ -1404,7 +1457,9 @@ namespace Czft
             if (busy) return;
             string missing = Missing();
             if (missing != null) { Say(missing); Ask(missing); return; }
-            model = file;
+            model = file; newCarName = null;
+            bool shown = edit != null && edit.Key.StartsWith("S:");       // a car of the showroom (Showroom.cs): its settings, as a new car
+            if (!shown) pendingNames = null;
             work = null; measures = ""; cars.Clear(); selected = -1; scroll = 0; flip = false; lampAs.Clear(); lampGroups.Clear(); detail = 100; sizePct = sizeRan = 100; editOver = editTitle = null; lastFile = null; find = ""; engineDrop = 0; plateBy = new int[6]; hitBy = new int[4]; drops.Clear(); dropPage = 0;
             scene = null; verdict = ""; grade = ""; notes.Clear(); viewDirty = true;
             sec = SecCar; tools = false; plateStick = new[] { true, true };
@@ -1436,7 +1491,14 @@ namespace Czft
                 }
                 m.TryGetValue("car", out wanted);
                 install = true;
+                if (edit.Key.StartsWith("N:") || shown)
+                {
+                    string had;
+                    motorCar = m.TryGetValue("motor", out had) && had != "" ? had : null;
+                    soundCar = m.TryGetValue("sound", out had) && had != "" ? had : null;
+                }
                 if (edit.Key.StartsWith("N:")) { asNew = true; editOver = edit.Key.Substring(2); editTitle = m.ContainsKey("title") && m["title"] != "" ? m["title"] : editOver; }
+                else if (shown) { asNew = true; ownCar = !m.ContainsKey("own") || m["own"] != "0"; newCarName = m.ContainsKey("title") ? m["title"] : null; }
                 else asNew = false;
                 if (sizePct != 100) { probe.Add("--size"); probe.Add(sizePct.ToString()); }
             }
@@ -1444,12 +1506,14 @@ namespace Czft
             Run(probe.ToArray(), r =>
             {
                 work = (string)r["work"];
+                if (shown && pendingNames != null) { try { File.WriteAllText(Path.Combine(work, "names.txt"), pendingNames, new UTF8Encoding(false)); } catch { } pendingNames = null; }
                 measures = string.Format("قاعدة العجلات {0} م  ·  العرض {1} م  ·  {2} أبواب", r["wheelbase"], r["track"], r["doors"]);
                 foreach (var o in (ArrayList)r["cars"]) cars.Add((Dictionary<string, object>)o);
                 selected = cars.Count > 0 ? 0 : -1;
                 if (wanted != null) { int at = cars.FindIndex(c => (string)c["name"] == wanted); if (at >= 0) { selected = at; scroll = Math.Max(0, at - 2); } }
                 Prep();
-                if (editing != null) Say("تعدّل على " + editing + ": غيّر اللي تبي واضغط «حوّل» وتتركّب مكانها");
+                if (shown) Say(editing + " من المعرض: إعداداتها محطوطة، غيّر اللي تبي أو اضغط «حوّل» على طول وتتركّب");
+                else if (editing != null) Say("تعدّل على " + editing + ": غيّر اللي تبي واضغط «حوّل» وتتركّب مكانها");
             });
         }
 
@@ -1563,9 +1627,12 @@ namespace Czft
                 if (asNew)
                 {
                     if (Runners.Running(bin)) { Ask("اللعبة شغّالة، وإضافة سيارة جديدة تبيها مسكّرة: سكّرها وجرب مرة ثانية."); return; }
-                    string name = editOver != null ? editTitle : AskName(Path.GetFileNameWithoutExtension(model ?? "car"));
+                    string name = editOver != null ? editTitle : NewName();
                     if (name == null) return;
                     args.Add("--new"); args.Add(name);
+                    if (!string.IsNullOrEmpty(motorCar)) { args.Add("--motor"); args.Add(motorCar); }
+                    if (!string.IsNullOrEmpty(soundCar)) { args.Add("--sound"); args.Add(soundCar); }
+                    if (ownCar) args.Add("--own");
                     if (editOver != null) { args.Add("--over"); args.Add(editOver); }
                 }
                 else if (archive)
