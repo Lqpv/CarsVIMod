@@ -27,8 +27,14 @@ namespace Czft
         const string ShowBase = "https://raw.githubusercontent.com/Lqpv/CarsVIMod-Showroom/main/";
         const string ShowPage = "https://github.com/Lqpv/CarsVIMod-Showroom";
 
+        // One file of a car's model. A model is one file (glb, a dlc.rpf) or several that go together under their own
+        // names (a GTA V car: car.yft, car_hi.yft, car.ytd, car+hi.ytd); the first is the one the editor opens.
+        class ShowPart { public string File, Model, Sha; public long Size; }
+
         class ShowCar
         {
+            public List<ShowPart> Files = new List<ShowPart>();
+            public string Open = "";        // a model that comes as a zip: the file inside it that the editor opens
             public string Id, Title, Credit, License, Page, Model, File, Sha, Tested, Names;
             public long Size;
             public List<string> Notes = new List<string>(), Pictures = new List<string>();
@@ -60,9 +66,9 @@ namespace Czft
         }
 
         // A name from the list as a file name of ours: nothing but letters, digits, dot, dash, underscore.
-        static string ShowSafe(string s)
+        static string ShowSafe(string s, bool plus = false)
         {
-            string n = new string((s ?? "").Where(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_').ToArray()).TrimStart('.');
+            string n = new string((s ?? "").Where(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || (plus && c == '+')).ToArray()).TrimStart('.');
             if (n.Length == 0 || n.Length > 120) throw new InvalidDataException("اسم غير مقبول في قائمة المعرض");
             return n;
         }
@@ -123,14 +129,29 @@ namespace Czft
                         var car = new ShowCar
                         {
                             Id = ShowSafe(ShowStr(c, "id")), Title = ShowStr(c, "title"), Credit = ShowStr(c, "credit"), License = ShowStr(c, "license"), Page = ShowStr(c, "page"),
-                            Model = ShowStr(c, "model"), File = ShowSafe(ShowStr(c, "file")), Sha = ShowStr(c, "sha256").ToLowerInvariant(), Tested = ShowStr(c, "tested"), Names = ShowStr(c, "names")
+                            Model = ShowStr(c, "model"), File = ShowStr(c, "file"), Sha = ShowStr(c, "sha256").ToLowerInvariant(), Tested = ShowStr(c, "tested"), Names = ShowStr(c, "names")
                         };
                         long.TryParse(ShowStr(c, "size"), out car.Size);
+                        car.Open = ShowStr(c, "open");
                         object v;
                         if (c.TryGetValue("notes", out v) && v is IEnumerable && !(v is string)) foreach (object n in (IEnumerable)v) car.Notes.Add(Convert.ToString(n));
                         if (c.TryGetValue("pictures", out v) && v is IEnumerable && !(v is string)) foreach (object n in (IEnumerable)v) car.Pictures.Add(Convert.ToString(n));
                         if (c.TryGetValue("made", out v) && v is Dictionary<string, object>) foreach (var kv in (Dictionary<string, object>)v) car.Made[kv.Key] = Convert.ToString(kv.Value, System.Globalization.CultureInfo.InvariantCulture);
-                        if (car.Sha.Length != 64 || car.Model == "") continue;        // (a car with no checked file is not offered)
+                        // a model of several files lists them in "files"; a model of one file is the car's own "file"
+                        if (c.TryGetValue("files", out v) && v is IEnumerable && !(v is string))
+                            foreach (object fo in (IEnumerable)v)
+                            {
+                                var fd = fo as Dictionary<string, object>;
+                                if (fd == null) continue;
+                                var part = new ShowPart { File = ShowSafe(ShowStr(fd, "file"), true), Model = ShowStr(fd, "model"), Sha = ShowStr(fd, "sha256").ToLowerInvariant() };
+                                long.TryParse(ShowStr(fd, "size"), out part.Size);
+                                car.Files.Add(part);
+                            }
+                        if (car.Files.Count == 0) car.Files.Add(new ShowPart { File = ShowSafe(car.File), Model = car.Model, Sha = car.Sha, Size = car.Size });
+                        else if (car.Files.Count > 16 || car.Files.Select(f => f.File.ToLowerInvariant()).Distinct().Count() != car.Files.Count) continue;
+                        // (a car with a file that is not checked is not offered)
+                        if (car.Files.Any(f => f.Sha.Length != 64 || f.Model == "")) continue;
+                        car.File = car.Files[0].File; car.Size = car.Files.Sum(f => f.Size);
                         list.Add(car);
                     }
                 }
@@ -171,14 +192,16 @@ namespace Czft
 
         static string ShowSize(long bytes) { return bytes <= 0 ? "" : bytes >= 1 << 20 ? (bytes / 1048576.0).ToString("0") + " ميجا" : (bytes / 1024.0).ToString("0") + " كيلو"; }
 
-        string ShowFile(ShowCar c) { return Path.Combine(ShowDir, c.Id, c.File); }
+        string ShowFile(ShowCar c, ShowPart f) { return Path.Combine(ShowDir, c.Id, f.File); }
+        string ShowFile(ShowCar c) { return ShowFile(c, c.Files[0]); }
+        bool ShowHas(ShowCar c) { return c.Files.All(f => File.Exists(ShowFile(c, f))); }
 
-        // Downloads the car's model (once), checks it, and opens it in the editor with the settings it was tried with.
+        // Downloads the car's model (once; every file of it), checks it, and opens it in the editor with the settings
+        // it was tried with.
         void ShowGet(ShowCar c)
         {
             if (busy || showGetting != null) return;
-            string file = ShowFile(c);
-            if (File.Exists(file)) { ShowOpen(c, file); return; }
+            if (ShowHas(c)) { ShowOpen(c); return; }
             showGetting = c.Id; showPct = 0; showNote = "أنزّل " + c.Title + " ...";
             Invalidate();
             ThreadPool.QueueUserWorkItem(delegate
@@ -186,10 +209,22 @@ namespace Czft
                 string err = null;
                 try
                 {
-                    ShowFetch(c.Model, file + ".new", pct => { if (pct != showPct) { showPct = pct; BeginInvoke(new Action(Invalidate)); } });
-                    if (Sha256Of(file + ".new") != c.Sha) { File.Delete(file + ".new"); throw new InvalidDataException("الملف اللي نزل مو مطابق للي في القائمة، انحذف"); }
-                    if (File.Exists(file)) File.Delete(file);
-                    File.Move(file + ".new", file);
+                    long all = Math.Max(1, c.Files.Sum(f => f.Size)), before = 0;
+                    foreach (ShowPart f in c.Files)
+                    {
+                        string file = ShowFile(c, f); long done = before, size = f.Size;
+                        if (!File.Exists(file))
+                        {
+                            ShowFetch(f.Model, file + ".new", pct =>
+                            {
+                                int total = (int)((done + size * pct / 100) * 100 / all);
+                                if (total != showPct) { showPct = total; BeginInvoke(new Action(Invalidate)); }
+                            });
+                            if (Sha256Of(file + ".new") != f.Sha) { File.Delete(file + ".new"); throw new InvalidDataException("الملف " + f.File + " اللي نزل مو مطابق للي في القائمة، انحذف"); }
+                            File.Move(file + ".new", file);
+                        }
+                        before += f.Size;
+                    }
                 }
                 catch (Exception e) { err = e.Message; }
                 BeginInvoke(new Action(() =>
@@ -197,16 +232,74 @@ namespace Czft
                     showGetting = null;
                     if (err != null) { showNote = "ما نزل " + c.Title + ": " + err; Invalidate(); return; }
                     showNote = "";
-                    ShowOpen(c, file);
+                    ShowOpen(c);
                 }));
             });
         }
 
-        void ShowOpen(ShowCar c, string file)
+        static readonly string[] ShowModels = { ".glb", ".gltf", ".obj", ".yft", ".ydr", ".rpf" };
+
+        // A model that came as a zip: its files into a folder of the car's own (once per zip), and the one to open.
+        // Only plain names inside that folder are written, and no more than a model can be.
+        string ShowUnzip(ShowCar c, string zip)
+        {
+            string dir = Path.Combine(ShowDir, c.Id, "model"), mark = Path.Combine(dir, ".from");
+            string sha = c.Files[0].Sha;
+            if (!File.Exists(mark) || File.ReadAllText(mark) != sha)
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                Directory.CreateDirectory(dir);
+                string root = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
+                using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                {
+                    if (z.Entries.Count > 2000 || z.Entries.Sum(e => e.Length) > 3L << 30) throw new InvalidDataException("الملف المضغوط أكبر من موديل");
+                    foreach (var e in z.Entries)
+                    {
+                        if (e.FullName.EndsWith("/") || e.FullName.EndsWith("\\")) continue;
+                        string rel = e.FullName.Replace('/', Path.DirectorySeparatorChar);
+                        if (rel.Contains("..") || rel.Contains(":") || Path.IsPathRooted(rel) || rel.IndexOfAny(Path.GetInvalidPathChars()) >= 0) throw new InvalidDataException("اسم غير مقبول داخل الملف المضغوط");
+                        string to = Path.GetFullPath(Path.Combine(dir, rel));
+                        if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("اسم غير مقبول داخل الملف المضغوط");
+                        Directory.CreateDirectory(Path.GetDirectoryName(to));
+                        using (var i = e.Open()) using (var o = new FileStream(to, FileMode.Create, FileAccess.Write)) i.CopyTo(o);
+                    }
+                }
+                File.WriteAllText(mark, sha);
+            }
+            // the file the list names, or else the first model in it (a GTA V car by its plain file, not the _hi one)
+            if (c.Open != "" && !c.Open.Contains("..") && !c.Open.Contains(":") && !Path.IsPathRooted(c.Open))
+            {
+                string named = Path.Combine(dir, c.Open.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(named)) return named;
+            }
+            string found = Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
+                .Where(f => ShowModels.Contains(Path.GetExtension(f).ToLowerInvariant()) && !Path.GetFileNameWithoutExtension(f).EndsWith("_hi", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f.Length).FirstOrDefault();
+            if (found == null) throw new InvalidDataException("ما فيه موديل داخل الملف المضغوط");
+            return found;
+        }
+
+        void ShowOpen(ShowCar c)
         {
             if (busy) return;
             // (a file that is not the one the list names is not opened: downloaded again)
-            if (Sha256Of(file) != c.Sha) { File.Delete(file); ShowGet(c); return; }
+            bool again = false;
+            foreach (ShowPart f in c.Files) { string at = ShowFile(c, f); if (!File.Exists(at) || Sha256Of(at) != f.Sha) { if (File.Exists(at)) File.Delete(at); again = true; } }
+            if (again) { ShowGet(c); return; }
+            string file = ShowFile(c);
+            if (file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                try { Cursor = Cursors.WaitCursor; file = ShowUnzip(c, file); }
+                catch (Exception e) { showNote = "ما انفك ملف " + c.Title + ": " + e.Message; Invalidate(); return; }
+                finally { Cursor = Cursors.Default; }
+            }
+            // a GTA V model whose pictures file came under another name: told to the reader, as when the user picks it
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if ((ext == ".yft" || ext == ".ydr") && Gta5.Beside(file) == null)
+            {
+                ShowPart tex = c.Files.FirstOrDefault(f => f.File.EndsWith(".ytd", StringComparison.OrdinalIgnoreCase) && !f.File.Contains("+"));
+                try { if (tex != null) Gta5.Pick(file, ShowFile(c, tex)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
             var made = new Dictionary<string, string>(c.Made);
             made["source"] = file;
             if (!made.ContainsKey("title") || made["title"] == "") made["title"] = c.Id;
@@ -278,7 +371,7 @@ namespace Czft
                     AddHot("showby" + (showScroll + i), M(366, y + 150, 420, 20), () => { try { System.Diagnostics.Process.Start(page0); } catch { } });
                 }
 
-                bool have = File.Exists(ShowFile(c)), mine = showGetting == c.Id;
+                bool have = ShowHas(c), mine = showGetting == c.Id;
                 var b = M(800, y + 58, 144, 44);
                 string id = "showget" + (showScroll + i);
                 if (mine)

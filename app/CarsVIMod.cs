@@ -47,10 +47,11 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.1.0", UpdatesDate = "2026-12-24";
+        public const string UpdatesVersion = "1.1.1", UpdatesDate = "2026-12-24";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
+                new[] { "سيارات قراند 5 في المعرض", "المعرض صار يفتح الموديل اللي أكثر من ملف (مثل سيارات قراند 5 بملف صورها): ينزل كملف مضغوط واحد وينفك لحاله." },
                 new[] { "المعرض", "قسم جديد في الورشة: سيارات مجرّبة بصورها وملاحظاتها. تختار السيارة، ينزل موديلها هي بس وينفتح بإعداداته جاهز للتركيب." },
                 new[] { "سيارة جديدة مستقلة", "تركّب موترك كسيارة جديدة جنب سيارات اللعبة بدون ما تبدّل ولا وحدة، وتختار اسمها ومكينتها وصوتها قبل التركيب." },
                 new[] { "خيارات الكراج تشتغل على سيارتك", "مادة الصدام الأمامي والخلفي، الشكمان، لون الجلد، وتبديل الدركسون والكراسي والقير صارت تأثر على السيارة المركّبة." },
@@ -59,6 +60,7 @@ namespace ManualVI
                 new[] { "المحرر يعرف قطع السيارة", "قبل التركيب يسمّي لك القطع (الصدامات، الأبواب، الكراسي، القير...) وتقدر تصحّح اللي غلط فيه." },
                 new[] { "سجل الكراش", "لو طاحت اللعبة ينكتب السبب في logs\\carsvimod-crash.txt عشان ينعرف وين المشكلة." } } },
             { "en", new[] {
+                new[] { "GTA V cars in the gallery", "The gallery now opens models made of several files (GTA V cars with their pictures file): one zip is downloaded and unpacked by itself." },
                 new[] { "Gallery", "A new workshop page: tried cars with their pictures and notes. Pick a car; only its model is downloaded and it opens with its settings, ready to install." },
                 new[] { "A car of its own", "Install your model as a new car beside the game's cars without replacing any, and choose its name, engine and sound before installing." },
                 new[] { "Garage options act on your car", "Front and rear bumper material, the exhaust, the leather colour, and the steering wheel, seat and shifter swaps now act on an installed car." },
@@ -256,7 +258,7 @@ namespace ManualVI
 
     class App : Form
     {
-        public const string AppVersion = "1.1.0";
+        public const string AppVersion = "1.1.1";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
