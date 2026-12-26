@@ -375,6 +375,27 @@ namespace Czft
             return res;
         }
 
+        // The wheels and brake discs of a game car's shape, by bone: radius and half width. The game scales a wheel put on in the
+        // garage by the wheel's disc, and holds the car up by the wheel's row in its records: the two have to be the same car's.
+        public static Dictionary<string, double[]> Discs(Res r, List<Bone> bones)
+        {
+            var res = new Dictionary<string, double[]>();
+            int arch = r.Ptr(0x10), co = arch < 0 ? -1 : r.Ptr(arch + 0x20), groups = r.Ptr(0x20), kids = r.Ptr(0x28);
+            int list = co < 0 ? -1 : r.Ptr(co + 0x70);
+            if (list < 0 || groups < 0 || kids < 0) return res;
+            int groupCount = r.U16(0x34), kidCount = r.U16(0x36), all = r.U16(co + 0x98);
+            for (int c = 0; c < kidCount; c++)
+            {
+                int o = kids + c * 0x50, g = r.U16(o + 0x48), ci = r.U16(o + 0x4A);
+                if (g >= groupCount || ci >= all) continue;
+                int bone = r.U16(groups + g * 0x70 + 0x10), b = r.Ptr(list + 8 * ci);
+                if (bone >= bones.Count || b < 0 || (r.U16(b + 0x10) & 0xFF) != 8) continue;
+                double radius = r.F32(b + 0x14), half = r.F32(b + 0x20);
+                if (radius > 0.05 && radius < 1.5 && half > 0.001 && half < 1) res[bones[bone].Name.ToLowerInvariant()] = new[] { radius, half };
+            }
+            return res;
+        }
+
         double TopAt(double y) { return At(top, first, last, y); }
 
         static double[] Read(Res r, int b, int at, int count, double[] t)

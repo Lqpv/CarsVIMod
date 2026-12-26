@@ -481,6 +481,25 @@ namespace Czft
         // What is wrong with the new cars of a mods folder: `broken` cars whose files are not all there, and whether the tables
         // are not those of the cars that are. Null when all is well.
         public class Trouble { public List<string> Broken = new List<string>(); public bool Tables; }
+
+        // The new cars version 1.2.0 made: their rear wheels hang on the chassis itself, without the arms of a suspension, so the
+        // wheels do not move apart from the body and a wheel kit does not sit on the road. Only installing them again puts that right.
+        public static List<string> Stiff(string modsDir)
+        {
+            var res = new List<string>();
+            foreach (NewCarInfo c in List(modsDir))
+                try
+                {
+                    byte[] raw = File.ReadAllBytes(Path.Combine(modsDir, "CarsVIMod", "cars", Folder, c.Name, c.Name + ".zft")), d = new byte[raw.Length - 16];
+                    Buffer.BlockCopy(raw, 16, d, 0, d.Length);
+                    var r = new Res(d, (int)(BitConverter.ToUInt32(raw, 8) & 0x7FFFFFF0)); List<Bone> all = Zft.Bones(r, Zft.Drawable(r));
+                    Func<string, string> on = n => { int i = all.FindIndex(b => b.Name.Equals(n, StringComparison.OrdinalIgnoreCase)); return i < 0 || all[i].Parent < 0 ? "" : all[all[i].Parent].Name.ToLowerInvariant(); };
+                    if (on("camber_lr") == "chassis" && on("spacer_sus_lr") == "chassis") res.Add(string.IsNullOrEmpty(c.Title) ? c.Name : c.Title);
+                }
+                catch (Exception) { }                // (a file that cannot be read is told of elsewhere)
+            return res;
+        }
+
         public static Trouble Check(string modsDir)
         {
             string root = Path.Combine(modsDir, "CarsVIMod", "cars", Folder);

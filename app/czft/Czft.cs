@@ -1068,9 +1068,10 @@ namespace Czft
         {
             instTrouble = ""; instMend = false;
             if (!IsBinDir(bin)) return;
-            var broken = new List<string>(); bool tables = false;
+            var broken = new List<string>(); var stiff = new List<string>(); bool tables = false;
             foreach (string mods in Runners.ModsDirs(bin, "CarsVIMod.dll", false))
             {
+                foreach (string s in NewCars.Stiff(mods)) if (!stiff.Contains(s)) stiff.Add(s);
                 var t = NewCars.Check(mods);
                 if (t == null) continue;
                 foreach (string b in t.Broken) if (!broken.Contains(b)) broken.Add(b);
@@ -1079,6 +1080,7 @@ namespace Czft
             instMend = broken.Count > 0 || tables;
             if (broken.Count > 0) instTrouble = "ملفات ناقصة: " + string.Join("، ", broken.ToArray()) + " (تنشال وتركّبها مرة ثانية)";
             else if (tables) instTrouble = "جداول السيارات المستقلة قديمة، وعشان كذا ما تطلع في اللعبة";
+            else if (stiff.Count > 0) instTrouble = "ركّبها من جديد عشان تنضبط كفراتها: " + string.Join("، ", stiff.ToArray());
             else instTrouble = CarsVI.Report.LastReason(Runners.ModsDirs(bin, "CarsVIMod.dll", false));
         }
 

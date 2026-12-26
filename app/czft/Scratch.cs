@@ -32,6 +32,11 @@ namespace Czft
             var bones = new Dictionary<string, DonorBone>(StringComparer.Ordinal);
             foreach (var b in Locals(own.Res, own.Drawable)) bones[b.Key] = b.Value;
 
+            List<Bone> theirs = Zft.Bones(own.Res, own.Drawable);
+            plan.Suspension = ScratchSkeleton.SuspensionOf(theirs, i => own.Res.U32(Zft.BoneAt(own.Res, own.Drawable, i) + 0x40));
+            plan.Discs = Collide.Discs(own.Res, Zft.Bones(own.Res, own.Drawable));
+            log(plan.Discs.Count == 0 ? " wheels: the game car's sizes were not found, the usual ones are used" : " wheels: " + string.Join(", ", plan.Discs.Where(d => d.Key.StartsWith("wheel_")).OrderBy(d => d.Key).Select(d => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1:0.0} cm", d.Key.Substring(6), d.Value[0] * 100)).ToArray()));
+
             List<Bone> placed = Zft.Bones(near.Res, near.Drawable);
             var frame = new CageMaker.Frame(Whole(own)); var owners = new HashSet<string>(frame.Owners);
             var was = Zft.Bones(own.Res, own.Drawable).ToDictionary(b => b.Name, b => b.Pos); var shifts = new Dictionary<string, CageMaker.P3>();

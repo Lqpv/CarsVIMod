@@ -47,27 +47,17 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.2.0", UpdatesDate = "2026-12-26";
+        public const string UpdatesVersion = "1.2.1", UpdatesDate = "2026-12-26";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "سيارتك ملفها كامل من موديلك", "الشكل والتصادم والانبعاج والزجاج اللي ينكسر صارت من موديلك أنت. القيادة والصوت من سيارة اللعبة اللي تختارها." },
-                new[] { "البرنامج يفهم أي موديل", "يعرف السواق والأنوار والتنجيد والأبواب واللوحات من شكلها ومكانها، حتى لو أسماء القطع غريبة." },
-                new[] { "صفحة الفحص", "قبل التركيب يفحص سيارتك من كل الجهات ويقول لك وش ناقصها، وأغلب الملاحظات تنحل بضغطة." },
-                new[] { "الأنوار واللوحات", "الإشارات واللمبات تنور من مكانها الصح، ولونها بالنهار أحمر وبرتقالي، وأرقام اللوحة تطلع." },
-                new[] { "فتح المنيو على كيفك", "صار R1 + يمين بدل R1 + يسار، وتختار غيره لليد أو الكيبورد من صفحة المميزات." },
-                new[] { "السيارة اللي ما تطلع", "المنيو يقول لك السبب، وزر «صلّحها» في سياراتي، وسيارة ناقصة ما عاد توقف الباقي." },
-                new[] { "سوّ تقرير", "من الرئيسية: ملف صغير بدون اسمك ترسله أنت لمن يساعدك. البرنامج ما يرسل شي لحاله." },
-                new[] { "الإعدادات ودليل المصمم", "صفحة وحدة للمجلدات وطريقة التركيب، وصفحة تحمّل منها شرح PDF لمصممين السيارات." } } },
+                new[] { "العجلات تتحرك لحالها", "تعليق السيارة صار ينتقل كامل من سيارة اللعبة، فكل كفر يطلع وينزل مع الطريق مثل سيارات اللعبة." },
+                new[] { "أطقم الكفرات", "مقاس الكفر صار من سيارة اللعبة اللي تختارها، بدل مقاس واحد لكل السيارات كان يخلي السيارة ترتفع عن الأرض." },
+                new[] { "ركّب سياراتك من جديد", "السيارات المركبة بنسخة 1.2.0 تعليقها ثابت، وما تنضبط إلا إذا ركّبتها مرة ثانية. صفحة سياراتي تقول لك أي سيارة." } } },
             { "en", new[] {
-                new[] { "Your car's file comes from your model", "The shape, collision, dents and breaking glass are now your model's own. Handling and sound come from the game car you pick." },
-                new[] { "Understands any model", "It tells the driver's place, lamps, upholstery, doors and plates by shape and place, even when the parts have odd names." },
-                new[] { "The Check page", "Before installing, the app looks at your car from every side and says what is missing; most notes are fixed with one press." },
-                new[] { "Lamps and plates", "Indicators and lamps light from the right place, are red and amber by day, and the number plate shows its number." },
-                new[] { "Open the menu your way", "Now R1 + Right instead of R1 + Left; pick another for the pad or the keyboard on the Features page." },
-                new[] { "When a car does not come", "The menu says why, My cars has a Mend button, and one incomplete car no longer stops the others." },
-                new[] { "Make a report", "On Home: a small file without your name, for you to send to whoever helps. The app sends nothing by itself." },
-                new[] { "Settings and Designers", "One page for the folders and the way of installing, and a page to download PDF guides for people who draw cars." } } },
+                new[] { "Wheels move on their own", "The whole suspension now comes from the game car, so each wheel goes up and down with the road as on the game's own cars." },
+                new[] { "Wheel kits", "The wheel size is now that of the game car you pick, not one size for every car, which left cars standing above the road." },
+                new[] { "Install your cars again", "Cars installed with 1.2.0 have a stiff suspension and are only put right by installing them again. My cars tells you which." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -258,7 +248,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.2.0";
+        public const string AppVersion = "1.2.1";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;

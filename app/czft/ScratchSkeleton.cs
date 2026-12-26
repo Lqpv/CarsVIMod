@@ -26,6 +26,10 @@ namespace Czft
         /// <summary>the same panes' points, and where their movers stand</summary>
         public Dictionary<string, double[]> PaneClouds = new Dictionary<string, double[]>(), PaneMovers = new Dictionary<string, double[]>();
         public Dictionary<string, double> BumperTops;      // how high the garage's bumpers reach at the corners, by bumper bone
+        /// <summary>radius and half width of the game car's wheels and brake discs, by bone</summary>
+        public Dictionary<string, double[]> Discs = new Dictionary<string, double[]>();
+        /// <summary>the game car's wheel suspension, whole: every bone from the chassis to the wheels, in that car's space, a parent before its children</summary>
+        public List<PlacedBone> Suspension = new List<PlacedBone>();
         public string Donor = "dorado";                                         // the game car whose records the car uses
 
         /// <summary>from the parsed job.json (JavaScriptSerializer)</summary>
@@ -41,7 +45,7 @@ namespace Czft
         static double[] Numbers(object o) { return ((System.Collections.IEnumerable)o).Cast<object>().Select(M.Exact).ToArray(); }
     }
 
-    class PlacedBone { public string Name, Parent; public double[] Pos, Rot; }
+    class PlacedBone { public string Name, Parent; public double[] Pos, Rot; public uint Flags; }
 
     /// <summary>A bone of the donor car's own file: its parent's name (null: none), own translation and rotation (x y z w).</summary>
     class DonorBone { public string Parent; public double[] Translation, Rotation; }
@@ -275,6 +279,54 @@ namespace Czft
 
         static readonly Regex CornerName = new Regex("_(lf|rf|lr|rr)(?=_|$)", RegexOptions.CultureInvariant);
         static readonly string[] CornerParts = { "spacer_", "wheel_", "hub_", "camber_", "sus_", "brakedisc_" };
+        // names only a wheel suspension has: those of other cars are not wanted beside the game car's own
+        static readonly Regex Hung = new Regex(@"^(spacer_|wheel_(turn_)?[lr][fr]|hub_|camber_|sus_|suspension|brakedisc|caliper_|shock_|damper_|link_|axle_|drive_?shaft|anti_roll_bar|steer_(fe)?male_|cmn_suspension)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        static readonly Regex Carrier = new Regex("^(chassis|chassis_dummy|bodyshell|body|no_deformation.*|deform_skinbone.*)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        /// <summary>The wheel suspension of a car: all that hangs with its wheels under the chassis. The game moves a wheel by these
+        /// bones (each kind of suspension has its own names): a wheel that hangs on the chassis itself never moves apart from the body.</summary>
+        public static List<PlacedBone> SuspensionOf(List<Bone> all, Func<int, uint> flags)
+        {
+            var res = new List<PlacedBone>(); var tops = new HashSet<int>(); int wheels = 0;
+            Func<int, bool> body = i => i < 0 || Carrier.IsMatch(all[i].Name);
+            for (int i = 0; i < all.Count; i++)
+            {
+                bool wheel = Regex.IsMatch(all[i].Name, "^wheel_[lr][fr]$", RegexOptions.IgnoreCase);
+                if (!wheel && !(body(all[i].Parent) && Hung.IsMatch(all[i].Name))) continue;
+                if (wheel) wheels++;
+                int top = i; while (!body(all[top].Parent)) top = all[top].Parent;
+                tops.Add(top);
+            }
+            if (wheels < 4) return res;
+            var inside = new HashSet<int>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                bool top = tops.Contains(i); if (!top && !inside.Contains(all[i].Parent)) continue;
+                inside.Add(i); res.Add(new PlacedBone { Name = all[i].Name, Parent = top ? "chassis" : all[all[i].Parent].Name, Pos = all[i].Pos, Rot = all[i].Rot, Flags = flags(i) });
+            }
+            return res;
+        }
+
+        // The game car's suspension under this car: each corner goes with its wheel as one, so that no arm changes its length;
+        // what lies across the middle keeps to it, and a shaft between the axles goes with both.
+        static Dictionary<string, PlacedBone> Seat(List<PlacedBone> from, Dictionary<string, double[]> wheel)
+        {
+            var res = new Dictionary<string, PlacedBone>(StringComparer.Ordinal); if (from.Count == 0) return res;
+            Func<string, double[]> old = s => from.First(b => string.Equals(b.Name, "wheel_" + s, StringComparison.OrdinalIgnoreCase)).Pos;
+            double[] lf = old("lf"), rf = old("rf"), lr = old("lr"), rr = old("rr");
+            double y0 = (lr[1] + rr[1]) / 2, y1 = (lf[1] + rf[1]) / 2, hr = (rr[0] - lr[0]) / 2, hf = (rf[0] - lf[0]) / 2;
+            foreach (PlacedBone b in from)
+            {
+                double t = (b.Pos[1] - y0) / (y1 - y0), reach = 0.9 / Math.Abs(y1 - y0); t = t < reach ? 0 : t > 1 - reach ? 1 : (t - reach) / Math.Max(1e-6, 1 - 2 * reach);
+                bool front = b.Pos[1] > (y0 + y1) / 2, right = b.Pos[0] > 0; double half = front ? hf : hr; var p = new double[3];
+                double[] f = right ? rf : lf, r = right ? rr : lr, nf = wheel[right ? "rf" : "lf"], nr = wheel[right ? "rr" : "lr"];
+                if (Math.Abs(b.Pos[0]) > 0.2 * half) p[0] = (nf[0] - f[0]) * t + (nr[0] - r[0]) * (1 - t);
+                for (int k = 1; k < 3; k++) p[k] = (nf[k] - f[k]) * t + (nr[k] - r[k]) * (1 - t);
+                res[b.Name] = new PlacedBone { Name = b.Name, Parent = b.Parent, Rot = b.Rot, Flags = b.Flags, Pos = new[] { b.Pos[0] + p[0], b.Pos[1] + p[1], b.Pos[2] + p[2] } };
+            }
+            return res;
+        }
+
         static string Corner(string n)
         {
             if (!CornerParts.Any(c => Starts(n, c))) return null;
@@ -388,9 +440,18 @@ namespace Czft
             if (want.Contains("bonnet") && Seen("bonnet_mesh") >= 0.5 * V.Cars) Want("bonnet_mesh", 0);
             foreach (string n in hinge.Keys) if (V.Bones.ContainsKey(n) && (ByBone.ContainsKey(n) || Starts(n, "mod_") || n == "shifter_head" || System.Text.RegularExpressions.Regex.IsMatch(n, "^seat_[dp]side_"))) Want(n, 0);
 
+            Dictionary<string, PlacedBone> hung = Seat(job.Suspension, wheel);
+            if (hung.Count > 0)
+            {
+                want.RemoveWhere(n => Hung.IsMatch(n) && !hung.ContainsKey(n) && !ByBone.ContainsKey(n));
+                foreach (string n in hung.Keys) want.Add(n);
+                Notes.Add("suspension: " + hung.Count + " bones of the game car's own, " + string.Join(", ", job.Suspension.Where(b => b.Parent == "chassis").Select(b => b.Name).ToArray()));
+            }
+            else Notes.Add("suspension: the game car's was not found, the wheels hang as stock cars have them on average");
+
             // ---- parents
             List<string> names = Sorted();
-            foreach (string n in names) Parent[n] = ParentOf(n, custom);
+            foreach (string n in names) { PlacedBone b; Parent[n] = hung.TryGetValue(n, out b) ? b.Parent : ParentOf(n, custom); }
             foreach (string n in names)                         // no loops: a chain that does not reach the root hangs on the root
             {
                 var seen = new HashSet<string>(); string cur = n;
@@ -401,6 +462,7 @@ namespace Czft
             // bone of the chain that names no other corner
             foreach (string n in names)
             {
+                if (hung.ContainsKey(n)) continue;
                 string p = Parent[n], own = Corner(n);
                 while (p != null && own != null && Corner(p) != null && Corner(p) != own) p = Parent[p];
                 if (Parent[n] != null) Parent[n] = p ?? "chassis";
@@ -520,12 +582,13 @@ namespace Czft
                 Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} goes down inside the door: its bone moved {1:0.00} {2:0.00}, fault {3:0.000} -> {4:0.000}, at most {5:0.0} cm past the skin, {6:0.0} cm over the sill at the end", pane, w.Shift[0], w.Shift[2], w.Before, w.After, w.Out * 100, w.Above * 100));
             }
             foreach (string n in order) if (same(n)) { if (Starts(n, "window_")) Rot[n] = Rot[Parent[n]]; Pos[n] = Pos[Parent[n]]; }
-            foreach (PlacedBone b in job.Placed) if (!ByBone.ContainsKey(b.Name)) { Pos[b.Name] = b.Pos; Rot[b.Name] = b.Rot; }
+            foreach (PlacedBone b in hung.Values) { Pos[b.Name] = b.Pos; Rot[b.Name] = b.Rot; }
+            foreach (PlacedBone b in job.Placed) if (!ByBone.ContainsKey(b.Name) && !hung.ContainsKey(b.Name)) { Pos[b.Name] = b.Pos; Rot[b.Name] = b.Rot; }
             foreach (string n in order)
             {
                 string par = Parent[n], lamp = Ends(n, "_glass") ? n.Substring(0, n.Length - 6) : ""; double[] t = Pos[n], q = Rot[n];
                 if (par != null) { double[] back = M.QConj(Rot[par]); t = M.QRot(back, M.Sub(t, Pos[par])); q = M.QMul(back, q); }
-                ScratchVocab.BoneInfo e; uint flags = V.Bones.TryGetValue(n, out e) || V.Bones.TryGetValue(lamp, out e) ? e.Flags : 0x3c007;
+                ScratchVocab.BoneInfo e; uint flags = V.Bones.TryGetValue(n, out e) || V.Bones.TryGetValue(lamp, out e) ? e.Flags : 0x3c007; PlacedBone sus; if (hung.TryGetValue(n, out sus)) flags = sus.Flags;
                 Index[n] = Bones.Count;
                 Bones.Add(new ZwBone { Name = n, Parent = par == null ? -1 : Index[par], Rotation = M.Floats(q), Translation = M.Floats(t), Flags = flags & ~0x1008u });
             }

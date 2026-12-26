@@ -49,8 +49,8 @@ namespace Czft
         }
         void Disc(string bone, double radius, double half, uint surface) { Shapes.Add(new ZwShape { Bone = bone, Type = 8, Radius = M.F(radius), HalfWidth = M.F(half), MaterialLo = surface }); }
 
-        /// <summary>wheelRadius: 0 = the stock median</summary>
-        public ScratchCollision(ScratchVocab vocab, ScratchSkeleton skeleton, List<Piece> pieces, double wheelRadius)
+        /// <summary>discs: the game car's own wheel and brake sizes by bone; wheelRadius: for a wheel not among them, 0 = the stock median</summary>
+        public ScratchCollision(ScratchVocab vocab, ScratchSkeleton skeleton, List<Piece> pieces, double wheelRadius, Dictionary<string, double[]> discs = null)
         {
             V = vocab; S = skeleton; double[] lo = S.Lo, hi = S.Hi; Func<string, bool> has = b => S.Index.ContainsKey(b);
             var live = new List<Piece>(); var still = new List<Piece>();
@@ -113,11 +113,14 @@ namespace Czft
             }
 
             // ---- wheels and brake discs
-            double R = wheelRadius > 0 ? wheelRadius : V.WheelRadius, disc = R * V.DiscRadius / V.WheelRadius;
+            double R = wheelRadius > 0 ? wheelRadius : V.WheelRadius;
             foreach (string suf in new[] { "lf", "rf", "lr", "rr" })
             {
-                if (has("wheel_" + suf)) Disc("wheel_" + suf, R, V.WheelHalfWidth, Rubber);
-                if (has("brakedisc_" + suf)) Disc("brakedisc_" + suf, disc, disc * 0.1, Metal);
+                double[] w, d; string wheel = "wheel_" + suf, brake = "brakedisc_" + suf;
+                if (discs == null || !discs.TryGetValue(wheel, out w)) w = new[] { R, V.WheelHalfWidth };
+                if (discs == null || !discs.TryGetValue(brake, out d)) d = new[] { w[0] * V.DiscRadius / V.WheelRadius, w[0] * V.DiscRadius / V.WheelRadius * 0.1 };
+                if (has(wheel)) Disc(wheel, w[0], w[1], Rubber);
+                if (has(brake)) Disc(brake, d[0], d[1], Metal);
             }
 
             // ---- windows

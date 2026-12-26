@@ -73,7 +73,7 @@ namespace Czft
             V = vocab ?? ScratchVocab.Stock; this.pieces = pieces; this.sheet = sheet; this.carrier = carrier;
             onSheet = new HashSet<int>(sheet != null && carrier != 0 ? pictures : new int[0]);
             bumpers = Fitting.BumpersOf(pieces); S = new ScratchSkeleton(V, pieces, job, donor); foreach (var kv in S.Above) bumpers[kv.Key] = kv.Value; Notes.AddRange(S.Notes);
-            col = new ScratchCollision(V, S, pieces, wheelRadius);
+            col = new ScratchCollision(V, S, pieces, wheelRadius, job.Discs);
         }
 
         /// <summary>the game's 32-bit name hash</summary>
