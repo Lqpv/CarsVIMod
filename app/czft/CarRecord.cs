@@ -43,7 +43,7 @@ namespace Czft
         public readonly List<Block> Blocks = new List<Block>();
         int root;
 
-        static Failure Bad(string what) { return new Failure("سجل من سجلات سيارات اللعبة مو بالصيغة المعروفة (" + what + ")"); }
+        static Failure Bad(string what) { return new Failure(Two.T("سجل من سجلات سيارات اللعبة مو بالصيغة المعروفة (", "One of the game's car records is not in the known form (") + what + ")"); }
 
         static int PlainSize(uint type)
         {
@@ -54,20 +54,20 @@ namespace Czft
                 case 0x7: case 0x17: case 0x4f: return 8;
                 case 0x33: case 0x5c: return 16;
             }
-            throw Bad("نوع جزء " + type.ToString("x"));
+            throw Bad(Two.T("نوع جزء ", "part type ") + type.ToString("x"));
         }
 
         int At(long address, int need)
         {
             long a = address - Base;
-            if (a < 0 || a + need > Image.Length) throw Bad("عنوان");
+            if (a < 0 || a + need > Image.Length) throw Bad(Two.T("عنوان", "address"));
             return (int)a;
         }
 
         public CarRecord(byte[] image)
         {
             Image = image;
-            if (image.Length < 0x60 || image[0x10] != '0' || image[0x11] != 'D' || image[0x12] != 'R' || image[0x13] != 'P') throw Bad("البداية");
+            if (image.Length < 0x60 || image[0x10] != '0' || image[0x11] != 'D' || image[0x12] != 'R' || image[0x13] != 'P') throw Bad(Two.T("البداية", "start"));
             int shapes = BitConverter.ToUInt16(image, 0x48), blocks = BitConverter.ToUInt16(image, 0x4c);
             int st = At(BitConverter.ToInt64(image, 0x28), shapes * 32), bt = At(BitConverter.ToInt64(image, 0x38), blocks * 16);
             for (int i = 0; i < shapes; i++)
@@ -78,7 +78,7 @@ namespace Czft
                 int f = n == 0 ? 0 : At(BitConverter.ToInt64(image, r + 16), n * 16);
                 for (int k = 0; k < n; k++)
                     s.Fields[k] = new Field { Name = BitConverter.ToUInt32(image, f + k * 16), Offset = BitConverter.ToInt32(image, f + k * 16 + 4), Kind = image[f + k * 16 + 8], Ref = BitConverter.ToUInt16(image, f + k * 16 + 10), Of = BitConverter.ToUInt32(image, f + k * 16 + 12) };
-                if (s.Size <= 0) throw Bad("حجم بنية");
+                if (s.Size <= 0) throw Bad(Two.T("حجم بنية", "structure size"));
                 Shapes[BitConverter.ToUInt32(image, r)] = s;
             }
             for (int i = 0; i < blocks; i++)
@@ -86,11 +86,11 @@ namespace Czft
                 int r = bt + i * 16;
                 int size = BitConverter.ToInt32(image, r + 4);
                 long at = BitConverter.ToInt64(image, r + 8) - Base;
-                if (size < 0 || at < 0 || at + size > image.Length) throw Bad("جزء");
+                if (size < 0 || at < 0 || at + size > image.Length) throw Bad(Two.T("جزء", "part"));
                 Blocks.Add(new Block { Type = BitConverter.ToUInt32(image, r), At = at });
             }
             root = BitConverter.ToInt32(image, 0x20) - 1;
-            if (root < 0 || root >= Blocks.Count || !Shapes.ContainsKey(Blocks[root].Type) || Shapes[Blocks[root].Type].Size < 0x38) throw Bad("الجذر");
+            if (root < 0 || root >= Blocks.Count || !Shapes.ContainsKey(Blocks[root].Type) || Shapes[Blocks[root].Type].Size < 0x38) throw Bad(Two.T("الجذر", "root"));
         }
 
         int SizeOf(int block) { return BitConverter.ToInt32(Image, At(BitConverter.ToInt64(Image, 0x38), Blocks.Count * 16) + block * 16 + 4); }
@@ -105,12 +105,12 @@ namespace Czft
             var res = new List<KeyValuePair<int, int>>();
             if (count == 0) return res;
             int lb = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
-            if (lb < 0 || lb >= Blocks.Count || Blocks[lb].Type != 7 || off + count * 8 > SizeOf(lb)) throw Bad("قائمة الأشياء");
+            if (lb < 0 || lb >= Blocks.Count || Blocks[lb].Type != 7 || off + count * 8 > SizeOf(lb)) throw Bad(Two.T("قائمة الأشياء", "list of things"));
             for (int i = 0; i < count; i++)
             {
                 ulong v = BitConverter.ToUInt64(Image, (int)Blocks[lb].At + off + i * 8);
                 int b = (int)(v & 0xFFFFF) - 1, o = (int)(v >> 20);
-                if (b < 0 || b >= Blocks.Count || !Shapes.ContainsKey(Blocks[b].Type) || o + Shapes[Blocks[b].Type].Size > SizeOf(b)) throw Bad("شي في القائمة");
+                if (b < 0 || b >= Blocks.Count || !Shapes.ContainsKey(Blocks[b].Type) || o + Shapes[Blocks[b].Type].Size > SizeOf(b)) throw Bad(Two.T("شي في القائمة", "a thing in the list"));
                 res.Add(new KeyValuePair<int, int>(b, o));
             }
             return res;
@@ -190,10 +190,29 @@ namespace Czft
             return n;
         }
 
+        // How far (metres) the car is drawn from each of its files: the finest file first (kept in memory to the first number, drawn to
+        // the second), then the middle file's two levels, then the far file's two. The game's cars have 15 15 30 70 140 500: a car
+        // looked poorer from 15 m on than in the garage. A level already set further than this stays.
+        public static readonly float[] Near = { 60, 60, 150, 300, 450, 750 };
+        const int NearAt = 0x1bc;
+        public static bool SeenFurther(byte[] image)
+        {
+            var r = new CarRecord(image); Shape s; bool any = false;
+            if (!r.Shapes.TryGetValue(CarObject, out s) || s.Size != 1152) return false;
+            foreach (int at in r.ElementsOf(CarObject))
+            {
+                var now = new float[Near.Length]; bool good = true;
+                for (int i = 0; i < now.Length; i++) { now[i] = BitConverter.ToSingle(image, at + NearAt + i * 4); if (!(now[i] >= 1 && now[i] <= 10000) || (i > 1 && now[i] < now[i - 1])) good = false; }
+                if (!good) continue;
+                for (int i = 0; i < now.Length; i++) if (now[i] < Near[i]) { Buffer.BlockCopy(BitConverter.GetBytes(Near[i]), 0, image, at + NearAt + i * 4, 4); any = true; }
+            }
+            return any;
+        }
+
         // What each numbered panel is made of as the car comes (record vehicleinfostr: 256 rows of 36 bytes, one per panel number,
         // the material's name first). A game car may come with chrome bumpers (the dorado does): the new car's painted bumpers
         // (numbers 2 and 3) start in the body's paint instead. The garage still changes them.
-        const uint PanelSet = 0x578f6a03, PanelRow = 0xf5908771, PanelTable = 0x8b464cf4;
+        const uint PanelSet = 0x578f6a03, PanelRow = 0xf5908771, PanelTable = 0x8b464cf4, ChromePanel = 0x5bc39423, BlackPanel = 0xf63e35b8;
         public static int BumpersAsBody(byte[] image)
         {
             var r = new CarRecord(image); Shape s; int n = 0;
@@ -205,6 +224,12 @@ namespace Czft
                 int at = (int)r.Blocks[b].At + off;
                 foreach (int panel in new[] { 2, 3 })
                     if (BitConverter.ToUInt32(image, at + panel * 36) != BitConverter.ToUInt32(image, at)) { Buffer.BlockCopy(image, at, image, at + panel * 36, 4); n++; }
+                // the numbers the model's mirrors, grille, badges... took (GarageZones.cs): of what they are on the model
+                foreach (var z in GarageZones.Looks)
+                {
+                    uint made = z.Value == GarageZones.Look.Paint ? BitConverter.ToUInt32(image, at) : z.Value == GarageZones.Look.Black ? BlackPanel : z.Value == GarageZones.Look.None ? 0 : ChromePanel;
+                    if (made != 0 && z.Key < count && BitConverter.ToUInt32(image, at + z.Key * 36) != made) { Buffer.BlockCopy(BitConverter.GetBytes(made), 0, image, at + z.Key * 36, 4); n++; }
+                }
             }
             return n;
         }
@@ -228,8 +253,9 @@ namespace Czft
         const uint StyleObject = 0xfc1c7000, SlotObject = 0x3aace08d, OptionObject = 0x6442e507;
         public static byte[] StylesWithBodyBumpers(byte[] image)
         {
-            var finish = new[] { new uint[] { 0x0c11ae5a, 0xb0ce883c }, new uint[] { 0x18ec47fb, 0x3a5e7f0c } };   // slot, option: front, rear
-            var r = new CarRecord(image); Shape s; byte[] one = null; var styles = new List<int>(); var lists = new List<byte[]>();
+            var bumpers = new[] { new uint[] { 0x0c11ae5a, 0xb0ce883c }, new uint[] { 0x18ec47fb, 0x3a5e7f0c } };   // slot, option: front, rear
+            uint[][] finish = bumpers.Concat(GarageZones.Finish()).ToArray(); var ours = new HashSet<uint>(finish.Skip(bumpers.Length).Select(f => f[0]));      // and the model's mirrors, grille, badges...
+            var r = new CarRecord(image); Shape s; byte[] one = null; var styles = new List<int>(); var lists = new List<byte[]>(); var keeps = new List<bool>(); var counts = new List<int>();
             if (!r.Shapes.TryGetValue(StyleObject, out s) || s.Size != 240 || !r.Shapes.TryGetValue(SlotObject, out s) || s.Size != 64 || !r.Shapes.TryGetValue(OptionObject, out s) || s.Size != 8) return image;
             foreach (int style in r.ElementsOf(StyleObject))
             {
@@ -241,9 +267,14 @@ namespace Czft
                 for (int i = 0; i < count && one == null; i++)
                     if (BitConverter.ToInt32(list, i * 64 + 8) == 1 && BitConverter.ToInt32(list, i * 64 + 0x18) == 1 && BitConverter.ToInt32(list, i * 64 + 0x28) == 0 && BitConverter.ToInt32(list, i * 64 + 0x38) == 0)
                     { one = new byte[64]; Buffer.BlockCopy(list, i * 64, one, 0, 64); }
-                bool said = false; for (int i = 0; i < count; i++) { uint k = BitConverter.ToUInt32(list, i * 64); if (k == finish[0][0] || k == finish[1][0]) said = true; }
-                if (said) continue;
-                styles.Add(style); lists.Add(list);
+                bool said = false; var kept = new List<byte>();
+                for (int i = 0; i < count; i++)
+                {
+                    uint k = BitConverter.ToUInt32(list, i * 64); if (k == bumpers[0][0] || k == bumpers[1][0]) said = true;
+                    if (!ours.Contains(k)) kept.AddRange(new ArraySegment<byte>(list, i * 64, 64));          // (what the game car's own mirrors or grille are made of says nothing of the model's)
+                }
+                if (said && ours.Count == 0) continue;
+                styles.Add(style); lists.Add(kept.ToArray()); keeps.Add(said);
             }
             if (one == null || styles.Count == 0) return image;
             int blocks = r.Blocks.Count; var m = new MemoryStream(); m.Write(image, 0, image.Length);
@@ -251,14 +282,15 @@ namespace Czft
             long options = m.Length;
             foreach (uint[] f in finish) { m.Write(BitConverter.GetBytes(f[1]), 0, 4); m.Write(BitConverter.GetBytes(100f), 0, 4); }
             long slots = m.Length; var starts = new List<int>();
-            foreach (byte[] list in lists)
+            for (int l = 0; l < lists.Count; l++)
             {
-                starts.Add((int)(m.Length - slots)); m.Write(list, 0, list.Length);
-                for (int k = 0; k < finish.Length; k++)
+                byte[] list = lists[l]; starts.Add((int)(m.Length - slots)); m.Write(list, 0, list.Length);
+                for (int k = keeps[l] ? bumpers.Length : 0; k < finish.Length; k++)         // (a game car that says what its bumpers are of keeps that)
                 {
                     var slot = (byte[])one.Clone(); Buffer.BlockCopy(BitConverter.GetBytes(finish[k][0]), 0, slot, 0, 4);
                     Buffer.BlockCopy(BitConverter.GetBytes(((ulong)(k * 8) << 20) | (ulong)(blocks + 1)), 0, slot, 0x10, 8); m.Write(slot, 0, 64);
                 }
+                counts.Add((int)(m.Length - slots - starts[l]) / 64);
             }
             int size = (int)(m.Length - slots); long table = m.Length;
             m.Write(image, r.At(BitConverter.ToInt64(image, 0x38), blocks * 16), blocks * 16);
@@ -268,7 +300,7 @@ namespace Czft
             Buffer.BlockCopy(BitConverter.GetBytes(table + Base), 0, res, 0x38, 8); Buffer.BlockCopy(BitConverter.GetBytes((ushort)(blocks + 2)), 0, res, 0x4c, 2);
             for (int i = 0; i < styles.Count; i++)
             {
-                byte[] count = BitConverter.GetBytes(lists[i].Length / 64 + finish.Length);
+                byte[] count = BitConverter.GetBytes(counts[i]);
                 Buffer.BlockCopy(count, 0, res, styles[i] + 0x30, 4); Buffer.BlockCopy(count, 0, res, styles[i] + 0x34, 4);
                 Buffer.BlockCopy(BitConverter.GetBytes(((ulong)starts[i] << 20) | (ulong)(blocks + 2)), 0, res, styles[i] + 0x38, 8);
             }
@@ -419,7 +451,7 @@ namespace Czft
             }
             if (target < 0)
             {
-                if (data.Length > BlockMax || Blocks.Count >= 0xFFFF0) throw new Failure("سجل السيارات امتلأ: ما يكفي لسيارة جديدة ثانية");
+                if (data.Length > BlockMax || Blocks.Count >= 0xFFFF0) throw new Failure(Two.T("سجل السيارات امتلأ: ما يكفي لسيارة جديدة ثانية", "The car record is full: no room for another new car"));
                 Blocks.Add(new Block { Type = type, Data = new byte[0] }); target = Blocks.Count - 1; off = 0;
             }
             var b = Blocks[target];
@@ -442,7 +474,7 @@ namespace Czft
                     int at = o + f.Offset;
                     if (f.Kind == 5)
                     {
-                        if (!From.Shapes.ContainsKey(f.Of)) throw Bad("بنية داخل بنية");
+                        if (!From.Shapes.ContainsKey(f.Of)) throw Bad(Two.T("بنية داخل بنية", "structure inside a structure"));
                         FixStruct(f.Of, buf, at);
                     }
                     else if (f.Kind == 92)
@@ -472,7 +504,7 @@ namespace Czft
                 ulong done;
                 if (Done.TryGetValue(key, out done)) return done;
                 int b = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
-                if (b < 0 || b >= From.Blocks.Count) throw Bad("مؤشر");
+                if (b < 0 || b >= From.Blocks.Count) throw Bad(Two.T("مؤشر", "pointer"));
                 uint type = From.Blocks[b].Type;
                 int es = From.ElementSize(type), at = (int)From.Blocks[b].At + off, size = From.SizeOf(b);
                 if (n == -1)
@@ -480,7 +512,7 @@ namespace Czft
                     n = 1;
                     while (off + n <= size && From.Image[at + n - 1] != 0) n++;
                 }
-                if (n < 0 || n > BlockMax || off + (long)n * es > size) throw Bad("مصفوفة");
+                if (n < 0 || n > BlockMax || off + (long)n * es > size) throw Bad(Two.T("مصفوفة", "array"));
                 var buf = new byte[n * es];
                 Buffer.BlockCopy(From.Image, at, buf, 0, buf.Length);
                 if (From.Shapes.ContainsKey(type))
@@ -521,7 +553,7 @@ namespace Czft
             foreach (var s in other.Shapes)
             {
                 Shape mine;
-                if (!Shapes.TryGetValue(s.Key, out mine) || mine.Size != s.Value.Size || mine.Fields.Length != s.Value.Fields.Length) throw Bad("بنية مو في السجل الكبير");
+                if (!Shapes.TryGetValue(s.Key, out mine) || mine.Size != s.Value.Size || mine.Fields.Length != s.Value.Fields.Length) throw Bad(Two.T("بنية مو في السجل الكبير", "a structure not in the main record"));
             }
             if (have == null)
             {
@@ -533,7 +565,7 @@ namespace Czft
             foreach (var o in other.Objects())
             {
                 uint type = other.TypeOf(o);
-                if (type != CarObject && !have.Add((ulong)type << 32 | other.NameOf(o))) throw new Failure("اسم داخل سجل السيارة الجديدة موجود في اللعبة: غيّر اسم السيارة");
+                if (type != CarObject && !have.Add((ulong)type << 32 | other.NameOf(o))) throw new Failure(Two.T("اسم داخل سجل السيارة الجديدة موجود في اللعبة: غيّر اسم السيارة", "A name inside the new car's record is already in the game: change the car's name"));
                 added.Add(copier.Copy((ulong)o.Value << 20 | (uint)(o.Key + 1), 1));
                 n++;
             }
@@ -549,7 +581,7 @@ namespace Czft
             ulong p = BitConverter.ToUInt64(rb.Data, 0x30);
             int lb = (int)(p & 0xFFFFF) - 1;
             // the list is the whole of its block, so it grows where it is
-            if (p >> 20 != 0 || lb < 0 || Blocks[lb].Type != 7 || Blocks[lb].Data.Length != count * 8 || (count + added.Count) * 8 > BlockMax) throw Bad("قائمة الأشياء: المكان");
+            if (p >> 20 != 0 || lb < 0 || Blocks[lb].Type != 7 || Blocks[lb].Data.Length != count * 8 || (count + added.Count) * 8 > BlockMax) throw Bad(Two.T("قائمة الأشياء: المكان", "list of things: place"));
             var list = new byte[(count + added.Count) * 8];
             Buffer.BlockCopy(Blocks[lb].Data, 0, list, 0, count * 8);
             for (int i = 0; i < added.Count; i++) Buffer.BlockCopy(BitConverter.GetBytes(added[i]), 0, list, (count + i) * 8, 8);
@@ -593,7 +625,7 @@ namespace Czft
         public static byte[] ReadLoose(string path)
         {
             byte[] d = File.ReadAllBytes(path);
-            if (d.Length < 0x70 || d[0] != 'R' || d[1] != 'S' || d[2] != 'C' || d[3] != '8') throw new Failure("ملف سجل السيارة الجديدة تالف: " + path);
+            if (d.Length < 0x70 || d[0] != 'R' || d[1] != 'S' || d[2] != 'C' || d[3] != '8') throw new Failure(Two.T("ملف سجل السيارة الجديدة تالف: ", "The new car's record file is damaged: ") + path);
             var r = new byte[d.Length - 16]; Buffer.BlockCopy(d, 16, r, 0, r.Length); return r;
         }
     }

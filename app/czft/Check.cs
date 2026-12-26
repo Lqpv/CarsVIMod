@@ -141,12 +141,12 @@ namespace Czft
                 double worst = Math.Max(Math.Abs(front), Math.Abs(rear));
                 string level = worst > 0.7 || Math.Abs(side) > 0.3 ? Bad : worst > 0.35 || Math.Abs(side) > 0.15 ? Warn : Good;
                 var said = new List<string>();
-                if (Math.Abs(front) > 0.35 || level != Good && said.Count == 0 && Math.Abs(side) <= 0.15 && Math.Abs(front) >= Math.Abs(rear)) said.Add((front > 0 ? "أطول" : "أقصر") + " " + Cm(front) + " سم من قدام");
-                if (Math.Abs(rear) > 0.35) said.Add((rear > 0 ? "أطول" : "أقصر") + " " + Cm(rear) + " سم من ورا");
-                if (Math.Abs(side) > 0.15) said.Add((side > 0 ? "أعرض" : "أضيق") + " " + Cm(side) + " سم من كل جنب");
+                if (Math.Abs(front) > 0.35 || level != Good && said.Count == 0 && Math.Abs(side) <= 0.15 && Math.Abs(front) >= Math.Abs(rear)) said.Add((front > 0 ? Two.T("أطول", "longer") : Two.T("أقصر", "shorter")) + " " + Cm(front) + Two.T(" سم من قدام", " cm at the front"));
+                if (Math.Abs(rear) > 0.35) said.Add((rear > 0 ? Two.T("أطول", "longer") : Two.T("أقصر", "shorter")) + " " + Cm(rear) + Two.T(" سم من ورا", " cm at the rear"));
+                if (Math.Abs(side) > 0.15) said.Add((side > 0 ? Two.T("أعرض", "wider") : Two.T("أضيق", "narrower")) + " " + Cm(side) + Two.T(" سم من كل جنب", " cm on each side"));
                 notes.Add(new Note { Level = level, Tag = "size", Cost = worst + 2 * Math.Abs(side),
-                    Text = level == Good ? "المقاس قريب من " + car.Name + "، والصدام يطابق الشكل"
-                        : "المقاس: الموتر " + string.Join(" و", said.ToArray()) + " عن " + car.Name + "، فالصدام ما يطابق شكله" });
+                    Text = level == Good ? Two.T("المقاس قريب من ", "Size is near that of ") + car.Name + Two.T("، والصدام يطابق الشكل", ", and the collision matches the shape")
+                        : Two.T("المقاس: الموتر ", "Size: the model is ") + string.Join(Two.T(" و", " and "), said.ToArray()) + Two.T(" عن ", " than ") + car.Name + Two.T("، فالصدام ما يطابق شكله", ", so the collision does not match its shape") });
             }
             // wheels: the game car keeps its own. Too large is told by the model's arches, too small by its own wheels
             // (a lifted truck leaves a wide gap over them by design).
@@ -157,9 +157,9 @@ namespace Czft
                 double under = own ? f.Radius - car.WheelR : 0;
                 string level = over > 0.02 || under > 0.12 ? Bad : over > -0.01 || under > 0.06 ? Warn : Good;
                 notes.Add(new Note { Level = level, Tag = "wheels", Cost = Math.Max(0, over + 0.01) * 6 + Math.Max(0, under - 0.03) * 4,
-                    Text = level == Good ? "عجلات " + car.Name + " مقاسها يناسب فتحات الموتر"
-                        : over > -0.01 ? "عجلات " + car.Name + " أكبر من فتحات الموتر (نص قطرها " + Cm(car.WheelR) + " سم والفتحة " + Cm(double.IsNaN(f.Arch) ? f.Radius + 0.06 : f.Arch) + "): تدخل في الرفرف"
-                        : "عجلات " + car.Name + " أصغر من عجلات الموتر (قطرها أقل " + Cm(under * 2) + " سم): تبان صغيرة في الفتحات" });
+                    Text = level == Good ? Two.T("عجلات ", "The wheels of ") + car.Name + Two.T(" مقاسها يناسب فتحات الموتر", " fit the model's arches")
+                        : over > -0.01 ? Two.T("عجلات ", "The wheels of ") + car.Name + Two.T(" أكبر من فتحات الموتر (نص قطرها ", " are bigger than the model's arches (radius ") + Cm(car.WheelR) + Two.T(" سم والفتحة ", " cm, arch ") + Cm(double.IsNaN(f.Arch) ? f.Radius + 0.06 : f.Arch) + Two.T("): تدخل في الرفرف", "): they cut into the fenders")
+                        : Two.T("عجلات ", "The wheels of ") + car.Name + Two.T(" أصغر من عجلات الموتر (قطرها أقل ", " are smaller than the model's wheels (diameter less by ") + Cm(under * 2) + Two.T(" سم): تبان صغيرة في الفتحات", " cm): they look small in the arches") });
             }
             // the driver: sits where the game car's seat is
             if (car.Seat != null)
@@ -170,18 +170,18 @@ namespace Czft
                     double d = carUp - f.SeatUp;
                     string level = Math.Abs(d) > 0.32 ? Bad : Math.Abs(d) > 0.18 ? Warn : Good;
                     notes.Add(new Note { Level = level, Tag = "driver", Cost = Math.Abs(d) * 2,
-                        Text = level == Good ? "السواق يجي في كرسي الموتر"
-                            : d > 0 ? "السواق يجلس أعلى من كرسي الموتر " + Cm(d) + " سم: راسه ممكن يطلع من السقف"
-                            : "السواق يجلس أوطى من كرسي الموتر " + Cm(d) + " سم: يبان غاطس" });
+                        Text = level == Good ? Two.T("السواق يجي في كرسي الموتر", "The driver sits in the model's seat")
+                            : d > 0 ? Two.T("السواق يجلس أعلى من كرسي الموتر ", "The driver sits above the model's seat by ") + Cm(d) + Two.T(" سم: راسه ممكن يطلع من السقف", " cm: the head may come through the roof")
+                            : Two.T("السواق يجلس أوطى من كرسي الموتر ", "The driver sits below the model's seat by ") + Cm(d) + Two.T(" سم: يبان غاطس", " cm: looks sunken") });
                 }
                 else if (!double.IsNaN(f.Rise))
                 {
                     double head = f.Rise - carUp, back = (frontY - car.Seat[0]) / Math.Max(0.1, f.Wb);
                     string level = head < 0.68 ? Bad : head < 0.76 || back < 0.25 || back > 0.75 ? Warn : Good;
                     notes.Add(new Note { Level = level, Tag = "driver", Cost = Math.Max(0, 0.76 - head) * 3 + (back < 0.25 || back > 0.75 ? 0.3 : 0),
-                        Text = level == Good ? "السواق يجي في مكانه تحت السقف"
-                            : head < 0.76 ? "سقف الموتر واطي على كرسي " + car.Name + ": راس السواق يطلع منه بحدود " + Cm(0.85 - head) + " سم"
-                            : "كرسي " + car.Name + " ما يجي عند دركسون الموتر: السواق يطلع قدام أو ورا مكانه" });
+                        Text = level == Good ? Two.T("السواق يجي في مكانه تحت السقف", "The driver sits in place under the roof")
+                            : head < 0.76 ? Two.T("سقف الموتر واطي على كرسي ", "The model's roof is low for the seat of ") + car.Name + Two.T(": راس السواق يطلع منه بحدود ", ": the driver's head comes out of it by about ") + Cm(0.85 - head) + Two.T(" سم", " cm")
+                            : Two.T("كرسي ", "The seat of ") + car.Name + Two.T(" ما يجي عند دركسون الموتر: السواق يطلع قدام أو ورا مكانه", " does not meet the model's steering wheel: the driver sits before or behind it") });
                 }
             }
             // doors
@@ -189,10 +189,10 @@ namespace Czft
             {
                 int mine = f.Doors >= 4 ? 4 : 2;
                 if (mine == 4 && car.Doors < 4)
-                    notes.Add(new Note { Level = Warn, Tag = "doors", Cost = 0.3, Text = "الموتر 4 أبواب و " + car.Name + " بابين: الأبواب الخلفية ما تنفتح" });
+                    notes.Add(new Note { Level = Warn, Tag = "doors", Cost = 0.3, Text = Two.T("الموتر 4 أبواب و ", "The model has 4 doors and ") + car.Name + Two.T(" بابين: الأبواب الخلفية ما تنفتح", " has 2: the rear doors do not open") });
                 else if (mine == 2 && car.Doors >= 4)
-                    notes.Add(new Note { Level = Info, Tag = "doors", Cost = 0.2, Text = car.Name + " 4 أبواب والموتر بابين: الركاب اللي ورا يدخلون من مكان ما فيه باب" });
-                else notes.Add(new Note { Level = Good, Tag = "doors", Text = "الأبواب عددها مثل " + car.Name });
+                    notes.Add(new Note { Level = Info, Tag = "doors", Cost = 0.2, Text = car.Name + Two.T(" 4 أبواب والموتر بابين: الركاب اللي ورا يدخلون من مكان ما فيه باب", " has 4 doors and the model 2: rear passengers get in where there is no door") });
+                else notes.Add(new Note { Level = Good, Tag = "doors", Text = Two.T("الأبواب عددها مثل ", "Same number of doors as ") + car.Name });
             }
             return notes;
         }
@@ -246,14 +246,14 @@ namespace Czft
             }
             double length = longest * Slice;
             if (length < 0.75) return new Note { Level = Good, Tag = "shape" };
-            string where = (at - longest / 2.0) * Slice < 0 ? "ورا" : "قدام";
+            string where = (at - longest / 2.0) * Slice < 0 ? Two.T("ورا", "rear") : Two.T("قدام", "front");
             return new Note { Level = Warn, Tag = "shape", Cost = 0.5 + length * 0.2,
-                Text = string.Format("جسم الموتر أعلى من جسم {0} {1} بطول {2:0.0} م: السيارات بتدخل فيه هناك لأن الصدام يبقى صدام {0} (اختر سيارة شكلها أقرب)", carName, where, length) };
+                Text = string.Format(Two.T("جسم الموتر أعلى من جسم {0} {1} بطول {2:0.0} م: السيارات بتدخل فيه هناك لأن الصدام يبقى صدام {0} (اختر سيارة شكلها أقرب)", "The model stands above the body of {0} at the {1} for {2:0.0} m: cars will drive into it there, because the collision stays that of {0} (pick a car with a nearer shape)"), carName, where, length) };
         }
 
         static readonly Dictionary<string, string> TagName = new Dictionary<string, string> {
-            { "size", "المقاس" }, { "shape", "الصدام" }, { "wheels", "العجلات" }, { "driver", "السواق" }, { "doors", "الأبواب" }, { "detail", "التفاصيل" },
-            { "paint", "الصبغ" }, { "moving", "القطع المتحركة" }, { "front", "الاتجاه" }, { "pictures", "صور الموتر" } };
+            { "size", Two.T("المقاس", "Size") }, { "shape", Two.T("الصدام", "Collision") }, { "wheels", Two.T("العجلات", "Wheels") }, { "driver", Two.T("السواق", "Driver") }, { "doors", Two.T("الأبواب", "Doors") }, { "detail", Two.T("التفاصيل", "Details") },
+            { "paint", Two.T("الصبغ", "Paint") }, { "moving", Two.T("القطع المتحركة", "Moving parts") }, { "front", Two.T("الاتجاه", "Direction") }, { "pictures", Two.T("صور الموتر", "Model pictures") } };
 
         public static string NameOf(string tag) { string s; return TagName.TryGetValue(tag, out s) ? s : tag; }
 
@@ -266,10 +266,10 @@ namespace Czft
             var fine = notes.Where(n => n.Level == Good).Select(n => NameOf(n.Tag)).Distinct().ToList();
             if (fine.Count > 0)
                 shown.Add(new Dictionary<string, object> { { "level", Good }, { "tag", "fine" }, { "name", "" },
-                    { "text", (shown.Count == 0 ? "" : "والباقي تمام: ") + string.Join("، ", fine.ToArray()) } });
-            string title = grade == Good ? "تركب على " + car + " بجودة عالية"
-                : grade == Warn ? "تركب على " + car + "، وفيها ملاحظات"
-                : "ما تناسب " + car + ": جرّب سيارة عليها علامة خضراء";
+                    { "text", (shown.Count == 0 ? "" : Two.T("والباقي تمام: ", "The rest is fine: ")) + string.Join(Two.T("، ", ", "), fine.ToArray()) } });
+            string title = grade == Good ? Two.T("تركب على ", "Fits ") + car + Two.T(" بجودة عالية", " very well")
+                : grade == Warn ? Two.T("تركب على ", "Fits ") + car + Two.T("، وفيها ملاحظات", ", with a few notes")
+                : Two.T("ما تناسب ", "Does not fit ") + car + Two.T(": جرّب سيارة عليها علامة خضراء", ": pick a green one");
             return new Dictionary<string, object> { { "grade", grade }, { "title", title }, { "notes", shown } };
         }
     }

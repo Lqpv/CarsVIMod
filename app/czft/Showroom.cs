@@ -60,7 +60,7 @@ namespace Czft
         static string ShowUrl(string a)
         {
             if (a.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return a;
-            if (a.Contains("://") || a.Contains("..") || Path.IsPathRooted(a)) throw new InvalidDataException("عنوان غير مقبول في قائمة المعرض");
+            if (a.Contains("://") || a.Contains("..") || Path.IsPathRooted(a)) throw new InvalidDataException(Two.T("عنوان غير مقبول في قائمة المعرض", "An address in the gallery list is not allowed"));
             string root = ShowRoot;
             return root.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? root + a : Path.Combine(root, a.Replace('/', Path.DirectorySeparatorChar));
         }
@@ -69,7 +69,7 @@ namespace Czft
         static string ShowSafe(string s, bool plus = false)
         {
             string n = new string((s ?? "").Where(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_' || (plus && c == '+')).ToArray()).TrimStart('.');
-            if (n.Length == 0 || n.Length > 120) throw new InvalidDataException("اسم غير مقبول في قائمة المعرض");
+            if (n.Length == 0 || n.Length > 120) throw new InvalidDataException(Two.T("اسم غير مقبول في قائمة المعرض", "A name in the gallery list is not allowed"));
             return n;
         }
 
@@ -135,6 +135,7 @@ namespace Czft
                         car.Open = ShowStr(c, "open");
                         object v;
                         if (c.TryGetValue("notes", out v) && v is IEnumerable && !(v is string)) foreach (object n in (IEnumerable)v) car.Notes.Add(Convert.ToString(n));
+                        if (c.TryGetValue("notes_en", out v) && v is IEnumerable && !(v is string)) { int k = 0; foreach (object n in (IEnumerable)v) { if (k < car.Notes.Count) car.Notes[k] = Two.T(car.Notes[k], Convert.ToString(n)); k++; } }
                         if (c.TryGetValue("pictures", out v) && v is IEnumerable && !(v is string)) foreach (object n in (IEnumerable)v) car.Pictures.Add(Convert.ToString(n));
                         if (c.TryGetValue("made", out v) && v is Dictionary<string, object>) foreach (var kv in (Dictionary<string, object>)v) car.Made[kv.Key] = Convert.ToString(kv.Value, System.Globalization.CultureInfo.InvariantCulture);
                         // a model of several files lists them in "files"; a model of one file is the car's own "file"
@@ -158,7 +159,7 @@ namespace Czft
                 catch (Exception e) { err = e.Message; }
                 BeginInvoke(new Action(() =>
                 {
-                    if (err != null) { showState = 3; showNote = "ما قدرت أقرا قائمة المعرض: " + err; }
+                    if (err != null) { showState = 3; showNote = Two.T("ما قدرت أقرا قائمة المعرض: ", "The gallery list could not be read: ") + err; }
                     else { showCars.Clear(); showCars.AddRange(list); showState = 2; showScroll = 0; }
                     Invalidate();
                 }));
@@ -190,7 +191,7 @@ namespace Czft
             return null;
         }
 
-        static string ShowSize(long bytes) { return bytes <= 0 ? "" : bytes >= 1 << 20 ? (bytes / 1048576.0).ToString("0") + " ميجا" : (bytes / 1024.0).ToString("0") + " كيلو"; }
+        static string ShowSize(long bytes) { return bytes <= 0 ? "" : bytes >= 1 << 20 ? (bytes / 1048576.0).ToString("0") + Two.T(" ميجا", " MB") : (bytes / 1024.0).ToString("0") + Two.T(" كيلو", " KB"); }
 
         string ShowFile(ShowCar c, ShowPart f) { return Path.Combine(ShowDir, c.Id, f.File); }
         string ShowFile(ShowCar c) { return ShowFile(c, c.Files[0]); }
@@ -202,7 +203,7 @@ namespace Czft
         {
             if (busy || showGetting != null) return;
             if (ShowHas(c)) { ShowOpen(c); return; }
-            showGetting = c.Id; showPct = 0; showNote = "أنزّل " + c.Title + " ...";
+            showGetting = c.Id; showPct = 0; showNote = Two.T("أنزّل ", "Downloading ") + c.Title + " ...";
             Invalidate();
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -220,7 +221,7 @@ namespace Czft
                                 int total = (int)((done + size * pct / 100) * 100 / all);
                                 if (total != showPct) { showPct = total; BeginInvoke(new Action(Invalidate)); }
                             });
-                            if (Sha256Of(file + ".new") != f.Sha) { File.Delete(file + ".new"); throw new InvalidDataException("الملف " + f.File + " اللي نزل مو مطابق للي في القائمة، انحذف"); }
+                            if (Sha256Of(file + ".new") != f.Sha) { File.Delete(file + ".new"); throw new InvalidDataException(Two.T("الملف ", "The file ") + f.File + Two.T(" اللي نزل مو مطابق للي في القائمة، انحذف", " that came down does not match the list, and was deleted")); }
                             File.Move(file + ".new", file);
                         }
                         before += f.Size;
@@ -230,7 +231,7 @@ namespace Czft
                 BeginInvoke(new Action(() =>
                 {
                     showGetting = null;
-                    if (err != null) { showNote = "ما نزل " + c.Title + ": " + err; Invalidate(); return; }
+                    if (err != null) { showNote = Two.T("ما نزل ", "Not downloaded: ") + c.Title + ": " + err; Invalidate(); return; }
                     showNote = "";
                     ShowOpen(c);
                 }));
@@ -252,14 +253,14 @@ namespace Czft
                 string root = Path.GetFullPath(dir) + Path.DirectorySeparatorChar;
                 using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
                 {
-                    if (z.Entries.Count > 2000 || z.Entries.Sum(e => e.Length) > 3L << 30) throw new InvalidDataException("الملف المضغوط أكبر من موديل");
+                    if (z.Entries.Count > 2000 || z.Entries.Sum(e => e.Length) > 3L << 30) throw new InvalidDataException(Two.T("الملف المضغوط أكبر من موديل", "The zip is bigger than a model"));
                     foreach (var e in z.Entries)
                     {
                         if (e.FullName.EndsWith("/") || e.FullName.EndsWith("\\")) continue;
                         string rel = e.FullName.Replace('/', Path.DirectorySeparatorChar);
-                        if (rel.Contains("..") || rel.Contains(":") || Path.IsPathRooted(rel) || rel.IndexOfAny(Path.GetInvalidPathChars()) >= 0) throw new InvalidDataException("اسم غير مقبول داخل الملف المضغوط");
+                        if (rel.Contains("..") || rel.Contains(":") || Path.IsPathRooted(rel) || rel.IndexOfAny(Path.GetInvalidPathChars()) >= 0) throw new InvalidDataException(Two.T("اسم غير مقبول داخل الملف المضغوط", "A name inside the zip is not allowed"));
                         string to = Path.GetFullPath(Path.Combine(dir, rel));
-                        if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("اسم غير مقبول داخل الملف المضغوط");
+                        if (!to.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(Two.T("اسم غير مقبول داخل الملف المضغوط", "A name inside the zip is not allowed"));
                         Directory.CreateDirectory(Path.GetDirectoryName(to));
                         using (var i = e.Open()) using (var o = new FileStream(to, FileMode.Create, FileAccess.Write)) i.CopyTo(o);
                     }
@@ -275,7 +276,7 @@ namespace Czft
             string found = Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
                 .Where(f => ShowModels.Contains(Path.GetExtension(f).ToLowerInvariant()) && !Path.GetFileNameWithoutExtension(f).EndsWith("_hi", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(f => f.Length).FirstOrDefault();
-            if (found == null) throw new InvalidDataException("ما فيه موديل داخل الملف المضغوط");
+            if (found == null) throw new InvalidDataException(Two.T("ما فيه موديل داخل الملف المضغوط", "There is no model inside the zip"));
             return found;
         }
 
@@ -290,7 +291,7 @@ namespace Czft
             if (file.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
                 try { Cursor = Cursors.WaitCursor; file = ShowUnzip(c, file); }
-                catch (Exception e) { showNote = "ما انفك ملف " + c.Title + ": " + e.Message; Invalidate(); return; }
+                catch (Exception e) { showNote = Two.T("ما انفك ملف ", "Could not unpack ") + c.Title + ": " + e.Message; Invalidate(); return; }
                 finally { Cursor = Cursors.Default; }
             }
             // a GTA V model whose pictures file came under another name: told to the reader, as when the user picks it
@@ -313,20 +314,20 @@ namespace Czft
             var card = M(24, 74, 952, 530);
             Fill(g, card, 16, A(240, 17, 17, 19));
             Border(g, card, 16, A(34, 255, 255, 255));
-            Txt(g, "المعرض", F(22, true), Color.White, M(48, 90, 500, 34));
-            Txt(g, "سيارات مجرّبة في اللعبة بصورها وملاحظاتها. اختر اللي تبيها: ينزل موديلها هي بس، وينفتح في المحرر بإعداداته جاهز للتركيب.", F(13, false), A(170, 255, 255, 255), M(48, 124, 760, 24));
+            Txt(g, Two.T("المعرض", "Gallery"), F(22, true), Color.White, M(48, 90, 500, 34));
+            Txt(g, Two.T("سيارات مجرّبة في اللعبة بصورها وملاحظاتها. اختر اللي تبيها: ينزل موديلها هي بس، وينفتح في المحرر بإعداداته جاهز للتركيب.", "Cars tried in the game, with pictures and notes. Pick one: only its model is downloaded, and it opens ready to install."), F(13, false), A(170, 255, 255, 255), M(48, 124, 760, 24));
             var re = M(826, 96, 130, 36);
             Fill(g, re, 10, Hov("showre") ? A(235, 55, 55, 57) : A(200, 28, 28, 30));
             Border(g, re, 10, A(90, 255, 255, 255));
-            Txt(g, "حدّث القائمة", F(14, true), Color.White, re, 1);
+            Txt(g, Two.T("حدّث القائمة", "Refresh"), F(14, true), Color.White, re, 1);
             AddHot("showre", re, () => { if (showGetting == null) { showAsked.Clear(); showPics.Clear(); ShowLoad(true); Invalidate(); } });
 
             if (showState == 0) ShowLoad(false);
             if (showState != 2 || showCars.Count == 0)
             {
-                string big = showState == 3 ? "القائمة ما انقرت" : showState == 2 ? "ما فيه سيارات في المعرض للحين" : "أقرا قائمة المعرض ...";
+                string big = showState == 3 ? Two.T("القائمة ما انقرت", "The list could not be read") : showState == 2 ? Two.T("ما فيه سيارات في المعرض للحين", "No cars in the gallery yet") : Two.T("أقرا قائمة المعرض ...", "Reading the gallery list ...");
                 Txt(g, big, F(20, true), A(220, 255, 255, 255), M(24, 280, 952, 34), 1);
-                if (showState == 3) Txt(g, "تأكد من النت واضغط «حدّث القائمة»", F(14, false), A(160, 255, 255, 255), M(24, 318, 952, 26), 1);
+                if (showState == 3) Txt(g, Two.T("تأكد من النت واضغط «حدّث القائمة»", "Check your internet and press \"Refresh\""), F(14, false), A(160, 255, 255, 255), M(24, 318, 952, 26), 1);
                 Txt(g, showNote, F(13, false), A(225, 255, 255, 255), M(44, 572, 912, 26), 1);
                 return;
             }
@@ -346,12 +347,12 @@ namespace Czft
                 {
                     // the picture fills its frame, cut at the sides it runs over
                     float k = Math.Max(pr.Width / img.Width, pr.Height / img.Height), sw = pr.Width / k, sh = pr.Height / k;
-                    var st = g.Save();
+                    var st = g.Save(); var real = Real(pr);
                     using (var path = Round(pr, 10)) g.SetClip(path);
-                    g.DrawImage(img, pr, new RectangleF((img.Width - sw) / 2, (img.Height - sh) / 2, sw, sh), GraphicsUnit.Pixel);
+                    Upright(g, () => g.DrawImage(img, real, new RectangleF((img.Width - sw) / 2, (img.Height - sh) / 2, sw, sh), GraphicsUnit.Pixel));
                     g.Restore(st);
                 }
-                else Txt(g, c.Pictures.Count == 0 ? "بدون صورة" : "...", F(13, false), A(120, 255, 255, 255), pr, 1);
+                else Txt(g, c.Pictures.Count == 0 ? Two.T("بدون صورة", "No picture") : "...", F(13, false), A(120, 255, 255, 255), pr, 1);
                 Border(g, pr, 10, A(40, 255, 255, 255));
                 if (c.Pictures.Count > 1)
                 {
@@ -363,7 +364,7 @@ namespace Czft
                 Txt(g, c.Title, F(18, true), Color.White, M(366, y + 10, 420, 30), 0, false, true);
                 string notes = string.Join("\r\n", c.Notes.Select(n => "• " + n));
                 Txt(g, notes, F(12, false), A(205, 255, 255, 255), M(366, y + 40, 420, 108), 0, true);
-                string by = (c.Credit != "" ? "الموديل: " + c.Credit : "") + (c.License != "" ? "  ·  " + c.License : "");
+                string by = (c.Credit != "" ? Two.T("الموديل: ", "Model: ") + c.Credit : "") + (c.License != "" ? "  ·  " + c.License : "");
                 Txt(g, by, F(11, false), A(140, 255, 255, 255), M(366, y + 150, 420, 20));
                 if (c.Page.StartsWith("https://"))
                 {
@@ -377,19 +378,19 @@ namespace Czft
                 if (mine)
                 {
                     Fill(g, b, 10, A(200, 28, 28, 30));
-                    Fill(g, new RectangleF(b.X, b.Y, b.Width * showPct / 100f, b.Height), 10, A(120, Violet.R, Violet.G, Violet.B));
+                    Fill(g, new RectangleF(b.Right - b.Width * showPct / 100f, b.Y, b.Width * showPct / 100f, b.Height), 10, A(120, Violet.R, Violet.G, Violet.B));
                     Txt(g, showPct + "%", F(15, true), Color.White, b, 1);
                 }
                 else
                 {
                     Grad(g, b, 10, Violet, Pink, 0f);
                     if (Hov(id)) Fill(g, b, 10, A(30, 255, 255, 255));
-                    Txt(g, have ? "افتح في المحرر" : "نزّل وافتح", F(15, true), Color.White, b, 1);
+                    Txt(g, have ? Two.T("افتح في المحرر", "Open in editor") : Two.T("نزّل وافتح", "Download"), F(15, true), Color.White, b, 1);
                     ShowCar pick = c;
                     AddHot(id, b, () => ShowGet(pick));
                 }
-                Txt(g, have ? "نازل عندك" : ShowSize(c.Size), F(11.5f, false), A(150, 255, 255, 255), M(800, y + 106, 144, 20), 1);
-                if (c.Tested != "") Txt(g, "مجرّبة على " + c.Tested, F(11, false), A(130, 255, 255, 255), M(800, y + 126, 144, 20), 1);
+                Txt(g, have ? Two.T("نازل عندك", "Downloaded") : ShowSize(c.Size), F(11.5f, false), A(150, 255, 255, 255), M(800, y + 106, 144, 20), 1);
+                if (c.Tested != "") Txt(g, Two.T("مجرّبة على ", "Tested on ") + c.Tested, F(11, false), A(130, 255, 255, 255), M(800, y + 126, 144, 20), 1);
             }
             if (showCars.Count > ShowRows)
             {

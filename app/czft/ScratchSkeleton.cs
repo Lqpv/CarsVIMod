@@ -338,7 +338,7 @@ namespace Czft
         {
             V = vocab; Dictionary<Piece, string> ends = Outside(pieces, job.FrontAxle, job.RearAxle); Above = BumperCut.Make(pieces, ends, job.BumperTops, Notes);
             List<Piece> live = pieces.Where(p => p.Tris > 0).ToList(); PieceBone = new string[pieces.Count];
-            if (live.Count == 0) throw new Failure("الموديل فاضي: ما فيه ولا مثلث");
+            if (live.Count == 0) throw new Failure(Two.T("الموديل فاضي: ما فيه ولا مثلث", "The model is empty: not a single triangle"));
             RobustBox(live);
             double[] lo = Lo, hi = Hi; double yf = job.FrontAxle, yr = job.RearAxle, hf = job.HalfFront, hr = job.HalfRear, az = job.AxleZ, top = hi[2];
             var wheel = new Dictionary<string, double[]> { { "lf", new[] { -hf, yf, az } }, { "rf", new[] { hf, yf, az } }, { "lr", new[] { -hr, yr, az } }, { "rr", new[] { hr, yr, az } } };

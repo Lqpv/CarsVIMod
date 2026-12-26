@@ -76,7 +76,7 @@ namespace Czft
 
         static string Foreign(string dir)
         {
-            return "ملف levels.rpf تغيّر من برّا البرنامج بعد التركيب (تحديث للعبة أو مود ثاني)، فما لمسته. إذا رجّعت ملف اللعبة الأصلي بنفسك احذف المجلد " + dir;
+            return Two.T("ملف levels.rpf تغيّر من برّا البرنامج بعد التركيب (تحديث للعبة أو مود ثاني)، فما لمسته. إذا رجّعت ملف اللعبة الأصلي بنفسك احذف المجلد ", "levels.rpf was changed outside the app after installing (a game update or another mod), so it was not touched. If you put the original game file back yourself, delete the folder ") + dir;
         }
 
         static void Save(string game, Dictionary<string, object> st) { File.WriteAllText(StateFile(game), Json().Serialize(st), new UTF8Encoding(false)); }
@@ -105,15 +105,15 @@ namespace Czft
         {
             string path = Path.Combine(game, Archive);
             try { return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read); }
-            catch (UnauthorizedAccessException) { throw new Failure("ما قدرت أفتح levels.rpf للكتابة: الملف للقراءة فقط أو المجلد يحتاج صلاحية"); }
-            catch (IOException) { throw new Failure("ملف اللعبة levels.rpf مفتوح في برنامج ثاني: سكّر اللعبة وجرب مرة ثانية"); }
+            catch (UnauthorizedAccessException) { throw new Failure(Two.T("ما قدرت أفتح levels.rpf للكتابة: الملف للقراءة فقط أو المجلد يحتاج صلاحية", "levels.rpf could not be opened for writing: the file is read-only or the folder needs permission")); }
+            catch (IOException) { throw new Failure(Two.T("ملف اللعبة levels.rpf مفتوح في برنامج ثاني: سكّر اللعبة وجرب مرة ثانية", "levels.rpf is open in another program: close the game and try again")); }
         }
 
         static void ReadAt(FileStream f, long at, byte[] buf, int n)
         {
             f.Position = at;
             int got = 0;
-            while (got < n) { int k = f.Read(buf, got, n - got); if (k <= 0) throw new Failure("ملف اللعبة levels.rpf أقصر من المتوقع"); got += k; }
+            while (got < n) { int k = f.Read(buf, got, n - got); if (k <= 0) throw new Failure(Two.T("ملف اللعبة levels.rpf أقصر من المتوقع", "levels.rpf is shorter than expected")); got += k; }
         }
 
         static void WriteAt(FileStream f, long at, byte[] buf) { f.Position = at; f.Write(buf, 0, buf.Length); }
@@ -152,12 +152,12 @@ namespace Czft
         {
             var n = new NewFile { Name = Path.GetFileNameWithoutExtension(loose) };
             byte[] all = File.ReadAllBytes(loose);
-            if (all.Length < 32 || all[0] != 'R' || all[1] != 'S' || all[2] != 'C' || all[3] != '8') throw new Failure("الملف " + Path.GetFileName(loose) + " مو ملف سيارة من تحويل Czft");
+            if (all.Length < 32 || all[0] != 'R' || all[1] != 'S' || all[2] != 'C' || all[3] != '8') throw new Failure(Two.T("الملف ", "The file ") + Path.GetFileName(loose) + Two.T(" مو ملف سيارة من تحويل Czft", " is not a car file converted by Czft"));
             n.U0 = BitConverter.ToUInt32(all, 8); n.U1 = BitConverter.ToUInt32(all, 12);
             int virt = (int)(n.U0 & 0x7FFFFFF0), phys = all.Length - 16 - virt;
             RpfEntry e = n.Entry = inner.Find(n.Name);
-            var odd = new Failure("ملف السيارة " + n.Name + " في أرشيف اللعبة مو بالشكل اللي أعرفه: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)");
-            if (e == null) throw new Failure("ما لقيت " + n.Name + " في أرشيف اللعبة");
+            var odd = new Failure(Two.T("ملف السيارة ", "The car file ") + n.Name + Two.T(" في أرشيف اللعبة مو بالشكل اللي أعرفه: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)", " in the game's archive is not in the known form: install it the normal way (mods\\CarsVIMod\\cars)"));
+            if (e == null) throw new Failure(Two.T("ما لقيت ", "Could not find ") + n.Name + Two.T(" في أرشيف اللعبة", " in the game's archive"));
             if (e.Rsc == null || !e.LocIsRsc || e.Type != 3 || e.Fmt != 2 || e.CipherIv != null || e.LocAt < 0 || e.ChunksAt < 0 || e.Chunks.Count < 2) throw odd;
             if (e.Chunks.Any(c => c[3] != 3) || BitConverter.ToUInt32(e.Rsc, 0) != n.U0) throw odd;
             if (e.Virt != virt || phys <= 0 || (phys & 15) != 0 || (n.U1 & 0xFFFFFFF0) != (uint)phys) throw odd;
@@ -182,7 +182,7 @@ namespace Czft
                 ms.Write(z, 0, z.Length);
                 if (pad > 0) ms.Write(new byte[pad], 0, pad);
                 long stored = (z.Length + pad) >> 4;
-                if ((size >> 4) >= 1 << 24 || stored >= 1 << 24) throw new Failure("الملف " + n.Name + " أكبر من اللي يشيله أرشيف اللعبة");
+                if ((size >> 4) >= 1 << 24 || stored >= 1 << 24) throw new Failure(Two.T("الملف ", "The file ") + n.Name + Two.T(" أكبر من اللي يشيله أرشيف اللعبة", " is bigger than the game's archive can hold"));
                 n.Pieces.Add((ulong)(uint)(size >> 4) | (ulong)stored << 32 | (ulong)pad << 58 | 3UL << 62);
                 at += size;
             }
@@ -213,23 +213,23 @@ namespace Czft
             {
                 var outer = new Rpf9(exe, f, 0);
                 RpfEntry ge = outer.Find("levels/americas/vehicles/" + group);
-                if (ge == null) throw new Failure("ما لقيت مجموعة السيارات " + group + " في ملفات اللعبة");
+                if (ge == null) throw new Failure(Two.T("ما لقيت مجموعة السيارات ", "Could not find the car group ") + group + Two.T(" في ملفات اللعبة", " in the game's files"));
                 if (ge.LocAt < 0 || ge.LocIsRsc || ge.Chunks.Count > 0 || ge.CipherIv != null || ge.Stored != ge.Size || (ge.Offset & 15) != 0)
-                    throw new Failure("أرشيف السيارات " + group + " مو بالشكل اللي أعرفه: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)");
+                    throw new Failure(Two.T("أرشيف السيارات ", "The car archive ") + group + Two.T(" مو بالشكل اللي أعرفه: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)", " is not in the known form: install it the normal way (mods\\CarsVIMod\\cars)"));
                 foreach (RpfEntry o in outer.Entries)
                     if (o != ge && (o.LocAt == ge.LocAt || (ge.CheckAt >= 0 && o.CheckAt == ge.CheckAt)))
-                        throw new Failure("أرشيف السيارات " + group + " يشارك سجله مع ملف ثاني: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)");
+                        throw new Failure(Two.T("أرشيف السيارات ", "The car archive ") + group + Two.T(" يشارك سجله مع ملف ثاني: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)", " shares its record with another file: install it the normal way (mods\\CarsVIMod\\cars)"));
                 Rpf9 inner = outer.Nested(ge);
                 // The cipher run backwards must give the game's own bytes, or nothing is written at all.
                 if (!Same(outer.Encrypt(outer.Toc), outer.Raw) || !Same(inner.Encrypt(inner.Toc), inner.Raw))
-                    throw new Failure("فهرس أرشيف اللعبة ما انكتب مثل الأصلي في التجربة، فما غيّرت شي: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)");
+                    throw new Failure(Two.T("فهرس أرشيف اللعبة ما انكتب مثل الأصلي في التجربة، فما غيّرت شي: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)", "The game's archive index was not written like the original in the trial, so nothing was changed: install it the normal way (mods\\CarsVIMod\\cars)"));
 
-                if (say != null) say("أضغط ملفات الموتر");
+                if (say != null) say(Two.T("أضغط ملفات الموتر", "Packing the model's files"));
                 var news = loose.Select(l => Prepare(inner, l)).ToList();
                 foreach (NewFile n in news)
                     foreach (RpfEntry o in inner.Entries)
                         if (o != n.Entry && (o.LocAt == n.Entry.LocAt || o.ChunksAt == n.Entry.ChunksAt || (n.Entry.CheckAt >= 0 && o.CheckAt == n.Entry.CheckAt)))
-                            throw new Failure("ملف السيارة " + n.Name + " يشارك سجله مع ملف ثاني في أرشيف اللعبة: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)");
+                            throw new Failure(Two.T("ملف السيارة ", "The car file ") + n.Name + Two.T(" يشارك سجله مع ملف ثاني في أرشيف اللعبة: ركّبها بالطريقة العادية (mods\\CarsVIMod\\cars)", " shares its record with another file in the game's archive: install it the normal way (mods\\CarsVIMod\\cars)"));
 
                 // What is kept of the game's own file, before its first change.
                 Dictionary<string, object> st = null;
@@ -237,7 +237,7 @@ namespace Czft
                 {
                     st = Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(StateFile(game), Encoding.UTF8));
                     byte[] kept = File.ReadAllBytes(TableFile(game));
-                    if (Sha(kept) != (string)st["sha"]) throw new Failure("النسخة المحفوظة من فهرس اللعبة في " + dir + " تالفة: ما أكتب فوقها. رجّع ملف levels.rpf الأصلي واحذف المجلد");
+                    if (Sha(kept) != (string)st["sha"]) throw new Failure(Two.T("النسخة المحفوظة من فهرس اللعبة في ", "The saved copy of the game's index in ") + dir + Two.T(" تالفة: ما أكتب فوقها. رجّع ملف levels.rpf الأصلي واحذف المجلد", " is damaged and will not be written over. Put the original levels.rpf back and delete the folder"));
                     if (f.Length == Long(st["length"]) && Same(kept, outer.Raw)) st = null;                // the game's file is its own again
                     else if (f.Length < Long(st["length"]) || kept.Length != outer.Raw.Length || !Ours(st, kept, outer.Raw)) throw new Failure(Foreign(dir));
                 }
@@ -288,8 +288,8 @@ namespace Czft
                     long free = 0;
                     try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(game))).AvailableFreeSpace; } catch { free = long.MaxValue; }
                     if (free < at - was + size + last + (64L << 20))
-                        throw new Failure("ما فيه مساحة كافية على القرص: التركيب داخل ملفات اللعبة يحتاج " + ((size + last) >> 20) + " ميقا فاضية");
-                    if (say != null) say("أنسخ أرشيف السيارات لآخر ملف اللعبة");
+                        throw new Failure(Two.T("ما فيه مساحة كافية على القرص: التركيب داخل ملفات اللعبة يحتاج ", "Not enough disk space: installing inside the game's files needs ") + ((size + last) >> 20) + Two.T(" ميقا فاضية", " MB free"));
+                    if (say != null) say(Two.T("أنسخ أرشيف السيارات لآخر ملف اللعبة", "Copying the car archive to the end of the game file"));
                     byte[] tail = new byte[last];
                     if (last > 0) ReadAt(f, was - last, tail, last);
                     f.SetLength(at + size + last);
@@ -302,14 +302,14 @@ namespace Czft
                 foreach (NewFile n in news)
                 {
                     if (n.At < 0) { n.At = used; used += n.Room; }
-                    if (n.At + n.Stored.Length > size || (n.At & 15) != 0) throw new Failure("حساب مكان الملف " + n.Name + " في الأرشيف طلع غلط، وما تغيّر فهرس اللعبة");
+                    if (n.At + n.Stored.Length > size || (n.At & 15) != 0) throw new Failure(Two.T("حساب مكان الملف ", "The computed place of the file ") + n.Name + Two.T(" في الأرشيف طلع غلط، وما تغيّر فهرس اللعبة", " in the archive came out wrong; the game's index was not changed"));
                     WriteAt(f, at + n.At, n.Stored);
                     places[n.Name] = new ArrayList { n.At, n.Room };
                     log(" game files: " + n.Name + " " + n.Plain.Length + " bytes, " + n.Stored.Length + " stored at " + n.At + " of the archive, in " + n.Pieces.Count + " pieces");
                 }
                 if (namesLen > 0)
                 {
-                    if (used + namesLen > size) throw new Failure("حساب مكان الأسماء في الأرشيف طلع غلط، وما تغيّر فهرس اللعبة");
+                    if (used + namesLen > size) throw new Failure(Two.T("حساب مكان الأسماء في الأرشيف طلع غلط، وما تغيّر فهرس اللعبة", "The computed place of the names in the archive came out wrong; the game's index was not changed"));
                     WriteAt(f, at + used, names);
                     namesAt = used;
                 }
@@ -356,7 +356,7 @@ namespace Czft
                 }
 
                 // Read back the way the game will find them.
-                if (say != null) say("أتأكد من الملفات داخل اللعبة");
+                if (say != null) say(Two.T("أتأكد من الملفات داخل اللعبة", "Checking the files inside the game"));
                 string wrong = null;
                 try
                 {
@@ -375,7 +375,7 @@ namespace Czft
                 {
                     f.Close();
                     Restore(game, log);
-                    throw new Failure("الملفات ما انقرت صح بعد الكتابة (" + wrong + ")، فرجّعت ملف اللعبة مثل ما كان");
+                    throw new Failure(Two.T("الملفات ما انقرت صح بعد الكتابة (", "The files did not read back properly after writing (") + wrong + Two.T(")، فرجّعت ملف اللعبة مثل ما كان", "), so the game file was put back as it was"));
                 }
                 return Path.Combine(game, Archive);
             }
@@ -384,10 +384,10 @@ namespace Czft
         // The game's own file back: the kept table at its start, the file cut to its kept length.
         public static void Restore(string game, Action<string> log)
         {
-            if (!Changed(game)) throw new Failure("ما فيه نسخة محفوظة من ملفات اللعبة في " + Path.Combine(game, BackupDir) + ": ملف اللعبة ما تغيّر من هالبرنامج");
+            if (!Changed(game)) throw new Failure(Two.T("ما فيه نسخة محفوظة من ملفات اللعبة في ", "There is no saved copy of the game's files in ") + Path.Combine(game, BackupDir) + Two.T(": ملف اللعبة ما تغيّر من هالبرنامج", ": this app has not changed the game file"));
             var st = Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(StateFile(game), Encoding.UTF8));
             byte[] kept = File.ReadAllBytes(TableFile(game));
-            if (Sha(kept) != (string)st["sha"]) throw new Failure("النسخة المحفوظة من فهرس اللعبة تالفة، فما كتبتها. رجّع ملف levels.rpf الأصلي من مصدره");
+            if (Sha(kept) != (string)st["sha"]) throw new Failure(Two.T("النسخة المحفوظة من فهرس اللعبة تالفة، فما كتبتها. رجّع ملف levels.rpf الأصلي من مصدره", "The saved copy of the game's index is damaged, so it was not written. Put the original levels.rpf back from its source"));
             long length = Long(st["length"]);
             using (FileStream f = Open(game))
             {
@@ -399,7 +399,7 @@ namespace Czft
                 f.Flush(true);
                 var back = new byte[kept.Length];
                 ReadAt(f, 0, back, back.Length);
-                if (!Same(back, kept) || f.Length != length) throw new Failure("ملف اللعبة ما رجع مثل المحفوظ: جرب مرة ثانية واللعبة مسكّرة");
+                if (!Same(back, kept) || f.Length != length) throw new Failure(Two.T("ملف اللعبة ما رجع مثل المحفوظ: جرب مرة ثانية واللعبة مسكّرة", "The game file did not come back like the saved one: try again with the game closed"));
             }
             File.Delete(StateFile(game));
             File.Delete(TableFile(game));

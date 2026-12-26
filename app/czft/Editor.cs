@@ -16,7 +16,7 @@ namespace Czft
     {
         // The sections, in the order the work goes.
         const int SecModel = 0, SecCar = 1, SecSize = 2, SecPlate = 3, SecHit = 4, SecTags = 5, SecLamps = 6, SecCheck = 7;
-        static readonly string[] SecNames = { "الموتر", "سيارة اللعبة", "المقاس والاتجاه", "لوحة الأرقام", "التصادم", "أجزاء الموتر", "الأنوار", "الفحص" };
+        static readonly string[] SecNames = { Two.T("الموتر", "Model"), Two.T("سيارة اللعبة", "Game car"), Two.T("المقاس والاتجاه", "Size and direction"), Two.T("لوحة الأرقام", "Number plate"), Two.T("التصادم", "Collision"), Two.T("أجزاء الموتر", "Model parts"), Two.T("الأنوار", "Lamps"), Two.T("الفحص", "Check") };
         int sec;
         bool moreOpen;                           // the optional sections (size, plate, collision, parts, lamps, check) are listed
 
@@ -122,7 +122,7 @@ namespace Czft
             plateBy[e * 3 + axis] = Math.Max(-150, Math.Min(150, plateBy[e * 3 + axis] + cm));
             if (axis != 1) StickPlate(e);
             lastFile = null; PutPlates(); viewFine = true;
-            Say("اللوحة تغيّر مكانها: اضغط «حوّل» وبتركب كذا");
+            Say(Two.T("اللوحة تغيّر مكانها: اضغط «حوّل» وبتركب كذا", "The plate has moved: press Convert to install it so"));
             Invalidate();
         }
 
@@ -145,14 +145,14 @@ namespace Czft
             c = A(150, 255, 255, 255);
             switch (i)
             {
-                case SecModel: return model == null ? "اختر ملف" : Path.GetFileName(model);
+                case SecModel: return model == null ? Two.T("اختر ملف", "pick a file") : Path.GetFileName(model);
                 case SecCar: return selected >= 0 && selected < cars.Count ? (string)cars[selected]["name"] : "-";
-                case SecSize: return scene == null ? "-" : sizePct + "%" + (flip ? " · مقلوب" : "") + (engineDrop != 0 ? " · المكينة" : "");
-                case SecPlate: if (plateBy.Any(v => v != 0)) c = Amber; return scene == null ? "-" : plateBy.Any(v => v != 0) ? "معدّلة" : "مكانها الأصلي";
-                case SecHit: if (hitBy.Any(v => v != 0)) c = Amber; return scene == null ? "-" : hitBy.Any(v => v != 0) ? "معدّل" : "محسوب";
-                case SecTags: if (tagSaid.Count > 0) c = Amber; return scene == null ? "-" : tagSaid.Count > 0 ? "معدّلة" : pieceTags.Any(t => t != "") ? "تلقائي" : "ما انعرفت";
-                case SecLamps: if (lampAs.Count > 0) c = Amber; return scene == null ? "-" : lampGroups.Count == 0 ? "من الملف" : lampAs.Count > 0 ? "معدّلة" : "تلقائي";
-                default: if (grade != "") c = LevelColour(grade); return grade == "good" ? "تمام" : grade == "warn" ? "فيه ملاحظات" : grade == "bad" ? "فيه مشكلة" : "-";
+                case SecSize: return scene == null ? "-" : sizePct + "%" + (flip ? Two.T(" · مقلوب", " · turned") : "") + (engineDrop != 0 ? Two.T(" · المكينة", " · engine") : "");
+                case SecPlate: if (plateBy.Any(v => v != 0)) c = Amber; return scene == null ? "-" : plateBy.Any(v => v != 0) ? Two.T("معدّلة", "changed") : Two.T("مكانها الأصلي", "original place");
+                case SecHit: if (hitBy.Any(v => v != 0)) c = Amber; return scene == null ? "-" : hitBy.Any(v => v != 0) ? Two.T("معدّل", "changed") : Two.T("محسوب", "auto");
+                case SecTags: if (tagSaid.Count > 0) c = Amber; return scene == null ? "-" : tagSaid.Count > 0 ? Two.T("معدّلة", "changed") : pieceTags.Any(t => t != "") ? Two.T("تلقائي", "automatic") : Two.T("ما انعرفت", "not found");
+                case SecLamps: if (lampAs.Count > 0) c = Amber; return scene == null ? "-" : lampGroups.Count == 0 ? Two.T("من الملف", "from the file") : lampAs.Count > 0 ? Two.T("معدّلة", "changed") : Two.T("تلقائي", "automatic");
+                default: if (grade != "") c = LevelColour(grade); return grade == "good" ? Two.T("تمام", "all good") : grade == "warn" ? Two.T("فيه ملاحظات", "has notes") : grade == "bad" ? Two.T("فيه مشكلة", "has a problem") : "-";
             }
         }
 
@@ -185,17 +185,17 @@ namespace Czft
                 var n = new RectangleF(r.Right - 30, r.Y + 4, 22, 22);
                 Fill(g, n, 11, A(40, 255, 255, 255));
                 Txt(g, "3", F(11.5f, true), ready || busy ? Color.White : A(110, 255, 255, 255), n, 1, false, true);
-                Txt(g, "ركّب", F(14, false), ready || busy ? Color.White : A(110, 255, 255, 255), new RectangleF(r.X + 8, r.Y, r.Width - 44, 30));
+                Txt(g, Two.T("ركّب", "Install"), F(14, false), ready || busy ? Color.White : A(110, 255, 255, 255), new RectangleF(r.X + 8, r.Y, r.Width - 44, 30));
             }
-            NavSwitch(g, "install", 202, "ركّبها في اللعبة", install, () => { if (!busy) { install = !install; if (!install) asNew = false; UseCheck(); SaveSettings(); } });
-            NavSwitch(g, "asnew", 232, "سيارة جديدة", asNew, () => { if (!busy) { asNew = !asNew; if (asNew) install = true; UseCheck(); SaveSettings(); } });
-            Txt(g, !install ? "تنحفظ ملفاتها بس" : asNew ? "ما تبدّل سيارة اللعبة" : archive ? "بدل سيارة اللعبة · داخل ملف اللعبة" : "بدل سيارة اللعبة", F(10.5f, false), A(140, 255, 255, 255), M(NavX + 10, 262, NavW - 20, 18), 1);
+            NavSwitch(g, "install", 202, Two.T("ركّبها في اللعبة", "Install in the game"), install, () => { if (!busy) { install = !install; if (!install) asNew = false; UseCheck(); SaveSettings(); } });
+            NavSwitch(g, "asnew", 232, Two.T("سيارة جديدة", "New car"), asNew, () => { if (!busy) { asNew = !asNew; if (asNew) install = true; UseCheck(); SaveSettings(); } });
+            Txt(g, !install ? Two.T("تنحفظ ملفاتها بس", "Only saves its files") : asNew ? Two.T("ما تبدّل سيارة اللعبة", "Does not replace a game car") : archive ? Two.T("بدل سيارة اللعبة · داخل ملف اللعبة", "Replaces a car · in the game file") : Two.T("بدل سيارة اللعبة", "Replaces the game car"), F(10.5f, false), A(140, 255, 255, 255), M(NavX + 10, 262, NavW - 20, 18), 1);
 
             // a new car: the game cars its engine and its sound come from, chosen here before the build
             if (asNew)
             {
                 string[] ids = { "newname", "motor", "sound" };
-                string[] texts = { "الاسم: " + (editOver != null ? editTitle : NewName()), "المكينة والعزم: " + (motorCar ?? "نفس السيارة"), "صوت المحرك: " + (soundCar ?? "نفس السيارة") };
+                string[] texts = { Two.T("الاسم: ", "Name: ") + (editOver != null ? editTitle : NewName()), Two.T("المكينة والعزم: ", "Engine: ") + (motorCar ?? Two.T("نفس السيارة", "same car")), Two.T("صوت المحرك: ", "Sound: ") + (soundCar ?? Two.T("نفس السيارة", "same car")) };
                 Action[] acts = { PickName, () => PickCar(true), () => PickCar(false) };
                 for (int i = 0; i < 3; i++)
                 {
@@ -210,7 +210,7 @@ namespace Czft
             if (busy) Fill(g, br, 10, A(255, 60, 60, 62));
             else if (!ready) Fill(g, br, 10, A(60, 255, 255, 255));
             else using (var p = Round(br, 10)) using (var b = Theme.Sun(br, 0f, Hov("main"))) g.FillPath(b, p);
-            string label = busy ? (percent >= 0 ? percent + "%" : "يشتغل...") : install ? "حوّل وركّب" : "حوّل";
+            string label = busy ? (percent >= 0 ? percent + "%" : Two.T("يشتغل...", "Working...")) : install ? Two.T("حوّل وركّب", "Convert & install") : Two.T("حوّل", "Convert");
             Txt(g, label, F(18, true), busy || !ready ? A(200, 255, 255, 255) : Theme.OnAccent, br, 1);
             if (ready) AddHot("main", br, Build);
             var track = M(NavX + 8, BarY, NavW - 16, 4);
@@ -218,7 +218,7 @@ namespace Czft
             if (busy)
             {
                 Fill(g, track, 2, A(40, 255, 255, 255));
-                if (percent >= 0) Grad(g, M(NavX + 8 + tw * (1 - percent / 100f), BarY, Math.Max(4, tw * percent / 100f), 4), 2, Violet, Pink, 0f);
+                if (percent >= 0) Grad(g, M(NavX + 8, BarY, Math.Max(4, tw * percent / 100f), 4), 2, Violet, Pink, 0f);
                 else
                 {
                     float seg = 60, pos = spin * (tw + seg) - seg, a = Math.Max(0, pos), bnd = Math.Min(tw, pos + seg);
@@ -228,7 +228,7 @@ namespace Czft
             else if (lastFile != null)
             {
                 var or = M(NavX + 8, BarY, NavW - 16, 22);
-                Txt(g, "افتح مكان الملف", F(11.5f, true), Hov("open") ? Color.White : Amber, or, 1);
+                Txt(g, Two.T("افتح مكان الملف", "Open file location"), F(11.5f, true), Hov("open") ? Color.White : Amber, or, 1);
                 AddHot("open", or, () => { try { Process.Start("explorer.exe", "/select,\"" + lastFile + "\""); } catch { } });
             }
 
@@ -257,7 +257,7 @@ namespace Czft
             int changed = 0;
             for (int i = SecPlate; i < SecCheck; i++) { Color c; SecState(i, out c); if (c == Amber) changed++; }
             if (can && (sizePct != 100 || flip || engineDrop != 0)) changed++;
-            string sub = !can ? "بعد ما تختار السيارة" : changed > 0 ? "معدّل: " + changed : "اختياري";
+            string sub = !can ? Two.T("بعد ما تختار السيارة", "after you pick the car") : changed > 0 ? Two.T("معدّل: ", "changed: ") + changed : Two.T("اختياري", "optional");
             Color subC = !can ? A(110, 255, 255, 255) : changed > 0 ? Amber : A(150, 255, 255, 255);
 
             // the mark: shut it points on, open it points down
@@ -267,8 +267,8 @@ namespace Czft
             using (var b = new SolidBrush(can ? A(210, 255, 255, 255) : A(90, 255, 255, 255))) g.FillPolygon(b, mark);
             if (!moreOpen && changed > 0) Dot(g, new RectangleF(h.X + 30, h.Y + 18, 8, 8), subC);
 
-            Txt(g, "تعديلات إضافية", F(13.5f, false), can ? Color.White : A(110, 255, 255, 255), new RectangleF(h.X + 44, h.Y + 3, h.Width - 52, 22));
-            Txt(g, moreOpen ? "اختياري" : sub, F(10.5f, false), moreOpen ? A(150, 255, 255, 255) : !moreOpen && inside ? A(235, 255, 255, 255) : subC, new RectangleF(h.X + 44, h.Y + 22, h.Width - 52, 18));
+            Txt(g, Two.T("تعديلات إضافية", "More adjustments"), F(13.5f, false), can ? Color.White : A(110, 255, 255, 255), new RectangleF(h.X + 44, h.Y + 3, h.Width - 52, 22));
+            Txt(g, moreOpen ? Two.T("اختياري", "optional") : sub, F(10.5f, false), moreOpen ? A(150, 255, 255, 255) : !moreOpen && inside ? A(235, 255, 255, 255) : subC, new RectangleF(h.X + 44, h.Y + 22, h.Width - 52, 18));
             if (can) AddHot("more", h, () => { moreOpen = !moreOpen; Invalidate(); });
             if (!moreOpen || !can) return;
 
@@ -311,10 +311,13 @@ namespace Czft
             Fill(g, r, 10, Scene.Back);
             if (scene == null)
             {
-                Txt(g, busy ? "أجهز المعاينة..." : "اختر سيارة من القائمة", F(15, false), A(170, 255, 255, 255), r, 1);
+                Txt(g, busy ? Two.T("أجهز المعاينة...", "Preparing the preview...") : Two.T("اختر سيارة من القائمة", "Pick a car from the list"), F(15, false), A(170, 255, 255, 255), r, 1);
                 Txt(g, status, F(13, false), A(225, 255, 255, 255), M(ViewX + 8, 660, ViewW - 16, 24), 1);
                 return;
             }
+            r = viewRect = Real(r);
+            Upright(g, () =>
+            {
             int pw = Math.Max(16, (int)(r.Width * scale)), ph = Math.Max(16, (int)(r.Height * scale));
             if (view == null || viewDirty || view.Width != pw || view.Height != ph)
             {
@@ -338,46 +341,47 @@ namespace Czft
             // over the picture: the model's name, and the paint
             Txt(g, Path.GetFileNameWithoutExtension(model), F(15, true), A(235, 255, 255, 255), new RectangleF(r.X + 14, r.Y + 10, r.Width - 28, 24), 0, false, true);
             if (boxLines.Count > 0 && selected >= 0)
-                Txt(g, "الخط المنقط: حدود " + cars[selected]["name"], F(11, false), Color.FromArgb(230, LevelColour(sizeLevel)), new RectangleF(r.X + 14, r.Y + 34, 320, 20), 0);
+                Txt(g, Two.T("الخط المنقط: حدود ", "Dotted line: bounds of ") + cars[selected]["name"], F(11, false), Color.FromArgb(230, LevelColour(sizeLevel)), new RectangleF(r.X + 14, r.Y + 34, 320, 20), 0);
             for (int i = 0; i < Paints.Length; i++)
             {
-                var d = new RectangleF(r.X + 14 + i * 26, r.Y + 12, 20, 20);
+                var d = new RectangleF(Two.Ar ? r.X + 14 + i * 26 : r.Right - 34 - i * 26, r.Y + 12, 20, 20);
                 int k = i;
                 using (var b = new SolidBrush(Paints[i])) g.FillEllipse(b, d);
                 using (var pen = new Pen(paint == i ? Color.White : A(90, 255, 255, 255), paint == i ? 2.2f : 1f)) g.DrawEllipse(pen, d);
                 AddHot("paint" + i, d, () => { paint = k; scene.Paint = Paints[k]; viewDirty = true; viewFine = true; });
             }
+            });
 
             // under it: where to look from, and what to show
             float y = BodyY + 568;
-            string[] names = { "زاوية", "جنب", "قدام", "ورا", "فوق" };
+            string[] names = { Two.T("زاوية", "Angle"), Two.T("جنب", "Side"), Two.T("قدام", "Front"), Two.T("ورا", "Rear"), Two.T("فوق", "Top") };
             double[][] looks = { new[] { 45.0, 20 }, new[] { 0.0, 4 }, new[] { 90.0, 6 }, new[] { -90.0, 6 }, new[] { 0.0, 84 } };
             for (int i = 0; i < names.Length; i++)
             {
                 double yaw = looks[i][0], pitch = looks[i][1];
                 Chip(g, "look" + i, M(ViewX + 8 + i * 58, y, 54, 26), names[i], Looks(yaw, pitch), () => { Look(yaw, pitch); scene.PanX = scene.PanY = 0; });
             }
-            Chip(g, "frame", M(ViewX + 302, y, 60, 26), "وسّط", false, ResetView);
-            if (scene.Stock.Count > 0) Chip(g, "nomodel", M(ViewX + 376, y, 140, 26), whole ? "سيارة اللعبة" : "الموتر", whole, () =>
+            Chip(g, "frame", M(ViewX + 302, y, 60, 26), Two.T("وسّط", "Centre"), false, ResetView);
+            if (scene.Stock.Count > 0) Chip(g, "nomodel", M(ViewX + 376, y, 140, 26), whole ? Two.T("سيارة اللعبة", "Game car") : Two.T("الموتر", "Model"), whole, () =>
             {
                 whole = !whole; scene.Whole = whole; viewDirty = true; viewFine = true;
-                Say(whole ? "سيارة اللعبة نفسها، عشان تقارن مقاسها بالموتر" : "");
+                Say(whole ? Two.T("سيارة اللعبة نفسها، عشان تقارن مقاسها بالموتر", "The game's own car, to compare its size with the model") : "");
             });
             if (scene.Hit.Count > 0)
             {
-                string[] hitNames = { "التصادم: مخفي", "التصادم: مع الموتر", "التصادم: لحاله" };
+                string[] hitNames = { Two.T("التصادم: مخفي", "Collision: hidden"), Two.T("التصادم: مع الموتر", "Collision: with car"), Two.T("التصادم: لحاله", "Collision: alone") };
                 Chip(g, "hit", M(ViewX + 522, y, 124, 26), hitNames[hitMode], hitMode != 0, () =>
                 {
                     hitMode = (hitMode + 1) % 3; scene.HitMode = hitMode; viewDirty = true; viewFine = true;
-                    Say(hitMode == 0 ? "" : "الأخضر: اللي يوقف السيارات والجدران والشجر. الأزرق: الأبواب والكبوت والصدام");
+                    Say(hitMode == 0 ? "" : Two.T("الأخضر: اللي يوقف السيارات والجدران والشجر. الأزرق: الأبواب والكبوت والصدام", "Green: what stops cars, walls and trees. Blue: doors, bonnet and bumper"));
                 });
             }
-            Chip(g, "plain", M(ViewX + 652, y, 56, 26), "ألوان", plain, () => { plain = !plain; scene.Plain = plain; viewDirty = true; viewFine = true; });
+            Chip(g, "plain", M(ViewX + 652, y, 56, 26), Two.T("ألوان", "Plain"), plain, () => { plain = !plain; scene.Plain = plain; viewDirty = true; viewFine = true; });
             Txt(g, status, F(13, false), A(225, 255, 255, 255), M(ViewX + 8, y + 34, ViewW - 16, 24), 1);
-            Txt(g, sec == SecPlate ? "اسحب اللوحة أو أسهمها · الأسهم في الكيبورد تحركها سنتي سنتي"
-                : sec == SecHit ? "اسحب النقط الخضراء تكبّر التصادم أو تصغّره"
-                : sec == SecTags ? "الأخضر هو الجزء المختار · اضغط قطعة تنضاف له، واضغطها مرة ثانية ترجع للهيكل"
-                : "الزر اليسار يلف · الزر اليمين يحرّك · العجلة تقرّب · ضغطتين توسّط", F(11, false), A(130, 255, 255, 255), M(ViewX + 8, y + 60, ViewW - 16, 20), 1);
+            Txt(g, sec == SecPlate ? Two.T("اسحب اللوحة أو أسهمها · الأسهم في الكيبورد تحركها سنتي سنتي", "Drag the plate or its arrows · the keyboard arrows move it a centimetre at a time")
+                : sec == SecHit ? Two.T("اسحب النقط الخضراء تكبّر التصادم أو تصغّره", "Drag the green dots to make the collision bigger or smaller")
+                : sec == SecTags ? Two.T("الأخضر هو الجزء المختار · اضغط قطعة تنضاف له، واضغطها مرة ثانية ترجع للهيكل", "Green is the picked part · click a piece to add it, click it again to give it back to the body")
+                : Two.T("الزر اليسار يلف · الزر اليمين يحرّك · العجلة تقرّب · ضغطتين توسّط", "Left button turns · right button moves · wheel zooms · double-click centres"), F(11, false), A(130, 255, 255, 255), M(ViewX + 8, y + 60, ViewW - 16, 20), 1);
         }
 
         void ResetView()
@@ -553,20 +557,20 @@ namespace Czft
 
         void PropModel(Graphics g)
         {
-            Head(g, "الموتر", "الملف اللي بيتحوّل إلى سيارة في اللعبة");
+            Head(g, Two.T("الموتر", "Model"), Two.T("الملف اللي بيتحوّل إلى سيارة في اللعبة", "The file that becomes a car in the game"));
             var r = M(PX, py, PW, 74);
             bool hot = Hov("model");
             Fill(g, r, 12, hot ? A(235, 33, 33, 35) : A(215, 23, 23, 25));
             Border(g, r, 12, model == null ? A(hot ? 150 : 90, 255, 255, 255) : A(hot ? 60 : 28, 255, 255, 255), 1.2f, model == null);
             if (model == null)
             {
-                Txt(g, "اسحب الملف هنا، أو اضغط وتختاره", F(14, true), Color.White, new RectangleF(r.X + 8, r.Y + 12, r.Width - 16, 26), 1);
+                Txt(g, Two.T("اسحب الملف هنا، أو اضغط وتختاره", "Drag the file here, or click to pick"), F(14, true), Color.White, new RectangleF(r.X + 8, r.Y + 12, r.Width - 16, 26), 1);
                 Txt(g, "glb  ·  gltf  ·  obj  ·  yft  ·  dlc.rpf", F(12, false), A(160, 255, 255, 255), new RectangleF(r.X + 8, r.Y + 40, r.Width - 16, 22), 1, false, true);
             }
             else
             {
                 Txt(g, Path.GetFileName(model), F(14, true), Color.White, new RectangleF(r.X + 12, r.Y + 12, r.Width - 24, 26), 0, false, true);
-                Txt(g, hot ? "اضغط أو اسحب ملف ثاني عشان تغيّره" : "اضغط عشان تغيّر الملف", F(12, false), A(170, 255, 255, 255), new RectangleF(r.X + 12, r.Y + 40, r.Width - 24, 22));
+                Txt(g, hot ? Two.T("اضغط أو اسحب ملف ثاني عشان تغيّره", "Click, or drag in another file") : Two.T("اضغط عشان تغيّر الملف", "Click to change the file"), F(12, false), A(170, 255, 255, 255), new RectangleF(r.X + 12, r.Y + 40, r.Width - 24, 22));
             }
             AddHot("model", r, () => { if (!busy) PickModel(); });
             py += 86;
@@ -578,20 +582,20 @@ namespace Czft
                     Txt(g, part, F(13, false), A(225, 255, 255, 255), M(PX + 18, py, PW - 18, 24));
                     py += 26;
                 }
-            if (editOver != null) { py += 6; Note(g, "تعدّل على سيارة مركّبة: " + editTitle + ". غيّر اللي تبي واضغط «حوّل وركّب» وتتركّب مكانها."); }
+            if (editOver != null) { py += 6; Note(g, Two.T("تعدّل على سيارة مركّبة: ", "Editing an installed car: ") + editTitle + Two.T(". غيّر اللي تبي واضغط «حوّل وركّب» وتتركّب مكانها.", ". Change what you like and press Convert & install to put it in the same place.")); }
             py += 8;
-            Chip(g, "tocar", M(PX, py, PW, 30), "التالي: اختر سيارة اللعبة", false, () => SetSec(SecCar));
+            Chip(g, "tocar", M(PX, py, PW, 30), Two.T("التالي: اختر سيارة اللعبة", "Next: pick the game car"), false, () => SetSec(SecCar));
         }
 
         const int CarRows = 21;
         void PropCar(Graphics g)
         {
-            Head(g, "سيارة اللعبة", null);
-            Txt(g, find == "" ? "الأخضر أنسب للمقاس  ·  اكتب للبحث" : "بحث: " + find + "   (Esc يمسح)", F(11.5f, false), find == "" ? A(150, 255, 255, 255) : Amber, M(PX, py - 6, PW, 20));
+            Head(g, Two.T("سيارة اللعبة", "Game car"), null);
+            Txt(g, find == "" ? Two.T("الأخضر أنسب للمقاس  ·  اكتب للبحث", "Green suits the size best  ·  type to search") : Two.T("بحث: ", "Search: ") + find + Two.T("   (Esc يمسح)", "   (Esc clears)"), F(11.5f, false), find == "" ? A(150, 255, 255, 255) : Amber, M(PX, py - 6, PW, 20));
             py += 20;
-            if (cars.Count == 0) { Txt(g, busy ? "أقيس الموتر..." : "-", F(13, false), A(150, 255, 255, 255), M(PX, py + 40, PW, 30), 1); return; }
+            if (cars.Count == 0) { Txt(g, busy ? Two.T("أقيس الموتر...", "Measuring the model...") : "-", F(13, false), A(150, 255, 255, 255), M(PX, py + 40, PW, 30), 1); return; }
             List<int> shown = Listed();
-            if (shown.Count == 0) { Txt(g, "ما في سيارة بهالاسم", F(13, false), A(150, 255, 255, 255), M(PX, py + 40, PW, 30), 1); return; }
+            if (shown.Count == 0) { Txt(g, Two.T("ما في سيارة بهالاسم", "No car by that name"), F(13, false), A(150, 255, 255, 255), M(PX, py + 40, PW, 30), 1); return; }
             scroll = Math.Max(0, Math.Min(scroll, shown.Count - CarRows));
             float top = py;
             for (int i = 0; i < CarRows && scroll + i < shown.Count; i++)
@@ -607,7 +611,7 @@ namespace Czft
                 if (k == selected) Dot(g, new RectangleF(dot.X - 2, dot.Y - 2, 13, 13), A(210, 19, 19, 21));
                 Dot(g, dot, LevelColour(level));
                 Txt(g, (string)c["name"], F(13.5f, k == selected), Color.White, M(PX + 18, r.Y, 124, r.Height), 0, false, true);
-                string info = level == "good" ? "تناسب" : level == "warn" ? why : "ما تناسب: " + why;
+                string info = level == "good" ? Two.T("تناسب", "fits") : level == "warn" ? why : Two.T("ما تناسب: ", "does not fit: ") + why;
                 Txt(g, info, F(11.5f, false), k == selected ? Color.White : level == "good" ? A(200, 90, 220, 120) : level == "warn" ? A(215, 255, 190, 70) : A(215, 244, 96, 96), M(PX + 144, r.Y, PW - 150, r.Height), 2);
                 int pick = k;
                 AddHot(id, r, () => { if (!busy && pick != selected) { selected = pick; engineDrop = 0; plateBy = new int[6]; plateStick = new[] { true, true }; hitBy = new int[4]; Prep(); } });
@@ -622,57 +626,57 @@ namespace Czft
 
         void PropSize(Graphics g)
         {
-            Head(g, "المقاس والاتجاه", "بعض الموديلات مرسومة أكبر أو أصغر من السيارة الحقيقية. سيارة اللعبة تبقى على مقاسها والموتر هو اللي يتغيّر.");
-            Stepper(g, "size", "حجم الموتر", sizePct + "%", sizePct != 100, 10, by => SizeBy(Math.Abs(by) == 1 ? by * 2 : by));
-            if (sizePct != 100) { Chip(g, "sizereset", M(PX, py, 110, 24), "رجّع الحجم", false, () => SizeBy(100 - sizePct)); py += 32; }
+            Head(g, Two.T("المقاس والاتجاه", "Size and direction"), Two.T("بعض الموديلات مرسومة أكبر أو أصغر من السيارة الحقيقية. سيارة اللعبة تبقى على مقاسها والموتر هو اللي يتغيّر.", "Some models are drawn too big or too small. Only the model changes, never the game car."));
+            Stepper(g, "size", Two.T("حجم الموتر", "Model size"), sizePct + "%", sizePct != 100, 10, by => SizeBy(Math.Abs(by) == 1 ? by * 2 : by));
+            if (sizePct != 100) { Chip(g, "sizereset", M(PX, py, 110, 24), Two.T("رجّع الحجم", "Reset the size"), false, () => SizeBy(100 - sizePct)); py += 32; }
             py += 8;
-            Txt(g, "جودة الموتر", F(13, false), A(230, 255, 255, 255), M(PX, py, 104, 28));
+            Txt(g, Two.T("جودة الموتر", "Model quality"), F(13, false), A(230, 255, 255, 255), M(PX, py, 104, 28));
             {
-                int[] levels = { 100, 60, 35 }; string[] names = { "كاملة", "متوسطة", "خفيفة" };
+                int[] levels = { 100, 60, 35 }; string[] names = { Two.T("كاملة", "Full"), Two.T("متوسطة", "Medium"), Two.T("خفيفة", "Light") };
                 for (int i = 0; i < 3; i++)
                 {
                     int lv = levels[i];
-                    Chip(g, "detail" + lv, M(PX + 108 + i * 70, py + 2, 64, 24), names[i], detail == lv, () => { if (!busy && detail != lv) { detail = lv; if (work != null && selected >= 0) Prep(); } });
+                    Chip(g, "detail" + lv, M(PX + 108 + i * 66, py + 2, 62, 24), names[i], detail == lv, () => { if (!busy && detail != lv) { detail = lv; if (work != null && selected >= 0) Prep(); } });
                 }
                 py += 32;
             }
-            Note(g, "الكاملة تحفظ تفاصيل الموتر قد ما تشيل سيارة اللعبة. خففها إذا اللعبة ثقلت أو الموتر ثقيل جداً.", 40);
+            Note(g, Two.T("الكاملة تحفظ تفاصيل الموتر قد ما تشيل سيارة اللعبة. خففها إذا اللعبة ثقلت أو الموتر ثقيل جداً.", "Full keeps all the detail the game car can hold. Go lighter if the game slows down."), 40);
             py += 4;
-            PropSwitch(g, "flip", "اقلب الأمام والخلف", flip, () => { if (!busy) { flip = !flip; if (work != null && selected >= 0) Prep(); } });
-            Note(g, "إذا طلع الموتر ووجهه لورا في المعاينة.", 20);
+            PropSwitch(g, "flip", Two.T("اقلب الأمام والخلف", "Swap front and rear"), flip, () => { if (!busy) { flip = !flip; if (work != null && selected >= 0) Prep(); } });
+            Note(g, Two.T("إذا طلع الموتر ووجهه لورا في المعاينة.", "If the model faces backwards in the preview."), 20);
             if (scene != null && scene.Bay != null && !(install && asNew))
             {
                 py += 8;
-                Stepper(g, "eng", "ارتفاع المكينة", engineDrop == 0 ? "محسوب" : (engineDrop > 0 ? "−" : "+") + Math.Abs(engineDrop) + " سم", engineDrop != 0, 5, by => EngineBy(-by));
-                Note(g, "مكينة سيارة اللعبة تنزل لحالها تحت كبوت الموتر. نزّلها أكثر إذا بان منها شي فوق الكبوت.", 40);
+                Stepper(g, "eng", Two.T("ارتفاع المكينة", "Engine height"), engineDrop == 0 ? Two.T("محسوب", "auto") : (engineDrop > 0 ? "−" : "+") + Math.Abs(engineDrop) + Two.T(" سم", " cm"), engineDrop != 0, 5, by => EngineBy(-by));
+                Note(g, Two.T("مكينة سيارة اللعبة تنزل لحالها تحت كبوت الموتر. نزّلها أكثر إذا بان منها شي فوق الكبوت.", "The game car's engine is lowered by itself under the model's bonnet. Lower it more if it shows above."), 40);
             }
         }
 
         void PropPlate(Graphics g)
         {
-            Head(g, "لوحة الأرقام", "اللعبة تعلّق لوحتها هنا. حطها مكان لوحة الموتر.");
-            Chip(g, "plsel1", M(PX, py, PW / 2 - 4, 30), "اللوحة الخلفية", plateSel == 1, () => { plateSel = 1; LookAtPlate(); });
-            Chip(g, "plsel0", M(PX + PW / 2 + 4, py, PW / 2 - 4, 30), "اللوحة الأمامية", plateSel == 0, () => { plateSel = 0; LookAtPlate(); });
+            Head(g, Two.T("لوحة الأرقام", "Number plate"), Two.T("اللعبة تعلّق لوحتها هنا. حطها مكان لوحة الموتر.", "The game hangs its plate here. Put it where the model's plate is."));
+            Chip(g, "plsel1", M(PX, py, PW / 2 - 4, 30), Two.T("اللوحة الخلفية", "Rear plate"), plateSel == 1, () => { plateSel = 1; LookAtPlate(); });
+            Chip(g, "plsel0", M(PX + PW / 2 + 4, py, PW / 2 - 4, 30), Two.T("اللوحة الأمامية", "Front plate"), plateSel == 0, () => { plateSel = 0; LookAtPlate(); });
             py += 44;
             int e = plateSel;
-            if (plateBase[e] == null) { Note(g, "سيارة اللعبة هذي ما لها لوحة هنا."); return; }
-            string[] labels = { "يمين / يسار", "قدام / ورا", "فوق / تحت" };
+            if (plateBase[e] == null) { Note(g, Two.T("سيارة اللعبة هذي ما لها لوحة هنا.", "This game car has no plate here.")); return; }
+            string[] labels = { Two.T("يمين / يسار", "Left / right"), Two.T("قدام / ورا", "Front / rear"), Two.T("فوق / تحت", "Up / down") };
             for (int ax = 0; ax < 3; ax++)
             {
                 int a = ax, v = plateBy[e * 3 + ax];
                 var d = M(PX + 96, py + 10, 8, 8);
                 Dot(g, d, AxisColour[ax]);
-                Stepper(g, "pl" + ax, labels[ax], v == 0 ? "0" : (v > 0 ? "+" : "−") + Math.Abs(v) + " سم", v != 0, 5, by => PlateBy(e, a, by));
+                Stepper(g, "pl" + ax, labels[ax], v == 0 ? "0" : (v > 0 ? "+" : "−") + Math.Abs(v) + Two.T(" سم", " cm"), v != 0, 5, by => PlateBy(e, a, by));
             }
             py += 6;
-            PropSwitch(g, "plstick", "تلصق على جسم الموتر", plateStick[e], () =>
+            PropSwitch(g, "plstick", Two.T("تلصق على جسم الموتر", "Stick to the body"), plateStick[e], () =>
             {
                 plateStick[e] = !plateStick[e];
                 if (plateStick[e]) { StickPlate(e); lastFile = null; PutPlates(); viewFine = true; }
             });
-            Note(g, "وهي مفعّلة: حرّكها يمين ويسار وفوق وتحت، وهي تجلس على سطح الموتر لحالها. طفّها إذا تبي تقدّمها أو تأخّرها بنفسك.", 54);
+            Note(g, Two.T("وهي مفعّلة: حرّكها يمين ويسار وفوق وتحت، وهي تجلس على سطح الموتر لحالها. طفّها إذا تبي تقدّمها أو تأخّرها بنفسك.", "When on: move it left, right, up and down, and it stays on the model's surface. Turn it off to move it forward or back yourself."), 54);
             if (Enumerable.Range(0, 3).Any(ax => plateBy[e * 3 + ax] != 0))
-                Chip(g, "platereset", M(PX, py, 130, 26), "رجّع مكانها الأصلي", false, () =>
+                Chip(g, "platereset", M(PX, py, 130, 26), Two.T("رجّع مكانها الأصلي", "Reset its place"), false, () =>
                 {
                     for (int ax = 0; ax < 3; ax++) plateBy[e * 3 + ax] = 0;
                     plateStick[e] = true; lastFile = null; PutPlates(); viewFine = true;
@@ -682,10 +686,10 @@ namespace Czft
         // Which pieces of the model are its doors, bonnet and boot lid: told by the engine from their shape and
         // place, and put right here by clicking pieces in the picture.
         static readonly string[] TagKeys = { "door_dside_f", "door_pside_f", "door_dside_r", "door_pside_r", "bonnet", "boot", "steeringwheel", "seat_base_lf", "seat_base_rf", "shifter_head" };
-        static readonly string[] TagNames = { "باب السواق", "باب الراكب", "خلفي يسار", "خلفي يمين", "الكبوت", "الشنطة", "الدركسون", "كرسي السواق", "كرسي الراكب", "القير" };
+        static readonly string[] TagNames = { Two.T("باب السواق", "Driver door"), Two.T("باب الراكب", "Passenger door"), Two.T("خلفي يسار", "Rear left"), Two.T("خلفي يمين", "Rear right"), Two.T("الكبوت", "Bonnet"), Two.T("الشنطة", "Boot"), Two.T("الدركسون", "Steering"), Two.T("كرسي السواق", "Driver seat"), Two.T("كرسي الراكب", "Front passenger"), Two.T("القير", "Shifter") };
         void PropTags(Graphics g)
         {
-            Head(g, "أجزاء الموتر", "عشان الباب يفتح والكبوت والشنطة يتحركون صح، لازم كل قطعة تتبع جزءها. البرنامج يعرفها من شكلها ومكانها، وتصححها أنت بالضغط.");
+            Head(g, Two.T("أجزاء الموتر", "Model parts"), Two.T("عشان الباب يفتح والكبوت والشنطة يتحركون صح، لازم كل قطعة تتبع جزءها. البرنامج يعرفها من شكلها ومكانها، وتصححها أنت بالضغط.", "For doors, bonnet and boot to move, every piece needs its part. Found by itself; click to correct."));
             if (scene == null) return;
             for (int i = 0; i < TagKeys.Length; i++)
             {
@@ -694,10 +698,10 @@ namespace Czft
                 Chip(g, "tag" + i, M(PX + (i % 2) * (PW / 2), py + (i / 2) * 34, PW / 2 - 4, 28), TagNames[i] + " · " + n, tagPick == key, () => { tagPick = key; scene.Show = key; viewDirty = true; viewFine = true; });
             }
             py += ((TagKeys.Length + 1) / 2) * 34 + 10;
-            Note(g, "الدركسون والكرسيين الأماميين والقير: إذا انعرفوا، تبديلهم من القراج يشيل حق الموديل ويحط حق اللعبة مكانه، والدركسون يلف مع اللفة.", 54);
-            Note(g, "اختر الجزء فوق فيتلون أخضر في المعاينة. اضغط أي قطعة تنضاف له، واضغط قطعة خضراء ترجع للهيكل. الزجاج ما ينضغط؛ يتبع بابه تلقائي.", 62);
-            if (tagDirty) { Chip(g, "tagapply", M(PX, py, 130, 28), "طبّق التعديل", true, () => { if (!busy) { SaveTags(); Prep(); } }); }
-            if (tagSaid.Count > 0) Chip(g, "tagreset", M(PX + 138, py, 130, 28), "رجّع التلقائي", false, () => { if (!busy) { tagSaid.Clear(); SaveTags(); Prep(); } });
+            Note(g, Two.T("الدركسون والكرسيين الأماميين والقير: إذا انعرفوا، تبديلهم من القراج يشيل حق الموديل ويحط حق اللعبة مكانه، والدركسون يلف مع اللفة.", "Steering wheel, front seats and shifter: when found, changing them in the garage swaps the model's for the game's, and the wheel turns as you steer."), 54);
+            Note(g, Two.T("اختر الجزء فوق فيتلون أخضر في المعاينة. اضغط أي قطعة تنضاف له، واضغط قطعة خضراء ترجع للهيكل. الزجاج ما ينضغط؛ يتبع بابه تلقائي.", "Pick a part above and it turns green. Click a piece to add it, or a green one to give it back to the body. Glass is not clicked; it follows its door."), 62);
+            if (tagDirty) { Chip(g, "tagapply", M(PX, py, 130, 28), Two.T("طبّق التعديل", "Apply"), true, () => { if (!busy) { SaveTags(); Prep(); } }); }
+            if (tagSaid.Count > 0) Chip(g, "tagreset", M(PX + 138, py, 130, 28), Two.T("رجّع التلقائي", "Back to automatic"), false, () => { if (!busy) { tagSaid.Clear(); SaveTags(); Prep(); } });
             py += 36;
         }
 
@@ -705,37 +709,37 @@ namespace Czft
         // set here by the user.
         void PropLamps(Graphics g)
         {
-            Head(g, "الأنوار", "البرنامج يعرف كل لمبة من مكانها ولونها. إذا لمبة تنور غلط أو ما تنور، اختر نوعها هنا.");
+            Head(g, Two.T("الأنوار", "Lamps"), Two.T("البرنامج يعرف كل لمبة من مكانها ولونها. إذا لمبة تنور غلط أو ما تنور، اختر نوعها هنا.", "The app tells each lamp by its place and colour. If one lights wrongly or not at all, pick its kind here."));
             if (scene == null) return;
             {
                 // the lamps switched on in the picture, as the game will light them
-                string[] lk = { "head", "stop", "rev", "ind" }, ln = { "أمامي", "بريك", "ريوس", "إشارة" };
-                Txt(g, "شغّل في المعاينة", F(11.5f, false), A(170, 255, 255, 255), M(PX, py, PW, 20)); py += 22;
+                string[] lk = { "head", "stop", "rev", "ind" }, ln = { Two.T("أمامي", "Head"), Two.T("بريك", "Brake"), Two.T("ريوس", "Reverse"), Two.T("إشارة", "Signal") };
+                Txt(g, Two.T("شغّل في المعاينة", "Light up in the preview"), F(11.5f, false), A(170, 255, 255, 255), M(PX, py, PW, 20)); py += 22;
                 float lw = PW / 5f;
                 for (int i = 0; i < 4; i++)
                 {
                     string k = lk[i];
                     Chip(g, "lit" + i, M(PX + i * lw, py, lw - 3, 26), ln[i], lit.Contains(k), () => { if (!lit.Remove(k)) lit.Add(k); scene.Lit = lit; viewDirty = true; viewFine = true; });
                 }
-                Chip(g, "litall", M(PX + 4 * lw, py, lw - 3, 26), lit.Count == 4 ? "طفّ" : "الكل", lit.Count == 4, () =>
+                Chip(g, "litall", M(PX + 4 * lw, py, lw - 3, 26), lit.Count == 4 ? Two.T("طفّ", "Off") : Two.T("الكل", "All"), lit.Count == 4, () =>
                 {
                     if (lit.Count == 4) lit.Clear(); else foreach (string k in lk) lit.Add(k);
                     scene.Lit = lit; viewDirty = true; viewFine = true;
                 });
                 py += 38;
             }
-            if (lampGroups.Count == 0) { Note(g, "هذا الموتر يقول بنفسه وش كل لمبة (ملف من GTA V)، أو ما فيه قطع أنوار معروفة.", 40); return; }
-            string[] kinds = { "", "head", "stop", "rev", "ind", "none" }, names = { "تلقائي", "أمامي", "بريك", "ريوس", "إشارة", "بدون" };
-            var autoName = new Dictionary<string, string> { { "head", "أمامي" }, { "stop", "بريك" }, { "rev", "ريوس" }, { "ind", "إشارة" }, { "none", "بدون" } };
+            if (lampGroups.Count == 0) { Note(g, Two.T("هذا الموتر يقول بنفسه وش كل لمبة (ملف من GTA V)، أو ما فيه قطع أنوار معروفة.", "This model tells what each lamp is by itself (a GTA V file), or has no known lamp pieces."), 40); return; }
+            string[] kinds = { "", "head", "stop", "rev", "ind", "none" }, names = { Two.T("تلقائي", "automatic"), Two.T("أمامي", "Head"), Two.T("بريك", "Brake"), Two.T("ريوس", "Reverse"), Two.T("إشارة", "Signal"), Two.T("بدون", "None") };
+            var autoName = new Dictionary<string, string> { { "head", Two.T("أمامي", "Head") }, { "stop", Two.T("بريك", "Brake") }, { "rev", Two.T("ريوس", "Reverse") }, { "ind", Two.T("إشارة", "Signal") }, { "none", Two.T("بدون", "None") } };
             int shown = 0;
             foreach (var grp in lampGroups.OrderByDescending(x => Convert.ToInt32(x["tris"])))
             {
-                if (py > BodyY + BodyH - 70) { Note(g, "وباقي " + (lampGroups.Count - shown) + " مجموعات أصغر تبقى تلقائي."); break; }
+                if (py > BodyY + BodyH - 70) { Note(g, Two.T("وباقي ", "Another ") + (lampGroups.Count - shown) + Two.T(" مجموعات أصغر تبقى تلقائي.", " smaller groups stay automatic.")); break; }
                 shown++;
                 string key = (string)grp["key"], end = (string)grp["end"], auto = (string)grp["auto"];
-                string where = end == "f" ? "قدام" : end == "r" ? "ورا" : end == "fl" ? "قدام تحت (الصدام)" : end == "rl" ? "ورا تحت (الصدام)" : end == "rc" ? "ورا تحت الزجاج الأحمر" : end == "rm" ? "ورا فوق بالنص (البريك الثالث)" : "على الجنب";
+                string where = end == "f" ? Two.T("قدام", "Front") : end == "r" ? Two.T("ورا", "Rear") : end == "fl" ? Two.T("قدام تحت (الصدام)", "front, low (bumper)") : end == "rl" ? Two.T("ورا تحت (الصدام)", "rear, low (bumper)") : end == "rc" ? Two.T("ورا تحت الزجاج الأحمر", "rear, behind red glass") : end == "rm" ? Two.T("ورا فوق بالنص (البريك الثالث)", "rear, top centre (third brake)") : Two.T("على الجنب", "on the side");
                 Txt(g, (string)grp["material"] + " · " + where, F(12.5f, false), A(230, 255, 255, 255), M(PX, py, PW - 70, 22));
-                Txt(g, autoName.ContainsKey(auto) ? "تلقائي: " + autoName[auto] : "", F(10.5f, false), A(130, 255, 255, 255), M(PX + PW - 110, py + 2, 110, 20));
+                Txt(g, autoName.ContainsKey(auto) ? Two.T("تلقائي: ", "automatic: ") + autoName[auto] : "", F(10.5f, false), A(130, 255, 255, 255), M(PX + PW - 110, py + 2, 110, 20));
                 py += 22;
                 string now; if (!lampAs.TryGetValue(key, out now)) now = "";
                 float w = PW / 6f;
@@ -755,8 +759,8 @@ namespace Czft
 
         void PropHit(Graphics g)
         {
-            Head(g, "التصادم", "الشكل اللي تصدم فيه السيارة الجدران والسيارات. الأخضر جسم السيارة، والأزرق الأبواب والكبوت والصدام.");
-            string[] modes = { "مخفي", "مع الموتر", "لحاله" };
+            Head(g, Two.T("التصادم", "Collision"), Two.T("الشكل اللي تصدم فيه السيارة الجدران والسيارات. الأخضر جسم السيارة، والأزرق الأبواب والكبوت والصدام.", "The shape the car hits walls and cars with. Green is the body, blue the doors, bonnet and bumper."));
+            string[] modes = { Two.T("مخفي", "Hidden"), Two.T("مع الموتر", "With car"), Two.T("لحاله", "Alone") };
             for (int i = 0; i < 3; i++)
             {
                 int m = i;
@@ -764,23 +768,23 @@ namespace Czft
             }
             py += 42;
             double[] hlo, hhi;
-            if (!scene.HitBox(out hlo, out hhi)) { Note(g, "سيارة اللعبة هذي تصادم جسمها ما ينفصل عن باقي قطعها، فما يتعدّل مقاسه من هنا."); return; }
+            if (!scene.HitBox(out hlo, out hhi)) { Note(g, Two.T("سيارة اللعبة هذي تصادم جسمها ما ينفصل عن باقي قطعها، فما يتعدّل مقاسه من هنا.", "This game car's body collision cannot be told from its other parts, so its size cannot be changed here.")); return; }
             for (int i = 0; i < 4; i++)
             {
                 int k = i, v = hitBy[i];
-                Stepper(g, "hb" + i, GripNames[i], v == 0 ? "محسوب" : (v > 0 ? "+" : "−") + Math.Abs(v) + " سم", v != 0, 5, by =>
+                Stepper(g, "hb" + i, GripNames[i], v == 0 ? Two.T("محسوب", "auto") : (v > 0 ? "+" : "−") + Math.Abs(v) + Two.T(" سم", " cm"), v != 0, 5, by =>
                 {
                     hitBy[k] = Math.Max(-60, Math.Min(60, hitBy[k] + by));
                     HitRun();
                 });
             }
             py += 6;
-            if (hitBy.Any(v => v != 0)) { Chip(g, "hitreset", M(PX, py, 130, 26), "رجّع المحسوب", false, () => { hitBy = new int[4]; HitRun(); }); py += 34; }
-            Note(g, "أو اسحب النقط الخضراء في الصورة. إذا السيارة تدخل في الجدار قبل ما تصدم كبّر، وإذا تصدم قبل ما توصله صغّر.", 54);
+            if (hitBy.Any(v => v != 0)) { Chip(g, "hitreset", M(PX, py, 130, 26), Two.T("رجّع المحسوب", "Back to computed"), false, () => { hitBy = new int[4]; HitRun(); }); py += 34; }
+            Note(g, Two.T("أو اسحب النقط الخضراء في الصورة. إذا السيارة تدخل في الجدار قبل ما تصدم كبّر، وإذا تصدم قبل ما توصله صغّر.", "Or drag the green dots in the picture. If the car goes into a wall before it hits, make it bigger; if it hits too early, smaller."), 54);
         }
 
-        static readonly Dictionary<string, string> FixNames = new Dictionary<string, string> { { "lamp", "هذي لمبة" }, { "glass", "هذا زجاج" }, { "out", "شيلها" }, { "hard", "قطعة عادية" }, { "body", "مع الهيكل" },
-            { "flip", "اقلب الموتر" }, { "lamps", "افتح الأنوار" }, { "tags", "افتح أجزاء الموتر" }, { "plate", "حرّك اللوحة" }, { "size", "عدّل الحجم" } };
+        static readonly Dictionary<string, string> FixNames = new Dictionary<string, string> { { "lamp", Two.T("هذي لمبة", "It is a lamp") }, { "glass", Two.T("هذا زجاج", "It is glass") }, { "out", Two.T("شيلها", "Remove") }, { "hard", Two.T("قطعة عادية", "Plain part") }, { "body", Two.T("مع الهيكل", "To the body") },
+            { "flip", Two.T("اقلب الموتر", "Turn round") }, { "lamps", Two.T("افتح الأنوار", "Open Lamps") }, { "tags", Two.T("افتح أجزاء الموتر", "Open Parts") }, { "plate", Two.T("حرّك اللوحة", "Move the plate") }, { "size", Two.T("عدّل الحجم", "Fix the size") } };
 
         // A note is pressed: its pieces are marked, and the picture turns to where they are seen.
         void PickNote(int i)
@@ -802,19 +806,20 @@ namespace Czft
 
         void PropCheck(Graphics g)
         {
-            Head(g, "الفحص", null);
-            if (verdict == "") { Note(g, "يطلع هنا بعد ما تختار سيارة اللعبة."); return; }
+            Head(g, Two.T("الفحص", "Check"), null);
+            if (verdict == "") { Note(g, Two.T("يطلع هنا بعد ما تختار سيارة اللعبة.", "Shows here once you pick the game car.")); return; }
             Color vc = LevelColour(grade);
             Dot(g, M(PX + 2, py + 8, 12, 12), vc);
             Txt(g, verdict, F(15, true), vc, M(PX + 22, py, PW - 22, 28));
             py += 38;
-            if (notes.Any(n => Pieces(n).Length > 0)) Note(g, "اضغط الملاحظة: قطعتها تتلون أحمر في الصورة ويطلع لك حلها.", 22);
+            if (notes.Any(n => Pieces(n).Length > 0)) Note(g, Two.T("اضغط الملاحظة: قطعتها تتلون أحمر في الصورة ويطلع لك حلها.", "Click a note: its piece turns red and its fix appears."), 22);
             for (int i = 0; i < notes.Count; i++)
             {
                 if (py > BodyY + BodyH - 60) break;
-                var n = notes[i]; int at = i; string text = (string)n["text"], level = (string)n["level"]; bool on = notePick == i;
+                var n = notes[i]; int at = i; string text = Two.S((string)n["text"]), level = (string)n["level"]; bool on = notePick == i;
                 var fixes = n.ContainsKey("fixes") ? ((System.Collections.ArrayList)n["fixes"]).Cast<string>().ToList() : new List<string>(); bool live = fixes.Count > 0 || Pieces(n).Length > 0;
-                float h = text.Length > 44 ? (text.Length > 88 ? 58 : 40) : 22; string id = "note" + i;
+                if (!Two.Ar && text.Length > 0) text = char.ToUpperInvariant(text[0]) + text.Substring(1);
+                float h = Two.Ar ? (text.Length > 44 ? (text.Length > 88 ? 58 : 40) : 22) : Math.Max(22, g.MeasureString(text, F(12, false), (int)(PW - 20)).Height + 4); string id = "note" + i;
                 if (live) { if (on || Hov(id)) Fill(g, M(PX - 4, py - 3, PW + 8, h + 6), 8, A(on ? 40 : 22, 255, 255, 255)); AddHot(id, M(PX - 4, py - 3, PW + 8, h + 6), () => PickNote(at)); }
                 Dot(g, M(PX + 4, py + 7, 7, 7), LevelColour(level));
                 Txt(g, text, F(12, false), A(level == "good" ? 170 : 235, 255, 255, 255), M(PX + 20, py, PW - 20, h), 0, true);
@@ -824,7 +829,7 @@ namespace Czft
                 for (int k = 0; k < fixes.Count; k++) { string fix = fixes[k], name; if (!FixNames.TryGetValue(fix, out name)) name = fix; Chip(g, "fix" + i + "_" + k, M(PX + 20 + k * w, py, w - 4, 26), name, false, () => FixNote(fix)); }
                 py += 34;
             }
-            if (tagSaid.Count > 0 && py < BodyY + BodyH - 36) Chip(g, "fixreset", M(PX, py + 4, 170, 26), "رجّع كل اللي عدّلته", false, () => { if (!busy) { tagSaid.Clear(); SaveTags(); Prep(); } });
+            if (tagSaid.Count > 0 && py < BodyY + BodyH - 36) Chip(g, "fixreset", M(PX, py + 4, 170, 26), Two.T("رجّع كل اللي عدّلته", "Undo all my changes"), false, () => { if (!busy) { tagSaid.Clear(); SaveTags(); Prep(); } });
         }
 
         // ---- Mouse and keys ------------------------------------------------------------------------------------------
@@ -923,7 +928,7 @@ namespace Czft
             {
                 bool moved = plateFrom != null && !plateFrom.SequenceEqual(plateBy);
                 plateAxis = -1; plateGrip = -1; Capture = false; viewDirty = true; viewFine = true;
-                if (moved) Say("اللوحة تغيّر مكانها: اضغط «حوّل» وبتركب كذا");
+                if (moved) Say(Two.T("اللوحة تغيّر مكانها: اضغط «حوّل» وبتركب كذا", "The plate has moved: press Convert to install it so"));
                 Invalidate(); return;
             }
             if (grip >= 0) { grip = -1; Capture = false; viewDirty = true; viewFine = true; Invalidate(); return; }

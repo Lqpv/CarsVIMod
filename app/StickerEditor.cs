@@ -201,7 +201,7 @@ namespace ManualVI
         {
             var r = new RadioButton { Text = text, Appearance = Appearance.Button, Location = new Point(x, 186), Size = new Size(120, 34), TextAlign = ContentAlignment.MiddleCenter,
                 FlatStyle = FlatStyle.Flat, BackColor = Field, Cursor = Cursors.Hand };
-            r.FlatAppearance.CheckedBackColor = Accent;
+            r.FlatAppearance.CheckedBackColor = Accent; r.CheckedChanged += (s, e) => r.ForeColor = r.Checked ? Theme.OnAccent : Theme.Text;
             r.FlatAppearance.BorderColor = Edge;
             Controls.Add(r);
             return r;
@@ -216,7 +216,7 @@ namespace ManualVI
 
         Button Flat(string text, Point at, Size size, Color back)
         {
-            var b = new Button { Text = text, Location = at, Size = size, FlatStyle = FlatStyle.Flat, BackColor = back, ForeColor = Color.White, Cursor = Cursors.Hand };
+            var b = new Button { Text = text, Location = at, Size = size, FlatStyle = FlatStyle.Flat, BackColor = back, ForeColor = back == Accent ? Theme.OnAccent : Color.White, Cursor = Cursors.Hand };
             b.FlatAppearance.BorderColor = Edge;
             Controls.Add(b);
             return b;
@@ -313,7 +313,7 @@ namespace ManualVI
         {
             string shownName = Manual6.Stickers.Shown(nameBox.Text, Slot);
             shownNote.Text = nameBox.Text.Trim().Length > 0 && shownName != nameBox.Text.Trim()
-                ? string.Format(L("خط اللعبة ما فيه هالحروف، فبيطلع في القائمة: {0}", "The game's font lacks these letters; the list shows: {0}"), shownName)
+                ? string.Format(L("خط اللعبة ما فيه هالحروف، فبيطلع في القائمة: {0}", "Not in the game's font. It shows: {0}"), shownName)
                 : "";
         }
 
@@ -338,6 +338,18 @@ namespace ManualVI
             edgeBox.Checked = look.Edge;
             FillFonts(look.Font);
             textBox.Text = string.Join("\r\n", look.Lines);
+        }
+
+        // What was filled in, in a window of the same slot.
+        public void Take(StickerEditor o)
+        {
+            if (o.picked != null) UsePicture(o.picked);
+            nameBox.Text = o.nameBox.Text; textBox.Text = o.textBox.Text;
+            if (o.fontBox.SelectedItem != null && fontBox.Items.Contains(o.fontBox.SelectedItem)) fontBox.SelectedItem = o.fontBox.SelectedItem;
+            boldBox.Checked = o.boldBox.Checked; edgeBox.Checked = o.edgeBox.Checked;
+            colour = o.colour; MarkColour();
+            kindPicture.Checked = o.kindPicture.Checked; kindText.Checked = o.kindText.Checked;
+            ShowKind(); Redraw();
         }
 
         void Choose()
@@ -505,7 +517,7 @@ namespace ManualVI
     // window's six), and under them the chosen slot's sticker to change.
     class StickerSide : Panel
     {
-        readonly bool ar;
+        bool ar;
         string folder = "front";
         int index;
         StickerEditor ed;
@@ -525,6 +537,18 @@ namespace ManualVI
 
         string L(string a, string e) { return ar ? a : e; }
         static List<string> Files(string f) { return Manual6.Stickers.Files(f, f == "front" ? Manual6.Stickers.Front : Manual6.Stickers.Rear); }
+
+        // The other language: the sticker being made stays as it is.
+        public void Speak(bool arabic)
+        {
+            if (ar == arabic) return;
+            ar = arabic;
+            var was = ed; ed = null;
+            Open(folder, index);
+            if (was == null) return;
+            if (ed != null) ed.Take(was);
+            Controls.Remove(was); was.Dispose();
+        }
 
         void Open(string f, int i)
         {

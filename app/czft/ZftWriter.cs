@@ -864,9 +864,11 @@ namespace Czft
             Buf o = new Buf(size); o.U32At(8, (uint)bytes / 4); o.U16At(0xC, 4); o.U16At(0xE, vertex ? 9 : 8); o.U32At(0x10, vertex ? 0x1601u : 0x1380u); return o;
         }
 
+        // geometries whose triangles are one and the same list are the same geometry in another level: the data is kept once
+        readonly Dictionary<int[], string> drawn = new Dictionary<int[], string>();
         void BuildGeometry(Geo g, int number, int inModel)
         {
-            string key = "geo" + number; const int M = (int)Ph.Mdl; int[] offs = new int[52]; for (int i = 0; i < 52; i++) offs[i] = 0x80;
+            string key = "geo" + number, from; const int M = (int)Ph.Mdl; bool again = drawn.TryGetValue(g.G.Triangles, out from); if (!again) drawn[g.G.Triangles] = from = key; int[] offs = new int[52]; for (int i = 0; i < 52; i++) offs[i] = 0x80;
             Buf data = new Buf(0x80, 0x80 + g.Streams.Sum(s => s.Data.Length + 3)), lay = new Buf(0, 0x140); byte[] sizes = new byte[52], formats = new byte[52]; int stride = 0;
             foreach (ZwStream s in g.Streams)
             {
@@ -875,14 +877,14 @@ namespace Czft
             }
             data.U32At(0x5C, 0x200); data.F32At(0x60, g.G.PositionOffset); data.U32At(0x6C, (uint)g.G.PositionMode); data.F32At(0x70, g.G.PositionScale); data.F32At(0x7C, 4f);
             Need(stride < 256, "more than 255 bytes a vertex");
-            Add(key + ".vdata", data, 16, M, inModel, 1, number, 6).Phys = true;
+            if (!again) Add(key + ".vdata", data, 16, M, inModel, 1, number, 6).Phys = true;
             foreach (int o in offs) lay.U32((uint)o); lay.Bytes(sizes).Bytes(formats).U64(1 | (ulong)stride << 2 | (ulong)g.Count << 10);
             Add(key + ".layout", lay, 16, M, inModel, 1, number, 2);
-            Add(key + ".vb", BufferObject(true, data.N, 0x50), 16, M, inModel, 1, number, 1).To(0x18, key + ".vdata").To(0x28, key + ".vb.side").To(0x40, key + ".layout");
+            Add(key + ".vb", BufferObject(true, data.N, 0x50), 16, M, inModel, 1, number, 1).To(0x18, from + ".vdata").To(0x28, key + ".vb.side").To(0x40, key + ".layout");
             Add(key + ".vb.side", SideRecord, 0x20, 16, M, inModel, 1, number, 4);
-            Add(key + ".mdata", g.Data, 16, M, inModel, 1, number, 7).Phys = true;
+            if (!again) Add(key + ".mdata", g.Data, 16, M, inModel, 1, number, 7).Phys = true;
             Buf mb = BufferObject(false, g.Data.N, 0x60); Buffer.BlockCopy(SideRecord, 0, mb.D, 0x40, 0x20);
-            Add(key + ".mb", mb, 16, M, inModel, 1, number, 5).To(0x18, key + ".mdata").To(0x28, key + ".mb", 0x40);
+            Add(key + ".mb", mb, 16, M, inModel, 1, number, 5).To(0x18, from + ".mdata").To(0x28, key + ".mb", 0x40);
             Buf ml = new Buf(0x20); ml.U16At(8, g.Meshlets); ml.U16At(10, g.Triangles & 0xFFFF); ml.D[12] = (byte)g.F1; ml.U16At(13, g.References & 0xFFFF); ml.D[15] = (byte)(g.Tail != 0 ? 0x80 : 0);
             Add(key + ".ml", ml, 16, M, inModel, 1, number, 3).To(0, key + ".mb");
             Buf go = new Buf(0x50); go.U32At(0x2C, (uint)nb); Buffer.BlockCopy(g.G.Id, 0, go.D, 0x31, 7);

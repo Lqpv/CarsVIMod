@@ -182,7 +182,7 @@ namespace Czft
         {
             using (var r = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read)))
             {
-                if (r.ReadInt32() != 0x31594142) throw new Failure("ملف المعاينة قديم");
+                if (r.ReadInt32() != 0x31594142) throw new Failure(Two.T("ملف المعاينة قديم", "The preview file is an old one"));
                 int n = r.ReadInt32();
                 var plan = new BayPlan { Auto = r.ReadDouble(), Roof = r.ReadDouble(), Floor = r.ReadDouble() };
                 for (int i = 0; i < n; i++) { double top = r.ReadDouble(); int c = r.ReadInt32(); parts.Add(new KeyValuePair<double, byte[]>(top, r.ReadBytes(c))); }

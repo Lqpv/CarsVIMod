@@ -174,9 +174,9 @@ namespace Czft
                     // unnew <the runner's folder> <car>...: takes new cars out and writes the two tables again
                     var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true);
                     UntilClosed(argv[1]);
-                    Say(30, "أحذف السيارة وأرتب جداول اللعبة");
+                    Say(30, Two.T("أحذف السيارة وأرتب جداول اللعبة", "Removing the car and tidying the game's tables"));
                     NewCars.Remove(Game(), Data, mods, argv.Skip(2).Select(a => a.ToLowerInvariant()).ToList());
-                    Say(100, "خلص");
+                    Say(100, Two.T("خلص", "Done"));
                     Result(new Dictionary<string, object> { { "removed", argv.Skip(2).ToArray() } });
                 }
                 else if (cmd == "mend" && argv.Length > 1)
@@ -184,9 +184,9 @@ namespace Czft
                     // mend <the runner's folder>: puts the new cars right (NewCars.Mend)
                     var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true);
                     UntilClosed(argv[1]);
-                    Say(30, "أصلّح السيارات وأرتب جداول اللعبة");
+                    Say(30, Two.T("أصلّح السيارات وأرتب جداول اللعبة", "Repairing the cars and tidying the game's tables"));
                     var gone = NewCars.Mend(Game(), Data, mods);
-                    Say(100, "خلص");
+                    Say(100, Two.T("خلص", "Done"));
                     Result(new Dictionary<string, object> { { "removed", gone.ToArray() } });
                 }
                 else if (cmd == "parts" && argv.Length > 1)
@@ -312,7 +312,7 @@ namespace Czft
                     int k = Array.IndexOf(argv, "--mods");
                     Restore(k >= 0 && k + 1 < argv.Length ? argv[k + 1] : null);
                 }
-                else throw new Failure("أمر غير معروف");
+                else throw new Failure(Two.T("أمر غير معروف", "Unknown command"));
                 return 0;
             }
             catch (Failure e)
@@ -323,7 +323,7 @@ namespace Czft
             catch (Exception e)
             {
                 try { Console.Error.WriteLine(e.ToString()); } catch { }
-                stdout.WriteLine("@E خطأ: " + OneLine(e.Message));
+                stdout.WriteLine("@E " + Two.T("خطأ: ", "Error: ") + OneLine(e.Message));
                 return 1;
             }
         }
@@ -350,8 +350,8 @@ namespace Czft
         {
             for (int i = 0; Runners.Running(runner); i++)
             {
-                if (i >= 1800) throw new Failure("السيارة جاهزة وما تركّبت لأن اللعبة شغّالة: سكّر اللعبة وركّبها مرة ثانية");
-                Say(97, "اللعبة شغّالة: سكّرها وبكمل التركيب لحالي");
+                if (i >= 1800) throw new Failure(Two.T("السيارة جاهزة وما تركّبت لأن اللعبة شغّالة: سكّر اللعبة وركّبها مرة ثانية", "The car is ready but was not installed because the game is running: close the game and install it again"));
+                Say(97, Two.T("اللعبة شغّالة: سكّرها وبكمل التركيب لحالي", "The game is running: close it and the install goes on by itself"));
                 System.Threading.Thread.Sleep(2000);
             }
         }
@@ -377,9 +377,9 @@ namespace Czft
         {
             string game = Str(Settings(), "game");
             if (game == "" || !File.Exists(Path.Combine(game, "levels.rpf")))
-                throw new Failure("ما لقيت ملفات اللعبة (levels.rpf و game_scarlett_master.exe): حدد مجلدها من الإعدادات");
+                throw new Failure(Two.T("ما لقيت ملفات اللعبة (levels.rpf و game_scarlett_master.exe): حدد مجلدها من الإعدادات", "The game's files were not found (levels.rpf and game_scarlett_master.exe): set their folder in Settings"));
             if (!File.Exists(Path.Combine(game, "game_scarlett_master.exe")))
-                throw new Failure("ما لقيت game_scarlett_master.exe في مجلد ملفات اللعبة: حدده من الإعدادات");
+                throw new Failure(Two.T("ما لقيت game_scarlett_master.exe في مجلد ملفات اللعبة: حدده من الإعدادات", "game_scarlett_master.exe was not found in the game's files folder: set it in Settings"));
             return game;
         }
 
@@ -394,7 +394,7 @@ namespace Czft
             if (text == null)
                 using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("cars.json"))
                 {
-                    if (s == null) throw new Failure("ما في قائمة سيارات (cars.json)");
+                    if (s == null) throw new Failure(Two.T("ما في قائمة سيارات (cars.json)", "There is no car list (cars.json)"));
                     text = new StreamReader(s, Encoding.UTF8).ReadToEnd();
                 }
             var res = new List<Car>();
@@ -427,13 +427,13 @@ namespace Czft
             {
                 var a = new Rpf9(exe, f, 0);
                 RpfEntry ge = a.Find("levels/americas/vehicles/" + car.Group);
-                if (ge == null) throw new Failure("ما لقيت مجموعة السيارات " + car.Group + " في ملفات اللعبة");
+                if (ge == null) throw new Failure(Two.T("ما لقيت مجموعة السيارات ", "Could not find the car group ") + car.Group + Two.T(" في ملفات اللعبة", " in the game's files"));
                 Rpf9 v = a.Nested(ge);
                 RpfEntry x = v.Find(name);
                 if (x == null)
                 {
                     if (!must) return null;
-                    throw new Failure("ما لقيت ملف السيارة " + name + " في اللعبة");
+                    throw new Failure(Two.T("ما لقيت ملف السيارة ", "Could not find the file of the car ") + name + Two.T(" في اللعبة", " in the game"));
                 }
                 Directory.CreateDirectory(OutDir);
                 File.WriteAllBytes(bin, v.Read(x));
@@ -547,7 +547,7 @@ namespace Czft
             r["paint"] = paint != null ? paint.Part : Largest(gen, p => Count(p, body));
             PartInfo trim = by.ContainsKey("1.1") && IsGeneric(by["1.1"].Hash) ? by["1.1"] : null;
             r["trim"] = trim != null ? trim.Part : r["paint"];
-            if (r["paint"] == null) throw new Failure("سيارة اللعبة هذي ما فيها قطعة هيكل أقدر أركب عليها: اختر سيارة ثانية");
+            if (r["paint"] == null) throw new Failure(Two.T("سيارة اللعبة هذي ما فيها قطعة هيكل أقدر أركب عليها: اختر سيارة ثانية", "This game car has no body part to build on: pick another car"));
             var used = new HashSet<string> { r["paint"], r["trim"] };
             var keepSet = new HashSet<string>(parts.Where(p => p.Hash == "4d2b05e7").Select(p => p.Part));
             foreach (var p in gen)
@@ -598,11 +598,15 @@ namespace Czft
 
         // The lines that say how a car was made: its model's file, the game car, and the user's own settings.
         static double[] ExhaustExtra = new double[3];
+        // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
+        // installed again. A car with a lower number, or none, was made the old way.
+        internal const int MakeNow = 2;
+
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {
             var sb = new StringBuilder();
             try { sb.Append("source=" + Str(ReadJson(Path.Combine(work, "probe_result.json")), "source") + "\r\n"); } catch { }
-            sb.Append("car=" + carName + "\r\n");
+            sb.Append("car=" + carName + "\r\nbuild=" + MakeNow + "\r\n");
             if (job.ContainsKey("flip") && (bool)job["flip"]) sb.Append("flip=1\r\n");
             if (job.ContainsKey("size")) sb.Append("size=" + ((int)Math.Round(Num(job["size"]) * 100)).ToString() + "\r\n");
             if (job.ContainsKey("detail") && Num(job["detail"]) < 0.995) sb.Append("detail=" + ((int)Math.Round(Num(job["detail"]) * 100)).ToString() + "\r\n");
@@ -624,7 +628,7 @@ namespace Czft
         static CarModel Open(string source, out Measures m)
         {
             CarModel model = CarModel.Load(source, Say);
-            if (model.Pieces.Count == 0) throw new Failure("ما في الملف أي مجسم");
+            if (model.Pieces.Count == 0) throw new Failure(Two.T("ما في الملف أي مجسم", "There is no mesh in the file"));
             m = Roles.Study(model); if (Environment.GetEnvironmentVariable("CZFT_LIST") != null) foreach (var q in model.Pieces) { double[] lk; bool got = model.LookOf(q, out lk); Console.Error.WriteLine("LIST " + q.Bone + " " + q.Role + " " + q.Tris + " " + q.Name + (got ? " look " + string.Join(" ", lk.Select(v => v.ToString("0.00"))) : "")); }
             return model;
         }
@@ -647,16 +651,16 @@ namespace Czft
             Game();
             source = Long(source);
             if (!File.Exists(source))
-                throw new Failure(source.Length >= 240 ? "مسار الملف طويل وما انفتح: انقل مجلد الموتر لمكان اسمه أقصر وجرب" : "الملف مو موجود");
+                throw new Failure(source.Length >= 240 ? Two.T("مسار الملف طويل وما انفتح: انقل مجلد الموتر لمكان اسمه أقصر وجرب", "The file's path is too long to open: move the model's folder somewhere with a shorter name and try again") : Two.T("الملف مو موجود", "The file does not exist"));
             string stem = Regex.Replace(Path.GetFileNameWithoutExtension(source), @"[^A-Za-z0-9_-]", "_");
             if (stem.Length > 40) stem = stem.Substring(0, 40);
             if (stem == "") stem = "car";
             string work = Path.Combine(WorkDir, stem);
             Directory.CreateDirectory(work);
-            Say(5, "أفتح الموتر");
+            Say(5, Two.T("أفتح الموتر", "Opening the model"));
             Measures m;
             CarModel model = Open(source, out m);
-            Say(60, "أصنف القطع");
+            Say(60, Two.T("أصنف القطع", "Sorting the pieces"));
             var roles = new Dictionary<string, object>();
             int triangles = 0;
             foreach (var p in model.Pieces)
@@ -668,7 +672,7 @@ namespace Czft
             double wb = m.Wheelbase * f * Size, track = m.Track * f * Size;
             int doors = Math.Max(0, m.Doors);
             var cars = Cars();
-            if (cars.Count == 0) throw new Failure("ما في قائمة سيارات (cars.json)");
+            if (cars.Count == 0) throw new Failure(Two.T("ما في قائمة سيارات (cars.json)", "There is no car list (cars.json)"));
             // The game cars, best fit first: by the check every one of them gets (size against the car's own body,
             // which the new one collides as, its wheels against the model's arches, the driver's place, the doors),
             // then by how near the axles are, which the game's wheels are moved to anyway.
@@ -686,9 +690,9 @@ namespace Czft
                     { "seat_back", double.IsNaN(facts.SeatBack) ? -1 : Math.Round(facts.SeatBack, 3) }, { "seat_up", double.IsNaN(facts.SeatUp) ? -1 : Math.Round(facts.SeatUp, 3) } } },
                 { "cars", ranked.Select(c => new Dictionary<string, object> { { "name", c.Name }, { "group", c.Group }, { "wb", c.Wb }, { "track", c.Track },
                     { "doors", c.Doors }, { "diff", Math.Round(Math.Abs(c.Wb - wb), 3) }, { "level", Check.Grade(judged[c.Name]) },
-                    { "why", string.Join("، ", judged[c.Name].Where(n => n.Level == Check.Bad || n.Level == Check.Warn).Select(n => Check.NameOf(n.Tag)).Distinct().ToArray()) } }).ToList() } };
+                    { "why", string.Join(Two.T("، ", ", "), judged[c.Name].Where(n => n.Level == Check.Bad || n.Level == Check.Warn).Select(n => Check.NameOf(n.Tag)).Distinct().ToArray()) } }).ToList() } };
             WriteJson(Path.Combine(work, "probe_result.json"), res);
-            Say(100, "خلصت الفحص");
+            Say(100, Two.T("خلصت الفحص", "Check finished"));
             Result(res);
         }
 
@@ -705,20 +709,20 @@ namespace Czft
         {
             string game = Game();
             Car car = Cars().FirstOrDefault(c => c.Name == carName);
-            if (car == null) throw new Failure("السيارة " + carName + " مو في القائمة");
+            if (car == null) throw new Failure(Two.T("السيارة ", "The car ") + carName + Two.T(" مو في القائمة", " is not in the list"));
             string probeFile = Path.Combine(work, "probe_result.json");
-            if (!File.Exists(probeFile)) throw new Failure("مجلد العمل ناقص: افتح الموتر من جديد");
+            if (!File.Exists(probeFile)) throw new Failure(Two.T("مجلد العمل ناقص: افتح الموتر من جديد", "The work folder is incomplete: open the model again"));
             string source = Str(ReadJson(probeFile), "source");
-            if (!File.Exists(source)) throw new Failure("ملف الموتر انحذف أو انتقل: افتحه من جديد");
-            if (!quiet) Say(2, "أطلع ملف " + carName + " من اللعبة");
+            if (!File.Exists(source)) throw new Failure(Two.T("ملف الموتر انحذف أو انتقل: افتحه من جديد", "The model file was deleted or moved: open it again"));
+            if (!quiet) Say(2, Two.T("أطلع ملف ", "Taking the file of ") + carName + Two.T(" من اللعبة", " out of the game"));
             string name = Extract(game, car);
-            if (!quiet) Say(8, "أعرف قطع " + carName);
+            if (!quiet) Say(8, Two.T("أعرف قطع ", "Reading the parts of ") + carName);
             Stock stock = LoadStock(name);
             Dictionary<string, string> roles; List<string> keep; Dictionary<string, int> budget;
             List<PartInfo> stockParts = Parts(stock);
             Plan(stockParts, out roles, out keep, out budget);
             foreach (string k in budget.Keys.ToList()) budget[k] = (int)(budget[k] * scale);
-            if (!quiet) Say(14, "أفتح الموتر");
+            if (!quiet) Say(14, Two.T("أفتح الموتر", "Opening the model"));
             Measures m;
             CarModel model = Open(source, out m);
             bool frontLow = m.FrontLow != flip;
@@ -746,7 +750,7 @@ namespace Czft
             double t = (frontLow ? -1 : 1) * s;
             Facts facts = Check.Measure(model, m, flip, s);
             List<Note> notes = Check.Fit(facts, car, frontY, model.Kind != "gta5");
-            if (!quiet) Say(30, "أشيل العجلات وأركب المقاس");
+            if (!quiet) Say(30, Two.T("أشيل العجلات وأركب المقاس", "Taking off the wheels and fitting the size"));
             model.Transform(new[] { t, 0, 0, -t * F[0], 0, t, 0, -t * F[1] + frontY, 0, 0, s, -s * F[2] + car.AxleZ });
             var centres = new List<double[]>();
             foreach (int sign in new[] { -1, 1 })
@@ -786,7 +790,7 @@ namespace Czft
                 }
                 pieces.Add(p);
             }
-            if (pieces.Count == 0) throw new Failure("ما بقى من الموتر شي بعد شيل العجلات: أسماء القطع ما انعرفت");
+            if (pieces.Count == 0) throw new Failure(Two.T("ما بقى من الموتر شي بعد شيل العجلات: أسماء القطع ما انعرفت", "Nothing was left of the model after taking off the wheels: the pieces' names were not understood"));
             // A model's lamps keep the game car's light material (the one that glows) while they fit its light part.
             // The lamps of the model's extras (light bars, spot lamps), and whatever is over that part's room, are
             // drawn as trim with the model's own pictures instead of being crushed into that one part.
@@ -979,14 +983,14 @@ namespace Czft
                 if (covers > 0 && !quiet) Console.Error.WriteLine("lamp covers left out: " + covers);
                 RearCovers(model, pieces, (gy0 + gy1) / 2, quiet);
             }
-            if (!quiet) Say(36, "أنقل صور الموتر");
+            if (!quiet) Say(36, Two.T("أنقل صور الموتر", "Copying the model's pictures"));
             LampWords.Tint(pieces, model, quiet);
             bool pictures = Pictures(work, model, pieces);
             pieces.RemoveAll(p => p.Role == "decal" && p.Image < 0);       // a logo without its picture is a blank patch
             if (pictures) notes.Add(new Note { Level = Check.Good, Tag = "pictures" });
             else if (model.Kind == "gta5") notes.Add(new Note { Level = Check.Info, Tag = "pictures",
-                Text = "صور الموتر: ما لقيت ملف صوره (.ytd) جنبه، فالتفاصيل والداخلية بتطلع بشكل سيارة اللعبة. حط الملف جنب الموتر وأعد" });
-            if (!quiet) Say(40, "أوزع القطع وأخففها");
+                Text = Two.T("صور الموتر: ما لقيت ملف صوره (.ytd) جنبه، فالتفاصيل والداخلية بتطلع بشكل سيارة اللعبة. حط الملف جنب الموتر وأعد", "Model pictures: no pictures file (.ytd) was found beside it, so details and cabin will look like the game car's. Put the file beside the model and try again") });
+            if (!quiet) Say(40, Two.T("أوزع القطع وأخففها", "Placing and lightening the pieces"));
             // A model may hang its third brake lamp (or that lamp's glass) on a tail lamp's bone. Left so, the tail
             // lamp's bone was put between the two, and its light started from the middle of the boot: that lamp looked
             // dead. A piece named as a tail lamp that lies across the car's middle, high over the others of its name,
@@ -1042,7 +1046,7 @@ namespace Czft
                 int before = p.Tris;
                 if (ratio < 0.999) Simplify.Reduce(p, (int)(p.Tris * ratio));
                 done += before;
-                if (!quiet && before > 4000) Say(40 + (int)(30.0 * done / all), "أوزع القطع وأخففها");
+                if (!quiet && before > 4000) Say(40 + (int)(30.0 * done / all), Two.T("أوزع القطع وأخففها", "Placing and lightening the pieces"));
             }
             // A part holds 65,535 points counted once in every group of triangles (about a quarter more than there are), and hard-edged pieces have more points than
             // triangles. Only the part that would not fit is made lighter (found out while writing the file, the whole car
@@ -1115,12 +1119,12 @@ namespace Czft
             if (quiet) return;
             // what the window draws: the new body in the colours of its roles, what stays of the game car, the game's
             // wheels where they will be and as large as they are, and the ground under them
-            Say(72, "أفحص الموتر");
+            Say(72, Two.T("أفحص الموتر", "Checking the model"));
             bool backwards = WheelAt == null && Backwards(pieces, seatAt == null ? null : seatAt.Pos, (frontY + rearY) / 2);
             List<Note> own = SelfCheck.Run(pieces, model, places, WheelAt, job, frontY, rearY, centres, m.Radius * s > 0.2 && m.Radius * s < 0.7 ? m.Radius * s : 0.4, SeatFit.Met, Turned, backwards, heard);
             own.AddRange(notes.Where(n => n.Level != Check.Good && (n.Tag == "pictures" || n.Tag == "paint" || n.Tag == "detail")));
             foreach (Note n in own) Console.Error.WriteLine("CHECK " + n.Level + " " + n.Tag + (n.Of == null || n.Of.Length == 0 ? "" : " [" + string.Join(" | ", n.Of.Take(4).Select(k => pieces[k].Name).ToArray()) + "]"));
-            Say(75, "أجهز المعاينة");
+            Say(75, Two.T("أجهز المعاينة", "Preparing the preview"));
             var solids = new List<Solid>();
             var kept = new HashSet<string>(keep);
             // what stays of the game car comes first, as it stands in the game car: the window lowers the engine
@@ -1217,18 +1221,18 @@ namespace Czft
             Solid.Save(viewPath, solids);
             string hitPath = WriteHit(work, stock, pieces, car.FrontY, car.FrontY - car.Wb, stockAxles != null ? frontY : car.FrontY, stockAxles != null ? rearY : car.FrontY - car.Wb);
             Note sizeNote = notes.FirstOrDefault(n => n.Tag == "size");
-            Say(100, "خلصت التجهيز");
+            Say(100, Two.T("خلصت التجهيز", "Preparation finished"));
             Result(new Dictionary<string, object> { { "view", viewPath }, { "bay", bay != null ? bayPath : "" }, { "collide", hitPath }, { "stock", wholePath }, { "kept", keptParts }, { "lamps", LampGroups.ToArray() }, { "names", pieces.Select(p => p.Name ?? "").ToArray() }, { "tags", pieces.Select(p => TagOf(p)).ToArray() }, { "covers", pieces.Select(p => p.Role == "lens" ? 1 : 0).ToArray() }, { "model_from", modelFrom }, { "frame", new[] { lo, hi } }, { "ground", ground },
                 { "box", new[] { car.Lo, car.Hi } }, { "size", sizeNote == null ? Check.Good : sizeNote.Level },
                 { "check", Check.Report(notes, carName) }, { "checknew", SelfCheck.Report(own) }, { "faults", Enumerable.Range(0, pieces.Count).Where(k => pieces[k].Fault).ToArray() }, { "roles", roles }, { "keep", keep }, { "parts", partTris } });
         }
 
         static readonly Dictionary<string, string> RoleName = new Dictionary<string, string> {
-            { "paint", "الهيكل" }, { "paintdoor", "الأبواب" }, { "trim", "البلاستيك والإكسسوارات" }, { "interior", "الداخلية" }, { "seats", "الكراسي" },
-            { "doorinner", "بطانة الأبواب" }, { "glass", "الزجاج" }, { "lens", "الأنوار" }, { "lightinner", "الأنوار" }, { "emissive", "الأنوار" } };
+            { "paint", Two.T("الهيكل", "The body") }, { "paintdoor", Two.T("الأبواب", "Doors") }, { "trim", Two.T("البلاستيك والإكسسوارات", "The trim and plastics") }, { "interior", Two.T("الداخلية", "The cabin") }, { "seats", Two.T("الكراسي", "The seats") },
+            { "doorinner", Two.T("بطانة الأبواب", "The door cards") }, { "glass", Two.T("الزجاج", "The glass") }, { "lens", Two.T("الأنوار", "Lamps") }, { "lightinner", Two.T("الأنوار", "Lamps") }, { "emissive", Two.T("الأنوار", "Lamps") } };
         static readonly Dictionary<string, string> PanelName = new Dictionary<string, string> {
-            { "door_dside_f", "باب السواق" }, { "door_pside_f", "باب الراكب" }, { "door_dside_r", "الباب الخلفي جهة السواق" },
-            { "door_pside_r", "الباب الخلفي جهة الراكب" }, { "bonnet", "الكبوت" }, { "boot", "الشنطة" }, { "door", "الأبواب" } };
+            { "door_dside_f", Two.T("باب السواق", "Driver door") }, { "door_pside_f", Two.T("باب الراكب", "Passenger door") }, { "door_dside_r", Two.T("الباب الخلفي جهة السواق", "rear door, driver side") },
+            { "door_pside_r", Two.T("الباب الخلفي جهة الراكب", "rear door, passenger side") }, { "bonnet", Two.T("الكبوت", "Bonnet") }, { "boot", Two.T("الشنطة", "Boot") }, { "door", Two.T("الأبواب", "Doors") } };
 
         // What the check can tell only with the game car's file open: what the model's pieces are, how much of their
         // detail the car's parts hold, and whether its doors, bonnet and boot have a bone of the car to move on.
@@ -1237,9 +1241,9 @@ namespace Czft
             var notes = new List<Note>();
             int paint = pieces.Where(p => p.Role == "paint" || p.Role == "paintdoor").Sum(p => p.Tris), glass = pieces.Where(p => p.Role == "glass").Sum(p => p.Tris);
             if (paint == 0)
-                notes.Add(new Note { Level = Check.Bad, Tag = "paint", Cost = 1, Text = "ما عرفت قطع الصبغ من أسماء الملف: الموتر يطلع كله بلون البلاستيك وما ياخذ لون الكراج" });
+                notes.Add(new Note { Level = Check.Bad, Tag = "paint", Cost = 1, Text = Two.T("ما عرفت قطع الصبغ من أسماء الملف: الموتر يطلع كله بلون البلاستيك وما ياخذ لون الكراج", "No painted pieces were known by the file's names: the whole model comes out plastic-coloured and does not take the garage's paint") });
             else if (glass == 0)
-                notes.Add(new Note { Level = Check.Warn, Tag = "paint", Cost = 0.3, Text = "ما عرفت الزجاج من أسماء الملف: القزاز يطلع مو شفاف" });
+                notes.Add(new Note { Level = Check.Warn, Tag = "paint", Cost = 0.3, Text = Two.T("ما عرفت الزجاج من أسماء الملف: القزاز يطلع مو شفاف", "No glass was known by the file's names: the windows will not be see-through") });
             else notes.Add(new Note { Level = Check.Good, Tag = "paint" });
             // detail: the part that loses the most
             string worst = null; double least = 1;
@@ -1256,11 +1260,11 @@ namespace Czft
                 // triangles cut to 45 thousand still looks whole
                 int left = budget.ContainsKey(worst) ? budget[worst] : 20000;
                 string role = pieces.Where(p => p.Part == worst).GroupBy(p => p.Role).OrderByDescending(g => g.Sum(p => p.Tris)).First().Key;
-                string what = RoleName.ContainsKey(role) ? RoleName[role] : "قطع";
+                string what = RoleName.ContainsKey(role) ? RoleName[role] : Two.T("قطع", "A part");
                 string level = left >= 30000 ? Check.Info : least < 0.04 ? Check.Bad : Check.Warn;
                 notes.Add(new Note { Level = level, Tag = "detail", Cost = level == Check.Info ? 0 : 0.3 - least,
-                    Text = what + " في الموتر ثقيلة (" + (load[worst] / 1000) + " ألف مثلث): تتخفف إلى " + (left / 1000) + " ألف"
-                        + (level == Check.Info ? "، وما يبان إلا من قريب" : level == Check.Bad ? "، ويبان عليها" : "، وممكن يبان عليها") });
+                    Text = what + Two.T(" في الموتر ثقيلة (", " of the model is heavy (") + (load[worst] / 1000) + Two.T(" ألف مثلث): تتخفف إلى ", " thousand triangles): lightened to ") + (left / 1000) + Two.T(" ألف", " thousand")
+                        + (level == Check.Info ? Two.T("، وما يبان إلا من قريب", ", visible only up close") : level == Check.Bad ? Two.T("، ويبان عليها", ", and it shows") : Two.T("، وممكن يبان عليها", ", and it may show")) });
             }
             // doors, bonnet and boot: a piece that has no bone of the car to move on stays shut
             var bones = Zft.Bones(stock.Res, stock.Drawable);
@@ -1294,14 +1298,14 @@ namespace Czft
             // a front door that stays shut is a fault; a rear door, the bonnet or the boot only worth saying
             if (shut.Count > 0)
                 notes.Add(new Note { Level = front ? Check.Warn : Check.Info, Tag = "moving", Cost = 0.2 * shut.Count,
-                    Text = "تبقى مسكّرة لأن ما لها مكان في " + car.Name + " (الأحمر في الصورة): " + string.Join("، ", shut.ToArray()) });
+                    Text = Two.T("تبقى مسكّرة لأن ما لها مكان في ", "Stay shut, as they have no place in ") + car.Name + Two.T(" (الأحمر في الصورة): ", " (red in the picture): ") + string.Join(Two.T("، ", ", "), shut.ToArray()) });
             else notes.Add(new Note { Level = Check.Good, Tag = "moving" });
             if (clamped)
-                notes.Add(new Note { Level = Check.Warn, Tag = "wheels", Cost = 0.3, Text = "عرض عجلات الموتر برا اللي تتحمله اللعبة: العجلات ما تجي في مكانها بالضبط" });
+                notes.Add(new Note { Level = Check.Warn, Tag = "wheels", Cost = 0.3, Text = Two.T("عرض عجلات الموتر برا اللي تتحمله اللعبة: العجلات ما تجي في مكانها بالضبط", "The model's track is beyond what the game allows: the wheels will not sit exactly in place") });
             if (stretched)
-                notes.Add(new Note { Level = Check.Warn, Tag = "size", Cost = 0.3, Text = "عجلات " + car.Name + " ما تنتقل: الموتر انمط على مقاسها بدل مقاسه الحقيقي" });
+                notes.Add(new Note { Level = Check.Warn, Tag = "size", Cost = 0.3, Text = Two.T("عجلات ", "The wheels of ") + car.Name + Two.T(" ما تنتقل: الموتر انمط على مقاسها بدل مقاسه الحقيقي", " cannot be moved: the model was stretched to them instead of keeping its real size") });
             if (!model.FrontKnown)
-                notes.Add(new Note { Level = Check.Info, Tag = "front", Text = "الملف ما يقول وين قدام الموتر: إذا طلع مقلوب في الصورة اضغط «اقلب»" });
+                notes.Add(new Note { Level = Check.Info, Tag = "front", Text = Two.T("الملف ما يقول وين قدام الموتر: إذا طلع مقلوب في الصورة اضغط «اقلب»", "The file does not say which end is the front: if it is backwards in the picture, press Turn round") });
             return notes;
         }
 
@@ -1631,7 +1635,7 @@ namespace Czft
                 var mine = pieces.Where(q => Lamps.Glows(q) && q.Rigid == null && (q.Name ?? "").StartsWith(main) && q.Verts > 0).ToList();
                 if (has || mine.Count == 0) continue;
                 if (!LampAs.TryGetValue(key, out kind) || (kind != "ind" && kind != "none")) kind = "ind";
-                LampGroups.Add(new Dictionary<string, object> { { "key", key }, { "material", "طرف اللمبة" }, { "end", end }, { "auto", "ind" }, { "kind", kind }, { "tris", 1000000 } });
+                LampGroups.Add(new Dictionary<string, object> { { "key", key }, { "material", Two.T("طرف اللمبة", "lamp edge") }, { "end", end }, { "auto", "ind" }, { "kind", kind }, { "tris", 1000000 } });
                 if (kind != "ind") continue;
                 foreach (string side in new[] { "l", "r" })
                 {
@@ -2404,11 +2408,11 @@ namespace Czft
 
         internal static List<Piece> LoadMesh(string path)
         {
-            if (!File.Exists(path)) throw new Failure("مجلد العمل ناقص: جهّز الموتر من جديد");
+            if (!File.Exists(path)) throw new Failure(Two.T("مجلد العمل ناقص: جهّز الموتر من جديد", "The work folder is incomplete: prepare the model again"));
             var res = new List<Piece>();
             using (var r = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read), Encoding.UTF8))
             {
-                if (r.ReadInt32() != 0x32465A43) throw new Failure("ملف العمل قديم: جهّز الموتر من جديد");
+                if (r.ReadInt32() != 0x32465A43) throw new Failure(Two.T("ملف العمل قديم: جهّز الموتر من جديد", "The work file is an old one: prepare the model again"));
                 int n = r.ReadInt32();
                 for (int i = 0; i < n; i++)
                 {
@@ -2467,7 +2471,7 @@ namespace Czft
         static bool Further(string name, string path, List<Piece> source, double[] axles, double midY, StringBuilder log, Texturing tex, Cage cage,
                             Dictionary<string, double[]> hinges)
         {
-            double[] share = { 0.5, 0.12, 0.05, 0.03 };
+            double[] share = { 1, 0.5, 0.15, 0.05 };         // as full as it can be: the game takes the second level from about 30 m
             for (int tries = 0; ; tries++)
             {
                 Stock o = LoadStock(name);
@@ -2519,7 +2523,7 @@ namespace Czft
                 }
                 catch (TooBig)
                 {
-                    if (tries >= 3) throw new Failure("التحويل وقف: شكل السيارة من بعيد أكبر من حد اللعبة حتى بعد التخفيف");
+                    if (tries >= 5) throw new Failure(Two.T("التحويل وقف: شكل السيارة من بعيد أكبر من حد اللعبة حتى بعد التخفيف", "Conversion stopped: the car's far shape is over the game's limit even after lightening"));
                 }
             }
         }
@@ -2533,9 +2537,9 @@ namespace Czft
         static void Ready(string runner)
         {
             var all = Runners.ModsDirs(runner, "CarsVIMod.dll", true);
-            if (all.Count == 0) throw new Failure("ما لقيت لانشر للعبة ولا مجلد mods في: " + runner);
+            if (all.Count == 0) throw new Failure(Two.T("ما لقيت لانشر للعبة ولا مجلد mods في: ", "No game runner and no mods folder in: ") + runner);
             string dll = CarsVI.ModFiles.Dll;
-            if (!File.Exists(dll)) throw new Failure("ما لقيت ملف المود (package\\CarsVIMod.dll) جنب البرنامج");
+            if (!File.Exists(dll)) throw new Failure(Two.T("ما لقيت ملف المود (package\\CarsVIMod.dll) جنب البرنامج", "The mod file (package\\CarsVIMod.dll) was not found beside the app"));
             byte[] own = File.ReadAllBytes(dll);
             bool same = true;
             foreach (string mods in all)
@@ -2548,16 +2552,16 @@ namespace Czft
             // the answer of an older loader is not this one's
             if (same && all.Any(m => File.Exists(Path.Combine(m, "CarsVIMod", "cars", "archives-ok.txt")))) return;
             foreach (string mods in all) { Directory.CreateDirectory(Path.Combine(mods, "CarsVIMod", "cars")); try { File.Delete(Path.Combine(mods, "CarsVIMod", "cars", "archives-ok.txt")); } catch { } }
-            throw new Failure("ما قدرت أتأكد إن لانشرك يقبل ملف اللعبة المعدّل، فما لمست ملف اللعبة.\r\n\r\n"
-                + "حطيت CarsVIMod.dll الجديد في مجلد المودات. شغّل اللعبة مرة وحدة لين تدخل العالم، سكّرها، وبعدها ارجع وفعّل الخيار.\r\n\r\n"
-                + "إذا ما تفعّل بعدها فلانشرك ما يدعم هالطريقة (اللعبة فيه بترفض الملف المعدّل وما تشتغل): استخدم الطريقة العادية mods\\CarsVIMod\\cars.");
+            throw new Failure(Two.T("ما قدرت أتأكد إن لانشرك يقبل ملف اللعبة المعدّل، فما لمست ملف اللعبة.\r\n\r\n", "Could not make sure your runner accepts the changed game file, so the game file was not touched.\r\n\r\n")
+                + Two.T("حطيت CarsVIMod.dll الجديد في مجلد المودات. شغّل اللعبة مرة وحدة لين تدخل العالم، سكّرها، وبعدها ارجع وفعّل الخيار.\r\n\r\n", "The new CarsVIMod.dll was put in the mods folder. Start the game once until you are in the world, close it, then come back and turn the option on.\r\n\r\n")
+                + Two.T("إذا ما تفعّل بعدها فلانشرك ما يدعم هالطريقة (اللعبة فيه بترفض الملف المعدّل وما تشتغل): استخدم الطريقة العادية mods\\CarsVIMod\\cars.", "If it still does not turn on, your runner does not support this way (its game would refuse the changed file and not start): use the normal way, mods\\CarsVIMod\\cars."));
         }
 
         static void Restore(string known)
         {
             string game = Game();
             var cars = GameFiles.Cars(game);
-            Say(30, "أرجّع ملف اللعبة الأصلي");
+            Say(30, Two.T("أرجّع ملف اللعبة الأصلي", "Putting the original game file back"));
             GameFiles.Restore(game, null);
             if (known != null)
                 foreach (string mods in Runners.ModsDirs(known, "CarsVIMod.dll", true))
@@ -2572,27 +2576,27 @@ namespace Czft
                         }
                         catch { }
                 }
-            Say(100, "خلص");
+            Say(100, Two.T("خلص", "Done"));
             Result(new Dictionary<string, object> { { "restored", true }, { "cars", cars.ToArray() } });
         }
 
         static void Build(string work, string install, string known = null, bool archive = false, string asNew = null)
         {
             string jobFile = Path.Combine(work, "job.json");
-            if (!File.Exists(jobFile)) throw new Failure("مجلد العمل ناقص: جهّز الموتر من جديد");
+            if (!File.Exists(jobFile)) throw new Failure(Two.T("مجلد العمل ناقص: جهّز الموتر من جديد", "The work folder is incomplete: prepare the model again"));
             var job = ReadJson(jobFile);
             string name = Str(job, "name"), carName = Str(job, "car");
             // (a work folder made before the upholstery was the game's: made anew, once)
             if (!job.ContainsKey("upholstery"))
             {
                 GameInterior = Environment.GetEnvironmentVariable("CZFT_MODELINT") == null; Upholstered = false;
-                Say(6, "أجهّز الموتر من جديد على الطريقة الجديدة");
+                Say(6, Two.T("أجهّز الموتر من جديد على الطريقة الجديدة", "Preparing the model again the new way"));
                 if (job.ContainsKey("size")) Size = Num(job["size"]);
                 Prep(work, carName, job.ContainsKey("flip") && (bool)job["flip"], job.ContainsKey("stretch") && (bool)job["stretch"], job.ContainsKey("scale") ? Num(job["scale"]) : 1.0, true);
                 job = ReadJson(jobFile);
             }
             string outFile = Path.Combine(work, name + ".zft");
-            Say(10, "أحوّل إلى ملف اللعبة (يطول شوي)");
+            Say(10, Two.T("أحوّل إلى ملف اللعبة (يطول شوي)", "Converting to the game's file (takes a while)"));
             var log = new StringBuilder();
             double[] axles = null; double flatY = 0;
             // The model's own pictures, when it brought any: one sheet for the car's three files, in place of a
@@ -2605,10 +2609,10 @@ namespace Czft
             string newName = null;
             if (asNew != null)
             {
-                if (install == null || archive) throw new Failure("السيارة الجديدة تتركّب في مجلد المودات بس: فعّل «ركّبها في اللعبة» وعطّل التركيب داخل ملف اللعبة");
-                if (listed == null) throw new Failure("ما أعرف مجموعة هالسيارة في ملفات اللعبة: ما تنفع كأساس لسيارة جديدة");
-                if (modsDirs.Count == 0) throw new Failure("ما لقيت لانشر للعبة ولا مجلد mods في: " + install);
-                Say(5, "أختار اسم السيارة الجديدة");
+                if (install == null || archive) throw new Failure(Two.T("السيارة الجديدة تتركّب في مجلد المودات بس: فعّل «ركّبها في اللعبة» وعطّل التركيب داخل ملف اللعبة", "A new car goes in the mods folder only: turn on \"Install in the game\" and turn off installing inside the game file"));
+                if (listed == null) throw new Failure(Two.T("ما أعرف مجموعة هالسيارة في ملفات اللعبة: ما تنفع كأساس لسيارة جديدة", "This car's group in the game's files is not known: it cannot be the base of a new car"));
+                if (modsDirs.Count == 0) throw new Failure(Two.T("ما لقيت لانشر للعبة ولا مجلد mods في: ", "No game runner and no mods folder in: ") + install);
+                Say(5, Two.T("أختار اسم السيارة الجديدة", "Choosing the new car's name"));
                 var taken = NewCars.Taken(Game(), Data, modsDirs, Cars().Select(c => c.Name), Over);
                 newName = Over != null && Over.Length == carName.Length && !taken(Over) ? Over : NewCars.Fit(asNew, carName, taken);
             }
@@ -2638,7 +2642,7 @@ namespace Czft
                 tex = null;
                 if (pieces.Any(p => p.Image >= 0))
                 {
-                    Say(12, "أرتب صور الموتر");
+                    Say(12, Two.T("أرتب صور الموتر", "Arranging the model's pictures"));
                     Sheet sheet = Sheet.Make(n => Pic.Load(Path.Combine(work, "tex", n + ".pic")), pieces);
                     if (sheet != null)
                     {
@@ -2649,7 +2653,7 @@ namespace Czft
                 try
                 {
                     byte[] rsc = stock.Rsc; double[] lo, hi; int used;
-                    if (axles != null && !Zft.MoveAxles(stock.Data, stock.Virt, axles[0], axles[1], axles[2], axles[3])) throw new Failure("عظام عجلات سيارة اللعبة ما انعرفت");
+                    if (axles != null && !Zft.MoveAxles(stock.Data, stock.Virt, axles[0], axles[1], axles[2], axles[3])) throw new Failure(Two.T("عظام عجلات سيارة اللعبة ما انعرفت", "The game car's wheel bones were not understood"));
                     // the game car's collision shape goes to the new body's (Collide.cs)
                     {
                         double gameFront = Num(job["front_axle_y"]), gameRear = gameFront - Num(job["wheelbase"]);
@@ -2771,15 +2775,15 @@ namespace Czft
                     if (hinges != null && Bay.MotorBones != null) foreach (var mbk in Bay.MotorBones) { hinges[mbk.Key] = mbk.Value; log.AppendLine(string.Format(" engine: bone {0} goes to {1:0.000} {2:0.000} {3:0.000}", mbk.Key, mbk.Value[0], mbk.Value[1], mbk.Value[2])); }
                     Hinge.Apply(data, stock.Virt, hinges, line => log.AppendLine(line));
                     Collide.Apply(data, stock.Virt, Collide.Plan, line => log.AppendLine(line));
-                    Say(90, "أكتب الملف");
+                    Say(90, Two.T("أكتب الملف", "Writing the file"));
                     Zft.WriteLoose(outFile, data, rsc);
                     break;
                 }
                 catch (TooBig e)
                 {
-                    if (tries >= 3) throw new Failure("التحويل وقف: قطعة أكبر من حد اللعبة حتى بعد التخفيف (" + e.Message + ")");
+                    if (tries >= 3) throw new Failure(Two.T("التحويل وقف: قطعة أكبر من حد اللعبة حتى بعد التخفيف (", "Conversion stopped: a part is over the game's limit even after lightening (") + e.Message + ")");
                     Console.Error.WriteLine("made again, lighter: " + e.Message);
-                    Say(10, "قطعة طلعت أكبر من حد اللعبة: أخففها أكثر وأعيد");
+                    Say(10, Two.T("قطعة طلعت أكبر من حد اللعبة: أخففها أكثر وأعيد", "A part came out over the game's limit: lightening it more and trying again"));
                     double scale = (job.ContainsKey("scale") ? Num(job["scale"]) : 1.0) * 0.7;
                     if (job.ContainsKey("size")) Size = Num(job["size"]);
                     Prep(work, carName, job.ContainsKey("flip") && (bool)job["flip"], job.ContainsKey("stretch") && (bool)job["stretch"], scale, true);
@@ -2792,7 +2796,7 @@ namespace Czft
             var files = new List<string> { outFile };
             if (tex != null)
             {
-                Say(91, "أكتب صور الموتر");
+                Say(91, Two.T("أكتب صور الموتر", "Writing the model's pictures"));
                 Carriers.Write(sheetFile, Carriers.All().First(c => c.Name == tex.Carrier), GameTex.Build(tex.Sheet.Picture));
                 files.Add(sheetFile);
             }
@@ -2801,7 +2805,7 @@ namespace Czft
             {
                 string other = listed == null ? null : Extract(Game(), listed, suffix, false);
                 if (other == null) continue;
-                Say(suffix == "_mid" ? 92 : 94, "أجهز شكل السيارة من بعيد");
+                Say(suffix == "_mid" ? 92 : 94, Two.T("أجهز شكل السيارة من بعيد", "Making the car's far shape"));
                 string path = Path.Combine(work, other + ".zft");
                 if (Further(other, path, LoadMesh(Path.Combine(work, "model.mesh")), axles, flatY, log, tex, cage, hinges)) files.Add(path);
             }
@@ -2809,9 +2813,9 @@ namespace Czft
             var done = new Dictionary<string, object> { { "file", outFile }, { "size", new FileInfo(outFile).Length }, { "car", carName }, { "files", files.Select(Path.GetFileName).ToArray() } };
             if (newName != null)
             {
-                Say(95, "أركبها كسيارة جديدة");
+                Say(95, Two.T("أركبها كسيارة جديدة", "Installing it as a new car"));
                 string dll = CarsVI.ModFiles.Dll;
-                if (!File.Exists(dll)) throw new Failure("ما لقيت ملف المود (package\\CarsVIMod.dll) جنب البرنامج");
+                if (!File.Exists(dll)) throw new Failure(Two.T("ما لقيت ملف المود (package\\CarsVIMod.dll) جنب البرنامج", "The mod file (package\\CarsVIMod.dll) was not found beside the app"));
                 // its three shapes: the converted ones, and the game car's own for one that was not made
                 var models = new Dictionary<string, string>();
                 foreach (string suffix in NewCars.Suffixes)
@@ -2820,7 +2824,7 @@ namespace Czft
                     if (made == null)
                     {
                         string stockName = Extract(Game(), listed, suffix, false);
-                        if (stockName == null) throw new Failure("ما لقيت ملف السيارة " + carName + suffix + " في اللعبة: ما تنفع كأساس لسيارة جديدة");
+                        if (stockName == null) throw new Failure(Two.T("ما لقيت ملف السيارة ", "Could not find the file of the car ") + carName + suffix + Two.T(" في اللعبة: ما تنفع كأساس لسيارة جديدة", " in the game: it cannot be the base of a new car"));
                         Stock st = LoadStock(stockName);
                         made = Path.Combine(work, "stock" + suffix + ".zft");
                         Zft.WriteLoose(made, st.Data, st.Rsc);
@@ -2833,8 +2837,8 @@ namespace Czft
                 if (Environment.GetEnvironmentVariable("CZFT_OLDWAY") == null)
                     try
                     {
-                        Say(97, "أبني ملفات السيارة من الصفر");
-                        models = Scratch.Make(work, job, (own, bones, mesh, say) => GarageFit.Make(Game(), Data, listed, NewCars.MainRecord(Game(), Data, listed.Name), own, bones, mesh, say), carName, farName, name, newName, models, tex != null ? tex.Sheet : null, tex != null ? tex.Carrier : 0,
+                        Say(97, Two.T("أبني ملفات السيارة من الصفر", "Building the car's files from scratch"));
+                        GarageZones.Looks.Clear(); models = Scratch.Make(work, job, (own, bones, mesh, say) => GarageFit.Make(Game(), Data, listed, NewCars.MainRecord(Game(), Data, listed.Name), own, bones, mesh, say), carName, farName, name, newName, models, tex != null ? tex.Sheet : null, tex != null ? tex.Carrier : 0,
                             new HashSet<string>(hinges != null ? hinges.Keys : (IEnumerable<string>)new string[0]), s => log.AppendLine(s));
                     }
                     catch (Exception e)
@@ -2863,19 +2867,19 @@ namespace Czft
             else if (install != null)
             {
                 UntilClosed(install);
-                Say(95, archive ? "أركبها داخل ملفات اللعبة" : "أركبها في اللعبة");
+                Say(95, archive ? Two.T("أركبها داخل ملفات اللعبة", "Installing it inside the game's files") : Two.T("أركبها في اللعبة", "Installing it in the game"));
                 // The runner's mods folder, whatever the runner is called (Runners.cs); each one, if there are two.
                 var all = modsDirs;
-                if (all.Count == 0) throw new Failure("ما لقيت لانشر للعبة ولا مجلد mods في: " + install);
+                if (all.Count == 0) throw new Failure(Two.T("ما لقيت لانشر للعبة ولا مجلد mods في: ", "No game runner and no mods folder in: ") + install);
                 string dll = CarsVI.ModFiles.Dll;
-                if (!File.Exists(dll)) throw new Failure("ما لقيت ملف المود (package\\CarsVIMod.dll) جنب البرنامج");
+                if (!File.Exists(dll)) throw new Failure(Two.T("ما لقيت ملف المود (package\\CarsVIMod.dll) جنب البرنامج", "The mod file (package\\CarsVIMod.dll) was not found beside the app"));
                 string target = null;
                 var loose = files;
                 if (archive)
                 {
                     // The second way: the car's files inside the game's own archive (Install.cs). Its pictures
                     // still go through the loader, which also makes the game take the changed archive.
-                    if (listed == null) throw new Failure("ما أعرف مجموعة هالسيارة في ملفات اللعبة: ركّبها بالطريقة العادية");
+                    if (listed == null) throw new Failure(Two.T("ما أعرف مجموعة هالسيارة في ملفات اللعبة: ركّبها بالطريقة العادية", "This car's group in the game's files is not known: install it the normal way"));
                     Ready(install);
                     var inside = files.Where(f => f.EndsWith(".zft", StringComparison.OrdinalIgnoreCase)).ToList();
                     try { target = GameFiles.Install(Game(), Data, listed.Group, carName, inside, s => log.AppendLine(s), s => Say(96, s)); }
@@ -2905,7 +2909,7 @@ namespace Czft
                 done["installed"] = target;
                 if (archive) done["archive"] = true;
             }
-            Say(100, "خلص");
+            Say(100, Two.T("خلص", "Done"));
             Result(done);
         }
     }

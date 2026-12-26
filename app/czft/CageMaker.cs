@@ -578,23 +578,96 @@ namespace Czft
                 return q;
             });
         }
+        // Where every node of a full block of cells stands in it, counted along the corners' three ways (null: not a full block).
+        static int[][] Places(List<int[]> cells, int nodes, out int[] size)
+        {
+            var at = new int[nodes][]; size = null; var todo = new Queue<int>(); var seen = new bool[cells.Count]; var of = new List<int>[nodes];
+            for (int n = 0; n < nodes; n++) of[n] = new List<int>();
+            for (int c = 0; c < cells.Count; c++) foreach (int n in cells[c]) of[n].Add(c);
+            if (cells.Count == 0) return null;
+            at[cells[0][0]] = new int[3]; todo.Enqueue(0); seen[0] = true;
+            while (todo.Count > 0)
+            {
+                var c = cells[todo.Dequeue()]; int k = 0; while (at[c[k]] == null) k++;
+                int[] o = { at[c[k]][0] - (k >> 2), at[c[k]][1] - (k >> 1 & 1), at[c[k]][2] - (k & 1) };
+                for (int q = 0; q < 8; q++)
+                {
+                    int[] p = { o[0] + (q >> 2), o[1] + (q >> 1 & 1), o[2] + (q & 1) }, was = at[c[q]];
+                    if (was == null) at[c[q]] = p; else if (was[0] != p[0] || was[1] != p[1] || was[2] != p[2]) return null;
+                    foreach (int x in of[c[q]]) if (!seen[x]) { seen[x] = true; todo.Enqueue(x); }
+                }
+            }
+            if (Array.Exists(at, p => p == null)) return null;
+            int[] lo = { int.MaxValue, int.MaxValue, int.MaxValue }, hi = { int.MinValue, int.MinValue, int.MinValue };
+            foreach (var p in at) for (int i = 0; i < 3; i++) { lo[i] = Math.Min(lo[i], p[i]); hi[i] = Math.Max(hi[i], p[i]); }
+            foreach (var p in at) for (int i = 0; i < 3; i++) p[i] -= lo[i];
+            size = new[] { hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2] };
+            return size[0] * size[1] * size[2] == cells.Count && (size[0] + 1) * (size[1] + 1) * (size[2] + 1) == nodes ? at : null;
+        }
+        // The groups of the game's cars made of the body's cells (doors, engine, hatch, exhaust) stand on the body's very nodes, in
+        // every game car looked at. Nodes of their own beside the body's tear such a part out of shape at the first dent: seen, a
+        // pickup whose doors, bonnet and engine were wrecked by a bump at 14 km/h.
+        // So such a group takes the body's nodes, at the place in the body where its cells hold the most of the model's part.
+        static List<P3> OnBody(Frame.Group g, List<P3> gameBody, int[][] at, int[] size, List<P3> body, List<P3> part)
+        {
+            var on = new int[g.Nodes.Count][];
+            for (int n = 0; n < on.Length; n++)
+            {
+                int b = gameBody.FindIndex(p => Dist(p, g.Nodes[n]) < 0.004); if (b < 0) return null;
+                on[n] = at[b];
+            }
+            var node = new Dictionary<int, P3>(); for (int b = 0; b < at.Length; b++) node[at[b][0] << 20 | at[b][1] << 10 | at[b][2]] = body[b];
+            Func<int, int, int, List<P3>> moved = (x, y, z) =>
+            {
+                var r = new List<P3>();
+                foreach (var p in on)
+                {
+                    int a = p[0] + x, b = p[1] + y, c = p[2] + z; if (a < 0 || b < 0 || c < 0 || a > size[0] || b > size[1] || c > size[2]) return null;
+                    r.Add(node[a << 20 | b << 10 | c]);
+                }
+                return r;
+            };
+            var best = moved(0, 0, 0); if (part == null) return best;
+            var e = Ends(part); double top = -1; int far = 0;
+            for (int x = -size[0]; x <= size[0]; x++) for (int y = -size[1]; y <= size[1]; y++) for (int z = -size[2]; z <= size[2]; z++)
+                    {
+                        var r = moved(x, y, z); if (r == null) continue;
+                        double held = 0; int d = Math.Abs(x) + Math.Abs(y) + Math.Abs(z);
+                        foreach (var c in g.Cells)
+                        {
+                            P3 l = r[c[2]], h = r[c[5]]; double v = 1;      // corner 2: low y, low x, low z; corner 5: the other end
+                            for (int i = 0; i < 3; i++) v *= Math.Max(0, Math.Min(h[i], e[1][i]) - Math.Max(l[i], e[0][i]));
+                            held += v;
+                        }
+                        if (held > top + 1e-6 || held > top - 1e-6 && d < far) { top = Math.Max(top, held); far = d; best = r; }
+                    }
+            return best;
+        }
         // the car's own groups put in the order, and divided the way, of the game car's
         static List<Lattice> Framed(List<Lattice> own, Frame frame, string[] low, IList<string> notes)
         {
             var o = new List<Lattice>(); var used = new HashSet<int>(); int same = 0, cut = 0, empty = 0;
-            P3[] from = Ends(frame.Groups[0].Nodes), to = Ends(own[0].Nodes);
+            P3[] from = Ends(frame.Groups[0].Nodes), to = Ends(own[0].Nodes); int[] size; int onBody = 0;
+            var whole = Places(frame.Groups[0].Cells, frame.Groups[0].Nodes.Count, out size); List<P3> body = null;
+            if (whole != null)
+            {
+                double[] U = Steps(to[0].Y, to[1].Y, size[0]), V = Steps(to[1].X, to[0].X, size[1]), W = Steps(to[0].Z, to[1].Z, size[2]);
+                body = new List<P3>(Array.ConvertAll(whole, q => new P3(V[q[1]], U[q[0]], W[q[2]])));
+            }
             foreach (var g in frame.Groups)
             {
                 int b = o.Count == 0 ? 0 : Array.IndexOf(low, g.Bone); if (b < 0) throw Bad("no bone " + g.Bone + " for a group of the garage's");
-                var mine = own.Find(l => l.Bone == b); Lattice r;
-                if (mine != null && mine.Nodes.Count == g.Nodes.Count && SameCells(mine.Cells, g.Cells)) { r = mine; same++; }
+                var mine = own.Find(l => l.Bone == b); Lattice r; List<P3> nodes = null;
+                if (body != null) nodes = b == 0 ? body : OnBody(g, frame.Groups[0].Nodes, whole, size, body, mine == null ? null : mine.Nodes);
+                if (nodes != null) { r = new Lattice { Bone = b, Cells = g.Cells, Nodes = nodes, Empty = mine == null }; onBody++; }
+                else if (mine != null && mine.Nodes.Count == g.Nodes.Count && SameCells(mine.Cells, g.Cells)) { r = mine; same++; }
                 else if (mine != null) { r = new Lattice { Bone = b, Cells = g.Cells, Nodes = Stretched(g.Nodes, Ends(g.Nodes), Ends(mine.Nodes)) }; cut++; }
                 else { r = new Lattice { Bone = b, Cells = g.Cells, Nodes = g.Moved ? g.Nodes.ConvertAll(p => p + g.Shift) : Stretched(g.Nodes, from, to), Empty = true }; empty++; }
                 r.Twin = g.Twin; used.Add(b); o.Add(r);
             }
             if (notes != null)
             {
-                notes.Add(string.Format("groups numbered as the garage's: {0} as they were, {1} divided anew, {2} without anything of the model's", same, cut, empty));
+                notes.Add(string.Format("groups numbered as the garage's: {3} on the body's own nodes, {0} as they were, {1} divided anew, {2} without anything of the model's", same, cut, empty, onBody));
                 foreach (var l in own) if (!used.Contains(l.Bone)) notes.Add("no group of its own: " + low[l.Bone]);
             }
             return o;

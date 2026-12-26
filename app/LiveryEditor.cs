@@ -623,6 +623,17 @@ namespace ManualVI
             undoButton.Enabled = true; redoButton.Enabled = false;
         }
 
+        // The design another window of this car was in the middle of, with its steps: the window made anew in the other language.
+        public void Take(LiveryEditor other)
+        {
+            var now = other.Keep();
+            undo.Clear(); undo.AddRange(other.undo); undo.Add(now);
+            redo.Clear();
+            Step(undo, redo);
+            redo.Clear(); redo.AddRange(other.redo);
+            Sync();
+        }
+
         void Undo() { Step(undo, redo); }
         void Redo() { Step(redo, undo); }
 

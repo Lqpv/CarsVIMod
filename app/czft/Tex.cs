@@ -442,7 +442,7 @@ namespace Czft
 
         public static byte[] Build(Pic sheet)
         {
-            if (sheet.W != Sheet.S || sheet.H != Sheet.S) throw new Failure("ورقة الصور مو بمقاسها");
+            if (sheet.W != Sheet.S || sheet.H != Sheet.S) throw new Failure(Two.T("ورقة الصور مو بمقاسها", "The picture sheet is not its size"));
             var res = new byte[Size];
             Pic level = sheet;
             var px = new byte[64]; var block = new byte[8];
@@ -653,7 +653,7 @@ namespace Czft
                 Carrier c = all[(int)((h + (uint)i) % (uint)all.Count)];
                 if (!taken.Contains(c.Name)) return c;
             }
-            throw new Failure("كل أماكن الصور في اللعبة مأخوذة من سيارات محوّلة ثانية (" + all.Count + "): شيل سيارة منها");
+            throw new Failure(Two.T("كل أماكن الصور في اللعبة مأخوذة من سيارات محوّلة ثانية (", "All the game's picture places are taken by other converted cars (") + all.Count + Two.T("): شيل سيارة منها", "): remove one of them"));
         }
 
         // The picture file the loader reads (carloader's tex.rs says its layout).

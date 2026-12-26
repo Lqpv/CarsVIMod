@@ -345,7 +345,7 @@ namespace Czft
                 res.Radius = m.Radius;
                 res.FrontLow = res.FrontAxle[1] < res.RearAxle[1];
                 res.Doors = m.Doors;
-                if (res.Wheelbase < 0.5) throw new Failure("عظام العجلات في ملف قراند 5 مو في مكانها (قاعدة العجلات صفر)");
+                if (res.Wheelbase < 0.5) throw new Failure(Two.T("عظام العجلات في ملف قراند 5 مو في مكانها (قاعدة العجلات صفر)", "The wheel bones in the GTA V file are not in place (wheelbase is zero)"));
                 HashSet<Piece> inside = SplitInside(m);
                 foreach (var p in m.Pieces) p.Role = OfGta5(p, m, inside);
                 LeatherByName(m); SolidGlass(m);
@@ -371,16 +371,16 @@ namespace Czft
                 m.Transform(new double[] { 1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0 });       // back to the file's own axes
                 found = FindWheels(m, out cs, out radius, out longAxis);
             }
-            if (!found) throw new Failure("ما لقيت العجلات: لازم يكون في الموتر قطع اسمها أو خامتها فيها tire أو tyre أو wheel");
+            if (!found) throw new Failure(Two.T("ما لقيت العجلات: لازم يكون في الموتر قطع اسمها أو خامتها فيها tire أو tyre أو wheel", "Wheels not found: the model must have pieces with tire, tyre or wheel in their name or material"));
             if (longAxis == 0)                                                    // length along X: a quarter turn
             {
                 m.Transform(new double[] { 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0 });
-                if (!FindWheels(m, out cs, out radius, out longAxis)) throw new Failure("ما لقيت العجلات بعد تدوير الموتر");
+                if (!FindWheels(m, out cs, out radius, out longAxis)) throw new Failure(Two.T("ما لقيت العجلات بعد تدوير الموتر", "Wheels not found after turning the model"));
             }
             var ys = cs.Select(c => c[1]).OrderBy(y => y).ToArray();
             double mid = (ys[1] + ys[2]) / 2;
             var low = cs.Where(c => c[1] < mid).ToList(); var high = cs.Where(c => c[1] >= mid).ToList();
-            if (low.Count == 0 || high.Count == 0) throw new Failure("ما قدرت أحدد محاور العجلات");
+            if (low.Count == 0 || high.Count == 0) throw new Failure(Two.T("ما قدرت أحدد محاور العجلات", "The wheels' axles could not be told"));
             double[] L = Mean(low), H = Mean(high);
             res.Wheelbase = H[1] - L[1];
             res.Track = low.Count == 2 ? Math.Abs(low[0][0] - low[1][0]) : 0;

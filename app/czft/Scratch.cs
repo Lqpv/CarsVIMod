@@ -82,7 +82,7 @@ namespace Czft
             foreach (var l in levels) car.Added[l.Level] = motor[l.End];
 
             // the far file first: the crash cage is made from it, and every file's vertices then ride the cage
-            byte[] first = ZftWriter.Write(car.Describe(name, ScratchLevel.Base, null));
+            byte[] first = ZftWriter.Write(car.Describe(name, ScratchLevel.Base, null, true));
             var notes = new List<string>();
             CageMaker.Crash cage = CageMaker.Prepare(null, car.Skeleton.BoneTriangles(), first, notes, frame);
             foreach (string n in notes) log(" " + n);

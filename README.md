@@ -52,7 +52,7 @@
   - **ملصقات**: ملصق للزجاج الأمامي ولين 6 للخلفي، صورة أو نص (عربي أو إنجليزي). والسيارة مفتوحة يطلع الملصق على زجاجها
     في المعاينة (مكانه فيها تقريبي). في اللعبة: الكراج ← Cosmetics ← Decals ← Front Window Custom أو Rear Window Custom.
   - **تركيب**: تحوّل ملف موتر إلى سيارة في اللعبة بثلاث خطوات (تحت).
-  - **سياراتي**: السيارات اللي ركّبتها، تعدّلها أو تحذفها.
+  - **سياراتي**: السيارات اللي ركّبتها، تعدّلها أو تحذفها، وزر يعيد تركيب القديمة كلها مرة وحدة.
   - **المعرض**: سيارات مجرّبة بصورها وملاحظاتها من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom). تختار السيارة،
     ينزل موديلها هي بس، وينفتح في قسم التركيب بإعداداته. المعرض فيه الموديل وإعداداته فقط، والبرنامج يبني السيارة على لعبتك.
 - **التحديثات**: وش تغيّر في كل نسخة.
@@ -271,7 +271,7 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
     With a car open the sticker shows on its glass in the preview (its place there is approximate). In the game: garage,
     Cosmetics, Decals, Front Window Custom or Rear Window Custom.
   - **Install**: turns a car model file into a car in the game in three steps (below).
-  - **My cars**: the cars you installed, to edit or remove.
+  - **My cars**: the cars you installed, to edit or remove, and a button that installs all the older ones again.
   - **Gallery**: tried cars with their pictures and notes, from the [CarsVIMod showroom](https://github.com/Lqpv/CarsVIMod-Showroom).
     Pick a car: only its model is downloaded, and it opens in Install with its settings. The showroom holds the model and
     its settings only; the program builds the car on your own game.

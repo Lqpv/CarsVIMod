@@ -36,9 +36,9 @@ namespace Czft
                 sys = BitConverter.ToUInt32(file, 8); gfx = BitConverter.ToUInt32(file, 12);
                 at = 16;
             }
-            else if (sys == 0) throw new Failure("الملف مو ملف قراند 5 للكمبيوتر (RSC7)");
+            else if (sys == 0) throw new Failure(Two.T("الملف مو ملف قراند 5 للكمبيوتر (RSC7)", "Not a GTA V file for PC (RSC7)"));
             long v = SizeOf(sys), g = SizeOf(gfx);
-            if (v <= 0 || v + g > 0x30000000) throw new Failure("ملف قراند 5 خربان (الحجم)");
+            if (v <= 0 || v + g > 0x30000000) throw new Failure(Two.T("ملف قراند 5 خربان (الحجم)", "The GTA V file is damaged (size)"));
             r.Virt = (int)v;
             r.D = new byte[v + g];
             try
@@ -54,7 +54,7 @@ namespace Czft
                     }
                 }
             }
-            catch (Exception e) { throw new Failure("ملف قراند 5 ما انفك ضغطه: " + e.Message); }
+            catch (Exception e) { throw new Failure(Two.T("ملف قراند 5 ما انفك ضغطه: ", "The GTA V file could not be unpacked: ") + e.Message); }
             return r;
         }
 
@@ -207,14 +207,14 @@ namespace Czft
             f.Position = basePos;
             if (f.Read(head, 0, 16) != 16 || BitConverter.ToUInt32(head, 0) != 0x52504637)
             {
-                if (depth == 0) throw new Failure("الملف مو أرشيف قراند 5 (RPF7)");
+                if (depth == 0) throw new Failure(Two.T("الملف مو أرشيف قراند 5 (RPF7)", "Not a GTA V archive (RPF7)"));
                 return;
             }
             int count = BitConverter.ToInt32(head, 4), names = BitConverter.ToInt32(head, 8);
             uint enc = BitConverter.ToUInt32(head, 12);
             if (enc != 0x4E45504F && enc != 0)
             {
-                if (depth == 0) throw new Failure("الأرشيف مشفّر: افتحه ببرنامج OpenIV وطلّع منه ملفات السيارة (yft و ytd) وحطها هنا");
+                if (depth == 0) throw new Failure(Two.T("الأرشيف مشفّر: افتحه ببرنامج OpenIV وطلّع منه ملفات السيارة (yft و ytd) وحطها هنا", "The archive is encrypted: open it with OpenIV, take out the car's files (yft and ytd) and put them here"));
                 return;
             }
             if (count <= 0 || count > 200000 || names <= 0 || names > 0x1000000) return;
@@ -278,7 +278,7 @@ namespace Czft
                 n = h[7] | h[14] << 8 | h[5] << 16 | h[2] << 24;
             }
             if (!e.Resource && n == 0) n = e.Size;
-            if (n <= 0 || n > 0x40000000) throw new Failure("ملف داخل الأرشيف خربان: " + e.Path);
+            if (n <= 0 || n > 0x40000000) throw new Failure(Two.T("ملف داخل الأرشيف خربان: ", "A file inside the archive is damaged: ") + e.Path);
             var b = new byte[n];
             f.Position = e.At;
             int got = 0;
@@ -293,7 +293,7 @@ namespace Czft
                 var all = new List<Entry>();
                 List(f, 0, "", all, 0);
                 var models = all.Where(e => e.Resource && e.Path.EndsWith(".yft", StringComparison.OrdinalIgnoreCase)).ToList();
-                if (models.Count == 0) throw new Failure("ما لقيت في الأرشيف ملف سيارة (yft)");
+                if (models.Count == 0) throw new Failure(Two.T("ما لقيت في الأرشيف ملف سيارة (yft)", "No car file (yft) was found in the archive"));
                 // the detailed model of the biggest car
                 Func<Entry, string> stem = e =>
                 {
@@ -454,7 +454,7 @@ namespace Czft
             if (r.Version != 165)                                   // a fragment: its drawable
             {
                 dr = r.Ptr(0x30);
-                if (dr < 0 || !r.Ok(dr, 0xB0)) throw new Failure("ملف yft ما فيه مجسم");
+                if (dr < 0 || !r.Ok(dr, 0xB0)) throw new Failure(Two.T("ملف yft ما فيه مجسم", "The yft file has no mesh"));
             }
             var m = new CarModel { Kind = "gta5", FrontKnown = true };
             // bones: names and places
@@ -515,7 +515,7 @@ namespace Czft
             m.Pictures = pictures;
             int lp = -1;
             for (int lod = 0; lod < 4 && lp < 0; lod++) lp = r.Ptr(dr + 0x50 + lod * 8);
-            if (lp < 0) throw new Failure("ملف قراند 5 ما فيه مجسم");
+            if (lp < 0) throw new Failure(Two.T("ملف قراند 5 ما فيه مجسم", "The GTA V file has no mesh"));
             int mp = r.Ptr(lp), mn = r.U16(lp + 8);
             var wheelZ = new Dictionary<string, double[]>();
             for (int i = 0; i < mn && mp >= 0 && r.Ok(mp + i * 8, 8); i++)
@@ -622,7 +622,7 @@ namespace Czft
                     }
                 }
             }
-            if (m.Pieces.Count == 0) throw new Failure("ما انقرى من ملف قراند 5 أي مجسم");
+            if (m.Pieces.Count == 0) throw new Failure(Two.T("ما انقرى من ملف قراند 5 أي مجسم", "No mesh could be read from the GTA V file"));
             // wheels from the bones
             string[] wn = { "wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr" };
             if (wn.All(names.Contains))

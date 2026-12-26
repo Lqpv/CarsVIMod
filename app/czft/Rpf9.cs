@@ -104,7 +104,7 @@ namespace Czft
             var b = new byte[256]; var seen = new bool[256];
             for (int i = 0; i < 256; i++)
             {
-                if (seen[t[i]]) throw new Failure("جدول من جداول تشفير اللعبة مو المتوقع (نسخة ثانية من اللعبة؟)");
+                if (seen[t[i]]) throw new Failure(Two.T("جدول من جداول تشفير اللعبة مو المتوقع (نسخة ثانية من اللعبة؟)", "One of the game's cipher tables is not as expected (another game version?)"));
                 seen[t[i]] = true; b[t[i]] = (byte)i;
             }
             return b;
@@ -114,7 +114,7 @@ namespace Czft
 
         public CipherBack(CipherTables ts)
         {
-            var odd = new Failure("جداول تشفير اللعبة مو بالشكل المتوقع (نسخة ثانية من اللعبة؟)");
+            var odd = new Failure(Two.T("جداول تشفير اللعبة مو بالشكل المتوقع (نسخة ثانية من اللعبة؟)", "The game's cipher tables are not in the expected form (another game version?)"));
             for (int i = 0; i < 16; i++) inbBack[i] = Turned(ts.Inb[i]);
             for (int c = 0; c < 4; c++)
             {
@@ -194,7 +194,7 @@ namespace Czft
                     {
                         uint u = pc[r][b0] ^ pc[4 + r][b1] ^ pc[8 + r][b2] ^ pc[12 + r][b3];
                         byte x;
-                        if (!rowOf[c][r].TryGetValue(u, out x)) throw new Failure("تشفير فهرس الأرشيف ما انعكس (نسخة ثانية من اللعبة؟)");
+                        if (!rowOf[c][r].TryGetValue(u, out x)) throw new Failure(Two.T("تشفير فهرس الأرشيف ما انعكس (نسخة ثانية من اللعبة؟)", "The archive index cipher could not be reversed (another game version?)"));
                         p[(c + 3 * r) % 4] |= (uint)x << (24 - 8 * r);
                     }
                 }
@@ -342,7 +342,7 @@ namespace Czft
                     found = true;
                     break;
                 }
-                if (!found) throw new Failure("ملف اللعبة game_scarlett_master.exe مو المتوقع (ما فيه .rdata)");
+                if (!found) throw new Failure(Two.T("ملف اللعبة game_scarlett_master.exe مو المتوقع (ما فيه .rdata)", "game_scarlett_master.exe is not as expected (no .rdata)"));
             }
             info = null;
             try
@@ -421,7 +421,7 @@ namespace Czft
                     o = Find(Rd, pat, o + 1);
                 }
             }
-            if (!found.ContainsKey(0x10000001.ToString())) throw new Failure("ما لقيت مفاتيح الأرشيف في ملف اللعبة: تأكد إنها نسخة Xbox 1.0.2.1");
+            if (!found.ContainsKey(0x10000001.ToString())) throw new Failure(Two.T("ما لقيت مفاتيح الأرشيف في ملف اللعبة: تأكد إنها نسخة Xbox 1.0.2.1", "The archive keys were not found in the game's program: make sure it is the Xbox 1.0.2.1 version"));
             var list = new List<object>();
             int at = 0, n = Rd.Length;
             var seen = new bool[256];
@@ -448,7 +448,7 @@ namespace Czft
         public CipherKey Key(uint id, uint magic)
         {
             CipherKey k;
-            if (!keys.TryGetValue(id, out k) || k.Magic != magic) throw new Failure("مفتاح الأرشيف " + id.ToString("X8") + " مو موجود في ملف اللعبة");
+            if (!keys.TryGetValue(id, out k) || k.Magic != magic) throw new Failure(Two.T("مفتاح الأرشيف ", "The archive key ") + id.ToString("X8") + Two.T(" مو موجود في ملف اللعبة", " is not in the game's program"));
             return k;
         }
 
@@ -458,7 +458,7 @@ namespace Czft
         {
             if (back == null)
             {
-                if (dec == null) throw new Failure("جداول فك فهرس الأرشيف ما انعرفت");
+                if (dec == null) throw new Failure(Two.T("جداول فك فهرس الأرشيف ما انعرفت", "The tables for the archive index were not understood"));
                 back = new CipherBack(dec);
             }
             return back;
@@ -495,7 +495,7 @@ namespace Czft
                     }
                 }
             }
-            throw new Failure("ما انفتح فهرس أرشيف اللعبة (نوع التشفير " + type + ")");
+            throw new Failure(Two.T("ما انفتح فهرس أرشيف اللعبة (نوع التشفير ", "The game's archive index did not open (cipher type ") + type + ")");
         }
 
         public CipherTables Enc(Func<CipherTables, bool> probe)
@@ -541,7 +541,7 @@ namespace Czft
         {
             this.exe = exe; this.file = file; this.basePos = basePos;
             byte[] h = ReadAt(basePos, 0x40);
-            if (h[0] != '9' || h[1] != 'F' || h[2] != 'P' || h[3] != 'R') throw new Failure("ملف اللعبة مو أرشيف RPF9");
+            if (h[0] != '9' || h[1] != 'F' || h[2] != 'P' || h[3] != 'R') throw new Failure(Two.T("ملف اللعبة مو أرشيف RPF9", "The game file is not an RPF9 archive"));
             int size = BitConverter.ToInt32(h, 4);
             tocEnd = BitConverter.ToInt32(h, 8);
             ndir = BitConverter.ToUInt16(h, 0x1A);
@@ -560,7 +560,7 @@ namespace Czft
 
         byte[] ReadAt(long at, long n)
         {
-            if (n < 0 || n > int.MaxValue - 64 || at + n > file.Length) throw new Failure("ملف اللعبة ناقص أو خربان (الأرشيف أقصر من المكتوب)");
+            if (n < 0 || n > int.MaxValue - 64 || at + n > file.Length) throw new Failure(Two.T("ملف اللعبة ناقص أو خربان (الأرشيف أقصر من المكتوب)", "The game file is incomplete or damaged (archive shorter than stated)"));
             var b = new byte[n];
             lock (file)
             {
@@ -578,7 +578,7 @@ namespace Czft
             if (crypt == 0) return;
             int type = crypt >> 1;
             uint kid = type == 4 ? 0x10000001u : type == 1 ? 1u : 0;
-            if (kid == 0) throw new Failure("نوع تشفير الأرشيف ما أعرفه");
+            if (kid == 0) throw new Failure(Two.T("نوع تشفير الأرشيف ما أعرفه", "Unknown archive cipher type"));
             var k = exe.Key(kid, Cipher.MagicDec);
             var c0 = new byte[16]; Buffer.BlockCopy(buf, 0x40, c0, 0, 16);
             byte[] iv = exe.TocIv(type, k, c0);
@@ -606,7 +606,7 @@ namespace Czft
             if (crypt == 0) return buf;
             int type = crypt >> 1;
             uint kid = type == 4 ? 0x10000001u : type == 1 ? 1u : 0;
-            if (kid == 0) throw new Failure("نوع تشفير الأرشيف ما أعرفه");
+            if (kid == 0) throw new Failure(Two.T("نوع تشفير الأرشيف ما أعرفه", "Unknown archive cipher type"));
             var k = exe.Key(kid, Cipher.MagicDec);
             var c0 = new byte[16]; Buffer.BlockCopy(Raw, 0x40, c0, 0, 16);
             byte[] iv = exe.TocIv(type, k, c0);
@@ -646,7 +646,7 @@ namespace Czft
                 long pad = (long)((hi >> 20) & 0xF), total = (long)((d >> 24) & 0xFFFFFF0);
                 return new[] { total - pad, pad, (long)(lo & 0xFFFFFFF), (long)(top & 3) };
             }
-            throw new Failure("جدول قطع ما أعرفه في الأرشيف (" + fmt + ")");
+            throw new Failure(Two.T("جدول قطع ما أعرفه في الأرشيف (", "Unknown piece table in the archive (") + fmt + ")");
         }
 
         void Parse(byte[] buf)
@@ -746,7 +746,7 @@ namespace Czft
             {
                 int got = 0;
                 while (got < size) { int k = z.Read(res, got, (int)size - got); if (k <= 0) break; got += k; }
-                if (got != size) throw new Failure("ملف من الأرشيف انفك بحجم غير المكتوب");
+                if (got != size) throw new Failure(Two.T("ملف من الأرشيف انفك بحجم غير المكتوب", "A file from the archive unpacked to another size than stated"));
             }
             return res;
         }
@@ -769,7 +769,7 @@ namespace Czft
                     return d[0] == 0x78 && (d[1] == 0xda || d[1] == 0x9c || d[1] == 0x01 || d[1] == 0x5e);
                 };
                 var tables = exe.Enc(probe);
-                if (tables == null) throw new Failure("جداول تشفير ملفات اللعبة ما انعرفت");
+                if (tables == null) throw new Failure(Two.T("جداول تشفير ملفات اللعبة ما انعرفت", "The cipher tables of the game's files were not understood"));
                 Cipher.CtrStripes(tables, key, e.CipherIv, data, pos, data.Length - pos, e.CipherStripes);
             }
             if (e.Chunks.Count == 0)
@@ -783,7 +783,7 @@ namespace Czft
             {
                 if (c[3] == 0) res.Write(data, pos, (int)c[2]);
                 else if (c[3] == 3) { byte[] d = Inflate(data, pos, (int)c[0], c[2], true); res.Write(d, 0, d.Length); }
-                else throw new Failure("ضغط ما أعرفه في ملف من الأرشيف (" + c[3] + ")");
+                else throw new Failure(Two.T("ضغط ما أعرفه في ملف من الأرشيف (", "Unknown compression in a file of the archive (") + c[3] + ")");
                 pos += (int)(c[0] + c[1]);
             }
             return res.ToArray();

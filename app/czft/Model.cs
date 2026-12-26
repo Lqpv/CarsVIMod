@@ -111,8 +111,8 @@ namespace Czft
             if (ext == ".yft" || ext == ".ydr") return Gta5.ReadFile(path);
             if (ext == ".rpf") return Gta5.ReadArchive(path);
             if (ext == ".blend" || ext == ".fbx")
-                throw new Failure("ملفات " + ext + " ما تنقرى بدون بلندر: صدّر الموتر من بلندر بصيغة glb أو obj وحطه هنا");
-            throw new Failure("نوع الملف ما ينقرى: " + ext + "\r\nالأنواع: glb، gltf، obj، وملفات قراند 5 (yft أو dlc.rpf)");
+                throw new Failure(Two.T("ملفات ", "Files of type ") + ext + Two.T(" ما تنقرى بدون بلندر: صدّر الموتر من بلندر بصيغة glb أو obj وحطه هنا", " cannot be read without Blender: export the model from Blender as glb or obj and put it here"));
+            throw new Failure(Two.T("نوع الملف ما ينقرى: ", "This file type cannot be read: ") + ext + Two.T("\r\nالأنواع: glb، gltf، obj، وملفات قراند 5 (yft أو dlc.rpf)", "\r\nTypes: glb, gltf, obj, and GTA V files (yft or dlc.rpf)"));
         }
 
         public void Box(out double[] lo, out double[] hi)
@@ -244,7 +244,7 @@ namespace Czft
                 if (piece.N != null) CarModel.Normalise(piece.N);
                 m.Pieces.Add(piece);
             }
-            if (m.Pieces.Count == 0) throw new Failure("ما في الملف أي مجسم");
+            if (m.Pieces.Count == 0) throw new Failure(Two.T("ما في الملف أي مجسم", "There is no mesh in the file"));
             // OBJ files are written Y up (Blender's own choice): x, y, z -> x, -z, y
             m.Transform(new double[] { 1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0 });
             return m;
@@ -269,18 +269,18 @@ namespace Czft
                     else if (type == 0x004E4942 && bin == null) { bin = new byte[len]; Buffer.BlockCopy(file, at + 8, bin, 0, len); }
                     at += 8 + ((len + 3) & ~3);
                 }
-                if (text == null) throw new Failure("ملف glb ناقص");
+                if (text == null) throw new Failure(Two.T("ملف glb ناقص", "The glb file is incomplete"));
             }
             else text = Encoding.UTF8.GetString(file);
             var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 512 };
             Dictionary<string, object> g;
             try { g = js.Deserialize<Dictionary<string, object>>(text); }
-            catch (Exception e) { throw new Failure("ملف glTF ما انقرى: " + e.Message); }
+            catch (Exception e) { throw new Failure(Two.T("ملف glTF ما انقرى: ", "The glTF file could not be read: ") + e.Message); }
             foreach (var ext in List(g, "extensionsRequired"))
             {
                 string s = ext as string ?? "";
                 if (s.Contains("draco") || s.Contains("meshopt"))
-                    throw new Failure("الملف مضغوط (" + s + "): صدّره من بلندر بدون ضغط (Compression مطفي) وجرب مرة ثانية");
+                    throw new Failure(Two.T("الملف مضغوط (", "The file is compressed (") + s + Two.T("): صدّره من بلندر بدون ضغط (Compression مطفي) وجرب مرة ثانية", "): export it from Blender without Compression and try again"));
             }
             string dir = Path.GetDirectoryName(Path.GetFullPath(path));
             var buffers = new List<byte[]>();
@@ -294,7 +294,7 @@ namespace Czft
                 else
                 {
                     string f = Path.Combine(dir, Uri.UnescapeDataString(u));
-                    if (!File.Exists(f)) throw new Failure("ملف glTF يحتاج الملف اللي جنبه: " + u);
+                    if (!File.Exists(f)) throw new Failure(Two.T("ملف glTF يحتاج الملف اللي جنبه: ", "The glTF file needs the file beside it: ") + u);
                     buffers.Add(File.ReadAllBytes(f));
                 }
             }
@@ -427,7 +427,7 @@ namespace Czft
                     m.Pieces.Add(new Piece { Name = name, Material = mat, Texture = look, UV = uv, P = pos, N = nrm, T = T, Solid = solid });
                 }
             }
-            if (m.Pieces.Count == 0) throw new Failure("ما في الملف أي مجسم");
+            if (m.Pieces.Count == 0) throw new Failure(Two.T("ما في الملف أي مجسم", "There is no mesh in the file"));
             // glTF is Y up, -Z forward: x, y, z -> x, -z, y
             m.Transform(new double[] { 1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0 });
             return m;
@@ -540,9 +540,9 @@ namespace Czft
 
         static Acc Open(List<object> accs, List<object> views, List<byte[]> buffers, int index)
         {
-            if (index < 0 || index >= accs.Count) throw new Failure("ملف glTF ناقص (accessor)");
+            if (index < 0 || index >= accs.Count) throw new Failure(Two.T("ملف glTF ناقص (accessor)", "The glTF file is incomplete (accessor)"));
             var a = (Dictionary<string, object>)accs[index];
-            if (a.ContainsKey("sparse")) throw new Failure("ملف glTF فيه بيانات sparse: صدّره من بلندر من جديد");
+            if (a.ContainsKey("sparse")) throw new Failure(Two.T("ملف glTF فيه بيانات sparse: صدّره من بلندر من جديد", "The glTF file has sparse data: export it from Blender again"));
             var r = new Acc();
             r.Type = Convert.ToInt32(a["componentType"]);
             r.Count = Convert.ToInt32(a["count"]);
@@ -551,15 +551,15 @@ namespace Czft
             r.Norm = a.ContainsKey("normalized") && a["normalized"] is bool && (bool)a["normalized"];
             if (!a.ContainsKey("bufferView")) { r.Data = new byte[r.Count * r.Width * 4]; r.Stride = r.Width * Size(r.Type); return r; }
             int vi = Convert.ToInt32(a["bufferView"]);
-            if (vi < 0 || vi >= views.Count) throw new Failure("ملف glTF ناقص (bufferView)");
+            if (vi < 0 || vi >= views.Count) throw new Failure(Two.T("ملف glTF ناقص (bufferView)", "The glTF file is incomplete (bufferView)"));
             var v = (Dictionary<string, object>)views[vi];
             int bi = Convert.ToInt32(v["buffer"]);
-            if (bi < 0 || bi >= buffers.Count) throw new Failure("ملف glTF ناقص (buffer)");
+            if (bi < 0 || bi >= buffers.Count) throw new Failure(Two.T("ملف glTF ناقص (buffer)", "The glTF file is incomplete (buffer)"));
             r.Data = buffers[bi];
             r.At = (v.ContainsKey("byteOffset") ? Convert.ToInt32(v["byteOffset"]) : 0) + (a.ContainsKey("byteOffset") ? Convert.ToInt32(a["byteOffset"]) : 0);
             r.Stride = v.ContainsKey("byteStride") ? Convert.ToInt32(v["byteStride"]) : 0;
             if (r.Stride == 0) r.Stride = r.Width * Size(r.Type);
-            if (r.Count > 0 && (long)r.At + (long)(r.Count - 1) * r.Stride + r.Width * Size(r.Type) > r.Data.Length) throw new Failure("ملف glTF ناقص (البيانات أقصر من المكتوب)");
+            if (r.Count > 0 && (long)r.At + (long)(r.Count - 1) * r.Stride + r.Width * Size(r.Type) > r.Data.Length) throw new Failure(Two.T("ملف glTF ناقص (البيانات أقصر من المكتوب)", "The glTF file is incomplete (data shorter than stated)"));
             return r;
         }
 

@@ -70,7 +70,7 @@ namespace CarsVI
         public static void Put(string mods)
         {
             string package = Package;
-            if (package == null) throw new Exception("ما لقيت ملفات المود (package) جنب البرنامج: ركّب المود من الصفحة الرئيسية أول");
+            if (package == null) throw new Exception(Czft.Two.T("ما لقيت ملفات المود (package) جنب البرنامج: ركّب المود من الصفحة الرئيسية أول", "The mod's files (package) were not found beside the app: install the mod from the main page first"));
             string dll = Path.Combine(package, DllName), target = Path.Combine(mods, DllName), own = Path.Combine(mods, Folder);
             Directory.CreateDirectory(own);
             string oldCars = Path.Combine(mods, "carloader"), cars = Path.Combine(own, "cars");

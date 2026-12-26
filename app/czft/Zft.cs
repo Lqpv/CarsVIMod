@@ -396,7 +396,7 @@ namespace Czft
                     Zero(phys, Pad((int)phys.Length, 16));
                     Put64(v, it.PtrAt, Res.PBase + (ulong)phys.Length);
                     int unit = BitConverter.ToUInt16(v, it.LenAt + 4) & 0xFFF;
-                    if (unit == 0 || it.Bytes.Length % unit != 0) throw new Failure("حجم قطعة ما يطابق وحدة ملف اللعبة");
+                    if (unit == 0 || it.Bytes.Length % unit != 0) throw new Failure(Two.T("حجم قطعة ما يطابق وحدة ملف اللعبة", "A part's size does not match the game file's unit"));
                     Put32(v, it.LenAt, (uint)(it.Bytes.Length / unit));
                     phys.Write(it.Bytes, 0, it.Bytes.Length);
                 }
@@ -555,7 +555,7 @@ namespace Czft
                     int mp = r.Ptr(lp), mn = r.U16(lp + 8);
                     for (int i = 0; i < mn; i++) modelsInOrder.Add(r.Ptr(mp + i * 8));
                 }
-                if (modelsInOrder.Count != n2 || n0 != n3 * 4 || a0 < 0 || a2 < 0 || a3 < 0 || a4 < 0) throw new Failure("جداول ملف السيارة ما هي بالشكل المعروف");
+                if (modelsInOrder.Count != n2 || n0 != n3 * 4 || a0 < 0 || a2 < 0 || a3 < 0 || a4 < 0) throw new Failure(Two.T("جداول ملف السيارة ما هي بالشكل المعروف", "The car file's tables are not in the known form"));
                 var f0 = new MemoryStream(); var f2 = new MemoryStream(); var f3 = new MemoryStream(); var f4 = new MemoryStream();
                 int gAt = 0, bAt = 0;
                 Action<int> take = old =>
@@ -707,7 +707,7 @@ namespace Czft
             {
                 for (int i = 0; i < count * 3; i++) res[i] = r.F32(bs + s.Off + i * 4);
             }
-            else throw new Failure(string.Format("شكل نقاط ما أعرفه في سيارة اللعبة (الحجم {0} والنوع {1:x})", s.Size, s.Fmt));
+            else throw new Failure(string.Format(Two.T("شكل نقاط ما أعرفه في سيارة اللعبة (الحجم {0} والنوع {1:x})", "Unknown point form in the game car (size {0}, type {1:x})"), s.Size, s.Fmt));
             return res;
         }
 

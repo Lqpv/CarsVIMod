@@ -57,9 +57,9 @@ namespace CarsVI
         }
 
         static readonly Dictionary<string, string> Reasons = new Dictionary<string, string> {
-            { "othermod", "مود سيارات ثاني ماخذ مكان السيارات المستقلة في اللعبة: وقّفه وشغّل اللعبة مرة ثانية" },
-            { "path", "مسار مجلد اللانشر طويل أو فيه حروف غير إنجليزية: انقله لمسار قصير" },
-            { "nohook", "المود ما قدر يشتغل مع هاللعبة: نسخة ثانية أو مود متعارض" } };
+            { "othermod", Czft.Two.T("مود سيارات ثاني ماخذ مكان السيارات المستقلة في اللعبة: وقّفه وشغّل اللعبة مرة ثانية", "Another car mod has taken the place of the new cars in the game: turn it off and start the game again") },
+            { "path", Czft.Two.T("مسار مجلد اللانشر طويل أو فيه حروف غير إنجليزية: انقله لمسار قصير", "The runner folder's path is long or has non-English letters: move it to a short path") },
+            { "nohook", Czft.Two.T("المود ما قدر يشتغل مع هاللعبة: نسخة ثانية أو مود متعارض", "The mod could not work with this game: another version or a clashing mod") } };
 
         // Why a new car did not come in the game's last run, from the mod's log ("" when nothing is known; what the program can mend
         // itself is looked for in the files, not here).
@@ -90,7 +90,7 @@ namespace CarsVI
             foreach (string exe in Runners.Programs(runner)) s.AppendLine("runner: " + Path.GetFileName(exe) + "  " + Size(exe) + "  " + File.GetLastWriteTime(exe).ToString("yyyy-MM-dd"));
             string why = "";
             try { why = LastReason(modsDirs); } catch { }
-            s.AppendLine("last reason: " + (why == "" ? "-" : why));
+            s.AppendLine("last reason: " + (why == "" ? "-" : Czft.Two.S(why)));
             foreach (string mods in modsDirs)
             {
                 head("mods: " + mods);

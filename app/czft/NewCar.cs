@@ -43,7 +43,7 @@ namespace Czft
 
         public Psin(byte[] d)
         {
-            if (d.Length < 0x40 || d[0] != 'P' || d[1] != 'S' || d[2] != 'I' || d[3] != 'N') throw new Failure("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN)");
+            if (d.Length < 0x40 || d[0] != 'P' || d[1] != 'S' || d[2] != 'I' || d[3] != 'N') throw new Failure(Two.T("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN)", "A game file is not in the known form (PSIN)"));
             int psin = (int)Be(d, 4);
             RootType = BitConverter.ToUInt32(d, 8);
             int rootSize = BitConverter.ToInt32(d, 12);
@@ -53,20 +53,20 @@ namespace Czft
             {
                 Types.Add(BitConverter.ToUInt32(d, o + 8)); sizes.Add(BitConverter.ToInt32(d, o + 12)); o += 16;
             }
-            if (Types.Count == 0 || Types[Types.Count - 1] != 0x70707070) throw new Failure("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: القائمة)");
+            if (Types.Count == 0 || Types[Types.Count - 1] != 0x70707070) throw new Failure(Two.T("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: القائمة)", "A game file is not in the known form (PSIN: list)"));
             Types.RemoveAt(Types.Count - 1); sizes.RemoveAt(sizes.Count - 1);
             head8 = Part(d, 0, 8); closing = Part(d, o - 16, 16);
             Root = Part(d, o, rootSize);
             int p = o + rootSize;
             foreach (int size in sizes) { p = Up(p); Blocks.Add(Part(d, p, size)); p += size; }
-            if (Up(p) != psin) throw new Failure("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: الحجم)");
+            if (Up(p) != psin) throw new Failure(Two.T("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: الحجم)", "A game file is not in the known form (PSIN: size)"));
             rest = Part(d, psin, d.Length - psin);
-            if (rest.Length < 20 || Encoding.ASCII.GetString(rest, rest.Length - 20, 4) != "CHKS") throw new Failure("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: النهاية)");
+            if (rest.Length < 20 || Encoding.ASCII.GetString(rest, rest.Length - 20, 4) != "CHKS") throw new Failure(Two.T("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: النهاية)", "A game file is not in the known form (PSIN: end)"));
         }
 
         static byte[] Part(byte[] d, int at, int n)
         {
-            if (at < 0 || n < 0 || at + n > d.Length) throw new Failure("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: ناقص)");
+            if (at < 0 || n < 0 || at + n > d.Length) throw new Failure(Two.T("ملف من ملفات اللعبة مو بالصيغة المعروفة (PSIN: ناقص)", "A game file is not in the known form (PSIN: incomplete)"));
             var r = new byte[n]; Buffer.BlockCopy(d, at, r, 0, n); return r;
         }
 
@@ -95,7 +95,7 @@ namespace Czft
         public int Block(uint type)
         {
             int i = Types.IndexOf(type);
-            if (i < 0 || Types.LastIndexOf(type) != i) throw new Failure("ملف من ملفات اللعبة مو مثل المعروف (PSIN: جزء " + type.ToString("x8") + ")");
+            if (i < 0 || Types.LastIndexOf(type) != i) throw new Failure(Two.T("ملف من ملفات اللعبة مو مثل المعروف (PSIN: جزء ", "A game file is not as expected (PSIN: part ") + type.ToString("x8") + ")");
             return i;
         }
 
@@ -112,7 +112,7 @@ namespace Czft
             return r;
         }
 
-        static void Check(bool ok, string what) { if (!ok) throw new Failure("ملف من ملفات اللعبة مو مثل المعروف (" + what + ")"); }
+        static void Check(bool ok, string what) { if (!ok) throw new Failure(Two.T("ملف من ملفات اللعبة مو مثل المعروف (", "A game file is not as expected (") + what + ")"); }
         static byte[] Words(params ulong[] v) { var r = new byte[v.Length * 8]; for (int i = 0; i < v.Length; i++) Buffer.BlockCopy(BitConverter.GetBytes(v[i]), 0, r, i * 8, 8); return r; }
 
         // A vehicle archive's asset map: rows of its own for the new car (the car, its model, its detail levels and
@@ -141,15 +141,15 @@ namespace Czft
             byte[] models = Blocks[bm], lods = Blocks[bl], keys = Blocks[bk];
             var car = Enumerable.Range(0, Root.Length / 0x38).Select(i => i * 0x38).Where(i => BitConverter.ToUInt64(Root, i + 8) == donor).ToList();
             var mod = Enumerable.Range(0, models.Length / 0xb0).Select(i => i * 0xb0).Where(i => BitConverter.ToUInt64(models, i + 8) == donor).ToList();
-            Check(car.Count == 1 && mod.Count == 1, "خريطة الباقة: صف السيارة");
+            Check(car.Count == 1 && mod.Count == 1, Two.T("خريطة الباقة: صف السيارة", "pack map: car row"));
             ulong p = BitConverter.ToUInt64(models, mod[0] + 0x18);
-            Check(BitConverter.ToUInt32(models, mod[0] + 0x10) == 1 && BlockOf(p) == bl + 2 && OffsetOf(p) + 0x18 <= lods.Length, "خريطة الباقة: مستويات التفاصيل");
+            Check(BitConverter.ToUInt32(models, mod[0] + 0x10) == 1 && BlockOf(p) == bl + 2 && OffsetOf(p) + 0x18 <= lods.Length, Two.T("خريطة الباقة: مستويات التفاصيل", "pack map: detail levels"));
             int lod = OffsetOf(p);
             int n = BitConverter.ToInt32(lods, lod + 8);
             p = BitConverter.ToUInt64(lods, lod + 0x10);
-            Check(n > 0 && n < 16 && BlockOf(p) == bk + 2 && OffsetOf(p) + n * 8 <= keys.Length, "خريطة الباقة: أسماء الملفات");
+            Check(n > 0 && n < 16 && BlockOf(p) == bk + 2 && OffsetOf(p) + n * 8 <= keys.Length, Two.T("خريطة الباقة: أسماء الملفات", "pack map: file names"));
             var old = Enumerable.Range(0, n).Select(i => BitConverter.ToUInt64(keys, OffsetOf(p) + i * 8)).ToArray();
-            Check(old.All(names.ContainsKey) && old.Distinct().Count() == names.Count, "خريطة الباقة: ملفات السيارة");
+            Check(old.All(names.ContainsKey) && old.Distinct().Count() == names.Count, Two.T("خريطة الباقة: ملفات السيارة", "pack map: car files"));
 
             int newKeys = keys.Length; Grow(bk, Words(old.Select(k => names[k]).ToArray()));
             int newLod = lods.Length;
@@ -164,7 +164,7 @@ namespace Czft
             if (leds != null && leds.Length >= 16 && Types.IndexOf(0x34) >= 0)
             {
                 int bv = Block(0x34), at = Blocks[bv].Length;
-                Check(at % 16 == 0, "خريطة الباقة: نقاط الأنوار");
+                Check(at % 16 == 0, Two.T("خريطة الباقة: نقاط الأنوار", "pack map: lamp points"));
                 Grow(bv, leds);
                 Buffer.BlockCopy(BitConverter.GetBytes(leds.Length / 16), 0, row, 0x70, 4); Buffer.BlockCopy(BitConverter.GetBytes(leds.Length / 16), 0, row, 0x74, 4);
                 Buffer.BlockCopy(BitConverter.GetBytes(Ptr(bv + 2, at)), 0, row, 0x78, 8);
@@ -175,7 +175,7 @@ namespace Czft
             // the list of every row there is, and how many
             byte[] top = Blocks[bt];
             int count = BitConverter.ToInt32(top, 0x28);
-            Check(top.Length >= 0x38 && BitConverter.ToInt32(top, 0x2c) == count && BitConverter.ToUInt64(top, 0x30) == Ptr(bp + 2, 0) && count * 8 == Blocks[bp].Length, "خريطة الباقة: القائمة");
+            Check(top.Length >= 0x38 && BitConverter.ToInt32(top, 0x2c) == count && BitConverter.ToUInt64(top, 0x30) == Ptr(bp + 2, 0) && count * 8 == Blocks[bp].Length, Two.T("خريطة الباقة: القائمة", "pack map: list"));
             Grow(bp, Words(Ptr(1, newCar), Ptr(bm + 2, newMod)));
             Buffer.BlockCopy(BitConverter.GetBytes(count + 2), 0, top, 0x28, 4); Buffer.BlockCopy(BitConverter.GetBytes(count + 2), 0, top, 0x2c, 4);
         }
@@ -190,7 +190,7 @@ namespace Czft
         {
             byte[] rows = Blocks[Block(0x90779a14)];
             var at = Enumerable.Range(0, rows.Length / 0x48).Select(i => i * 0x48).Where(i => BitConverter.ToUInt32(rows, i + 8) == car).ToList();
-            Check(at.Count == 1, "جدول القيادة: صف السيارة");
+            Check(at.Count == 1, Two.T("جدول القيادة: صف السيارة", "handling table: car row"));
             return at[0];
         }
 
@@ -201,9 +201,9 @@ namespace Czft
             ulong p = BitConverter.ToUInt64(rows, row + 0x18);
             var res = new List<ulong>();
             if (n == 0) return res;
-            Check(n > 0 && n < 64 && BlockOf(p) >= 2 && BlockOf(p) - 2 < Blocks.Count && Types[BlockOf(p) - 2] == 7 && OffsetOf(p) + n * 8 <= Blocks[BlockOf(p) - 2].Length, "جدول القيادة: أجزاء الصف");
+            Check(n > 0 && n < 64 && BlockOf(p) >= 2 && BlockOf(p) - 2 < Blocks.Count && Types[BlockOf(p) - 2] == 7 && OffsetOf(p) + n * 8 <= Blocks[BlockOf(p) - 2].Length, Two.T("جدول القيادة: أجزاء الصف", "handling table: row parts"));
             for (int i = 0; i < n; i++) res.Add(BitConverter.ToUInt64(Blocks[BlockOf(p) - 2], OffsetOf(p) + i * 8));
-            Check(res.All(q => BlockOf(q) >= 2 && BlockOf(q) - 2 < Blocks.Count), "جدول القيادة: جزء");
+            Check(res.All(q => BlockOf(q) >= 2 && BlockOf(q) - 2 < Blocks.Count), Two.T("جدول القيادة: جزء", "handling table: part"));
             return res;
         }
 
@@ -214,7 +214,7 @@ namespace Czft
             int row = RowOf(name), from = RowOf(engine);
             var mine = PartsOf(row).Where(q => !Drive.Contains(Types[BlockOf(q) - 2])).ToList();
             var theirs = PartsOf(from).Where(q => Drive.Contains(Types[BlockOf(q) - 2])).ToList();
-            Check(theirs.Any(q => Types[BlockOf(q) - 2] == 0x88d3a1a3), "جدول القيادة: محرك السيارة المختارة");
+            Check(theirs.Any(q => Types[BlockOf(q) - 2] == 0x88d3a1a3), Two.T("جدول القيادة: محرك السيارة المختارة", "handling table: engine of the chosen car"));
             mine.AddRange(theirs);
             int bp = Block(7);
             if (Blocks[bp].Length % 8 != 0) Grow(bp, new byte[8 - Blocks[bp].Length % 8]);
@@ -230,13 +230,13 @@ namespace Czft
             int br = Block(0x90779a14), bp = Block(7), bt = Block(0xc182020b);
             byte[] rows = Blocks[br], top = Blocks[bt];
             var at = Enumerable.Range(0, rows.Length / 0x48).Select(i => i * 0x48).Where(i => BitConverter.ToUInt32(rows, i + 8) == donor).ToList();
-            Check(at.Count == 1, "جدول القيادة: صف السيارة");
-            Check(!Enumerable.Range(0, rows.Length / 0x48).Any(i => BitConverter.ToUInt32(rows, i * 0x48 + 8) == name), "جدول القيادة: الاسم موجود");
+            Check(at.Count == 1, Two.T("جدول القيادة: صف السيارة", "handling table: car row"));
+            Check(!Enumerable.Range(0, rows.Length / 0x48).Any(i => BitConverter.ToUInt32(rows, i * 0x48 + 8) == name), Two.T("جدول القيادة: الاسم موجود", "handling table: name already there"));
             ulong p = BitConverter.ToUInt64(top, 0);
             int n = BitConverter.ToUInt16(top, 8);
-            Check(top.Length >= 12 && BitConverter.ToUInt16(top, 10) == n && n < 0xFFF0 && BlockOf(p) == bp + 2 && OffsetOf(p) + n * 8 <= Blocks[bp].Length, "جدول القيادة: القائمة");
+            Check(top.Length >= 12 && BitConverter.ToUInt16(top, 10) == n && n < 0xFFF0 && BlockOf(p) == bp + 2 && OffsetOf(p) + n * 8 <= Blocks[bp].Length, Two.T("جدول القيادة: القائمة", "handling table: list"));
             byte[] list = Part(Blocks[bp], OffsetOf(p), n * 8);
-            Check(Enumerable.Range(0, n).All(i => BlockOf(BitConverter.ToUInt64(list, i * 8)) == br + 2), "جدول القيادة: صفوف القائمة");
+            Check(Enumerable.Range(0, n).All(i => BlockOf(BitConverter.ToUInt64(list, i * 8)) == br + 2), Two.T("جدول القيادة: صفوف القائمة", "handling table: list rows"));
             var row = Part(rows, at[0], 0x48); Buffer.BlockCopy(BitConverter.GetBytes(name), 0, row, 8, 4);
             int newRow = rows.Length; Grow(br, row);
             if (Blocks[bp].Length % 8 != 0) Grow(bp, new byte[8 - Blocks[bp].Length % 8]);
@@ -285,7 +285,7 @@ namespace Czft
                 string t = name.Substring(0, len - d.Length).TrimEnd('_').PadRight(len - d.Length, '_') + d;
                 if (!taken(t)) return t;
             }
-            throw new Failure("ما لقيت اسم فاضي للسيارة الجديدة: اختر اسم ثاني");
+            throw new Failure(Two.T("ما لقيت اسم فاضي للسيارة الجديدة: اختر اسم ثاني", "No free name was found for the new car: pick another name"));
         }
 
         static byte[] ReadGame(string game, string dataDir, string archive, Func<Rpf9, Rpf9> inside, Func<Rpf9, RpfEntry> pick, string what)
@@ -293,12 +293,12 @@ namespace Czft
             Directory.CreateDirectory(Path.Combine(dataDir, "cache"));
             var exe = new GameExe(Path.Combine(game, "game_scarlett_master.exe"), Path.Combine(dataDir, "cache", "exe.json"));
             string file = Path.Combine(game, archive);
-            if (!File.Exists(file)) throw new Failure("ما لقيت " + archive + " في مجلد ملفات اللعبة");
+            if (!File.Exists(file)) throw new Failure(Two.T("ما لقيت ", "Could not find ") + archive + Two.T(" في مجلد ملفات اللعبة", " in the game's files folder"));
             using (var f = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 Rpf9 a = inside(new Rpf9(exe, f, 0));
                 RpfEntry e = a == null ? null : pick(a);
-                if (e == null) throw new Failure("ما لقيت " + what + " في ملفات اللعبة");
+                if (e == null) throw new Failure(Two.T("ما لقيت ", "Could not find ") + what + Two.T(" في ملفات اللعبة", " in the game's files"));
                 return a.Read(e);
             }
         }
@@ -306,22 +306,22 @@ namespace Czft
         static byte[] GroupMap(string game, string dataDir, string group)
         {
             return ReadGame(game, dataDir, "levels.rpf", a => { RpfEntry g = a.Find("levels/americas/vehicles/" + group); return g == null ? null : a.Nested(g); },
-                v => { RpfEntry e = v.Find(group); return e != null && e.Rsc == null ? e : null; }, "خريطة باقة السيارات " + group);
+                v => { RpfEntry e = v.Find(group); return e != null && e.Rsc == null ? e : null; }, Two.T("خريطة باقة السيارات ", "map of the car pack ") + group);
         }
 
         static byte[] Handling(string game, string dataDir)
         {
-            return ReadGame(game, dataDir, "data.rpf", a => a, a => { RpfEntry e = a.Find("data/vehiclehandling"); return e != null && e.Rsc == null ? e : null; }, "جدول قيادة السيارات");
+            return ReadGame(game, dataDir, "data.rpf", a => a, a => { RpfEntry e = a.Find("data/vehiclehandling"); return e != null && e.Rsc == null ? e : null; }, Two.T("جدول قيادة السيارات", "car handling table"));
         }
 
         // The game car's five records with the car's name changed inside, as loose files in `dir`.
         static void WriteRecords(string game, string dataDir, string donor, string name, string dir)
         {
-            if (name.Length != donor.Length) throw new Failure("اسم السيارة الجديدة لازم يكون بطول اسم سيارة اللعبة");
+            if (name.Length != donor.Length) throw new Failure(Two.T("اسم السيارة الجديدة لازم يكون بطول اسم سيارة اللعبة", "The new car's name must be as long as the game car's name"));
             Directory.CreateDirectory(Path.Combine(dataDir, "cache"));
             var exe = new GameExe(Path.Combine(game, "game_scarlett_master.exe"), Path.Combine(dataDir, "cache", "exe.json"));
             string file = Path.Combine(game, "packs.rpf");
-            if (!File.Exists(file)) throw new Failure("ما لقيت packs.rpf في مجلد ملفات اللعبة");
+            if (!File.Exists(file)) throw new Failure(Two.T("ما لقيت packs.rpf في مجلد ملفات اللعبة", "packs.rpf was not found in the game's files folder"));
             byte[] oldKey = BitConverter.GetBytes(Hashes.Name64(donor)), newKey = BitConverter.GetBytes(Hashes.Name64(name));
             byte[] oldShort = BitConverter.GetBytes(Gta5.Joaat(donor)), newShort = BitConverter.GetBytes(Gta5.Joaat(name));
             byte[] oldText = Encoding.ASCII.GetBytes(donor), newText = Encoding.ASCII.GetBytes(name);
@@ -329,13 +329,13 @@ namespace Czft
             {
                 var packs = new Rpf9(exe, f, 0);
                 RpfEntry ve = packs.Entries.FirstOrDefault(x => x.Name == RecordsArchive);
-                if (ve == null) throw new Failure("ما لقيت سجلات السيارات في packs.rpf (نسخة لعبة ثانية؟)");
+                if (ve == null) throw new Failure(Two.T("ما لقيت سجلات السيارات في packs.rpf (نسخة لعبة ثانية؟)", "The car records were not found in packs.rpf (another game version?)"));
                 Rpf9 v = packs.Nested(ve);
                 var data = new List<byte[]>(); var rsc = new List<byte[]>();
                 foreach (string record in Records)
                 {
                     RpfEntry e = v.Find(donor + "/" + record);
-                    if (e == null || e.Rsc == null) throw new Failure("ما لقيت سجل " + record + " لسيارة اللعبة " + donor);
+                    if (e == null || e.Rsc == null) throw new Failure(Two.T("ما لقيت سجل ", "Could not find the record ") + record + Two.T(" لسيارة اللعبة ", " of the game car ") + donor);
                     byte[] d = v.Read(e);
                     int keys = 0, shorts = 0, texts = 0;
                     for (int i = 0; i + 8 <= d.Length; i++)
@@ -358,19 +358,20 @@ namespace Czft
                         if (!string.IsNullOrEmpty(Sound) && Sound != donor)
                         {
                             RpfEntry se = v.Find(Sound + "/vehicleinfo");
-                            if (se == null || se.Rsc == null) throw new Failure("ما لقيت سجل سيارة اللعبة " + Sound + " عشان آخذ صوتها");
+                            if (se == null || se.Rsc == null) throw new Failure(Two.T("ما لقيت سجل سيارة اللعبة ", "Could not find the record of the game car ") + Sound + Two.T(" عشان آخذ صوتها", " to take its sound"));
                             from = v.Read(se);
                         }
                         int was = SoundAt(new CarRecord(from)), now = SoundAt(new CarRecord(d));
                         if (was >= 0 && now >= 0) Buffer.BlockCopy(from, was, d, now, 4);
                     }
-                    if (record == "vehicleinfo" && (texts == 0 || keys == 0 || shorts == 0)) throw new Failure("سجل سيارة اللعبة " + donor + " مو مثل المعروف: ما تنفع كأساس لسيارة جديدة");
+                    if (record == "vehicleinfo" && (texts == 0 || keys == 0 || shorts == 0)) throw new Failure(Two.T("سجل سيارة اللعبة ", "The record of the game car ") + donor + Two.T(" مو مثل المعروف: ما تنفع كأساس لسيارة جديدة", " is not as expected: it cannot be the base of a new car"));
                     data.Add(d); rsc.Add(e.Rsc);
                 }
                 // Every named thing in the car's records gets a name of its own: the game finds things by name, so
                 // with the game car's names it would find the game car's, and no two cars share one in the game.
                 var main = new CarRecord(data[0]); var lights = new CarRecord(data[1]);
                 main.NoBodyParts();   // the game car's bumpers, roofs and the like would sit on top of the new body
+                CarRecord.SeenFurther(data[0]);  // the garage's quality out on the road too
                 GarageFit.Apply(main);  // its garage parts hang where this car's shape has them
                 CarRecord.BumpersAsBody(data[4]); CarRecord.OwnTables(data[4], name);  // its bumpers in the body's paint
                 Lamps.MoveLights(main);  // the light of its lamps comes from the model's lamps
@@ -378,7 +379,7 @@ namespace Czft
                 uint car = BitConverter.ToUInt32(newShort, 0);
                 foreach (uint h in main.OwnNames(car).Concat(lights.OwnNames(car)))
                     if (!renamed.ContainsKey(h)) renamed[h] = Gta5.Joaat(name + "_" + h.ToString("x8"));
-                if (renamed.Count == 0) throw new Failure("سجل سيارة اللعبة " + donor + " مو مثل المعروف (ما فيه أسماء): ما تنفع كأساس لسيارة جديدة");
+                if (renamed.Count == 0) throw new Failure(Two.T("سجل سيارة اللعبة ", "The record of the game car ") + donor + Two.T(" مو مثل المعروف (ما فيه أسماء): ما تنفع كأساس لسيارة جديدة", " is not as expected (no names): it cannot be the base of a new car"));
                 for (int r = 0; r < Records.Length; r++)
                 {
                     var rec = new CarRecord(data[r]); rec.Rename(renamed); rec.SettleMaps();
@@ -407,13 +408,13 @@ namespace Czft
         // follow it in the same block, so what points behind it moves on by one), and its short name at the end.
         static void ListCar(Psin list, string name)
         {
-            const string what = "قائمة السيارات";
-            if (list.Blocks.Count != 5 || list.Root.Length < 0x18 || list.Blocks[3].Length < 0x90 || list.Blocks[0].Length < 0x30) throw new Failure("ملف من ملفات اللعبة مو مثل المعروف (" + what + ")");
+            string what = Two.T("قائمة السيارات", "car list");
+            if (list.Blocks.Count != 5 || list.Root.Length < 0x18 || list.Blocks[3].Length < 0x90 || list.Blocks[0].Length < 0x30) throw new Failure(Two.T("ملف من ملفات اللعبة مو مثل المعروف (", "A game file is not as expected (") + what + ")");
             byte[] head = list.Blocks[3];
             int count = BitConverter.ToInt32(head, 0x40);
             ulong p = BitConverter.ToUInt64(head, 0x48);
             int at = Psin.OffsetOf(p) + count * 16;
-            if (Psin.BlockOf(p) != 3 || BitConverter.ToInt32(head, 0x44) != count || count <= 0 || at > list.Blocks[1].Length || list.Blocks[1].Length % 16 != 0) throw new Failure("ملف من ملفات اللعبة مو مثل المعروف (" + what + ": الأسماء)");
+            if (Psin.BlockOf(p) != 3 || BitConverter.ToInt32(head, 0x44) != count || count <= 0 || at > list.Blocks[1].Length || list.Blocks[1].Length % 16 != 0) throw new Failure(Two.T("ملف من ملفات اللعبة مو مثل المعروف (", "A game file is not as expected (") + what + Two.T(": الأسماء)", ": names)"));
             var row = new byte[16];
             byte[] text = Encoding.ASCII.GetBytes(name);
             if (text.Length <= 15) { Buffer.BlockCopy(text, 0, row, 0, text.Length); row[15] = (byte)(0x80 + text.Length); }
@@ -440,7 +441,7 @@ namespace Czft
                 }
             int shorts = BitConverter.ToInt32(list.Root, 8);
             ulong sp = BitConverter.ToUInt64(list.Root, 0x10);
-            if (BitConverter.ToInt32(list.Root, 12) != shorts || Psin.BlockOf(sp) != 6 || Psin.OffsetOf(sp) != 0 || list.Blocks[4].Length != shorts * 4) throw new Failure("ملف من ملفات اللعبة مو مثل المعروف (" + what + ": الأسماء القصيرة)");
+            if (BitConverter.ToInt32(list.Root, 12) != shorts || Psin.BlockOf(sp) != 6 || Psin.OffsetOf(sp) != 0 || list.Blocks[4].Length != shorts * 4) throw new Failure(Two.T("ملف من ملفات اللعبة مو مثل المعروف (", "A game file is not as expected (") + what + Two.T(": الأسماء القصيرة)", ": short names)"));
             list.Grow(4, BitConverter.GetBytes(Gta5.Joaat(name)));
             Buffer.BlockCopy(BitConverter.GetBytes(shorts + 1), 0, list.Root, 8, 4); Buffer.BlockCopy(BitConverter.GetBytes(shorts + 1), 0, list.Root, 12, 4);
         }
@@ -571,8 +572,8 @@ namespace Czft
             string to = Path.Combine(Path.GetDirectoryName(dir), Aside + "old-" + Path.GetFileName(dir));
             if (Directory.Exists(to)) Directory.Delete(to, true);
             try { Directory.Move(dir, to); }
-            catch (IOException) { throw new Failure("ملفات السيارة " + Path.GetFileName(dir) + " مستخدمة الحين: سكّر اللعبة وجرّب مرة ثانية"); }
-            catch (UnauthorizedAccessException) { throw new Failure("ملفات السيارة " + Path.GetFileName(dir) + " مستخدمة الحين: سكّر اللعبة وجرّب مرة ثانية"); }
+            catch (IOException) { throw new Failure(Two.T("ملفات السيارة ", "The files of the car ") + Path.GetFileName(dir) + Two.T(" مستخدمة الحين: سكّر اللعبة وجرّب مرة ثانية", " are in use now: close the game and try again")); }
+            catch (UnauthorizedAccessException) { throw new Failure(Two.T("ملفات السيارة ", "The files of the car ") + Path.GetFileName(dir) + Two.T(" مستخدمة الحين: سكّر اللعبة وجرّب مرة ثانية", " are in use now: close the game and try again")); }
             return to;
         }
 
@@ -632,10 +633,10 @@ namespace Czft
                     }
                     want[g.Key + ".zmt"] = map.Build();
                 }
-                var list = new Psin(Record(game, dataDir, CarList, false, "قائمة سيارات اللعبة"));
+                var list = new Psin(Record(game, dataDir, CarList, false, Two.T("قائمة سيارات اللعبة", "the game's car list")));
                 foreach (var c in cars) ListCar(list, c.Name);
                 want["vehiclelist.zmt"] = list.Build();
-                var all = new CarRecord(Record(game, dataDir, AllCars, true, "سجل سيارات اللعبة"));
+                var all = new CarRecord(Record(game, dataDir, AllCars, true, Two.T("سجل سيارات اللعبة", "the game's car record")));
                 foreach (var c in cars)
                     foreach (string record in new[] { "vehicleinfo", "lights" })
                         all.Add(new CarRecord(CarRecord.ReadLoose(Path.Combine(c.Dir, record + ".zmt"))));
@@ -694,15 +695,15 @@ namespace Czft
         public static string Install(string game, string dataDir, List<string> modsDirs, Car donor, string name, string title,
             Dictionary<string, string> models, string pictures, Action<string> log)
         {
-            if (Suffixes.Any(s => !models.ContainsKey(s) || !File.Exists(models[s]))) throw new Failure("ملفات الموتر الثلاثة ما اكتملت: ما أقدر أركّبه كسيارة جديدة");
+            if (Suffixes.Any(s => !models.ContainsKey(s) || !File.Exists(models[s]))) throw new Failure(Two.T("ملفات الموتر الثلاثة ما اكتملت: ما أقدر أركّبه كسيارة جديدة", "The model's three files are not complete: it cannot be installed as a new car"));
             if (!new Psin(Handling(game, dataDir)).HasHandling(Gta5.Joaat(donor.Name)))
-                throw new Failure("سيارة اللعبة " + donor.Name + " ما لها صف في جدول القيادة: اختر سيارة ثانية كأساس للسيارة الجديدة");
+                throw new Failure(Two.T("سيارة اللعبة ", "The game car ") + donor.Name + Two.T(" ما لها صف في جدول القيادة: اختر سيارة ثانية كأساس للسيارة الجديدة", " has no row in the handling table: pick another car as the base"));
             string first = null;
             foreach (string mods in modsDirs)
             {
                 string home = Path.Combine(mods, "CarsVIMod", "cars", Folder, name);
                 if ((home + "\\" + name + "_hi.zft").Length > 230 || home.Any(c => c > 126))
-                    throw new Failure("مسار مجلد المودات طويل أو فيه حروف غير إنجليزية، واللعبة ما تقرأ منه سيارة جديدة:\r\n" + home);
+                    throw new Failure(Two.T("مسار مجلد المودات طويل أو فيه حروف غير إنجليزية، واللعبة ما تقرأ منه سيارة جديدة:\r\n", "The path of the mods folder is long or has non-English letters, and the game cannot read a new car from it:\r\n") + home);
                 // Made whole in a folder of its own first, then put in its place at once: an install cut short leaves no half car.
                 Sweep(Path.GetDirectoryName(home));
                 string dir = Path.Combine(Path.GetDirectoryName(home), Aside + name);

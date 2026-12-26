@@ -47,17 +47,23 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.2.1", UpdatesDate = "2026-12-26";
+        public const string UpdatesVersion = "1.3.0", UpdatesDate = "2026-12-26";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "العجلات تتحرك لحالها", "تعليق السيارة صار ينتقل كامل من سيارة اللعبة، فكل كفر يطلع وينزل مع الطريق مثل سيارات اللعبة." },
-                new[] { "أطقم الكفرات", "مقاس الكفر صار من سيارة اللعبة اللي تختارها، بدل مقاس واحد لكل السيارات كان يخلي السيارة ترتفع عن الأرض." },
-                new[] { "ركّب سياراتك من جديد", "السيارات المركبة بنسخة 1.2.0 تعليقها ثابت، وما تنضبط إلا إذا ركّبتها مرة ثانية. صفحة سياراتي تقول لك أي سيارة." } } },
+                new[] { "تضرر السيارة", "الصدمة الخفيفة ما عاد تخرب السيارة المركبة كأنها صدمة قوية." },
+                new[] { "خيارات القراج", "المرايات الكربون والمقابض والشبك والشعارات وخطوط النوافذ تشتغل على سيارتك." },
+                new[] { "جودة خارج القراج", "السيارة تبقى واضحة مثل القراج لمسافة أبعد وأنت بالشارع." },
+                new[] { "أعد تركيب القديمة", "زر في صفحة سياراتي يعيد تركيب كل سياراتك القديمة مرة وحدة." },
+                new[] { "زر رجوع", "يقفل الموتر المفتوح ويرجعك لصفحة التركيب، حتى وهو يفتح." },
+                new[] { "إنجليزي كامل", "تغيير اللغة صار يغيّر البرنامج كله، بدون ما تعيد تشغيله." } } },
             { "en", new[] {
-                new[] { "Wheels move on their own", "The whole suspension now comes from the game car, so each wheel goes up and down with the road as on the game's own cars." },
-                new[] { "Wheel kits", "The wheel size is now that of the game car you pick, not one size for every car, which left cars standing above the road." },
-                new[] { "Install your cars again", "Cars installed with 1.2.0 have a stiff suspension and are only put right by installing them again. My cars tells you which." } } },
+                new[] { "Damage", "A light bump no longer wrecks an installed car as a hard crash would." },
+                new[] { "Garage options", "Carbon mirrors, handles, grille, badges and window strips work on your car." },
+                new[] { "Quality outside the garage", "The car stays as sharp as in the garage up to a longer distance." },
+                new[] { "Reinstall the old ones", "A button on My cars installs all your older cars again in one go." },
+                new[] { "Back button", "Closes the open model and takes you to the install page, even while it loads." },
+                new[] { "Full English", "Changing the language now changes the whole program, with no restart." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -195,7 +201,7 @@ namespace ManualVI
                 { "GNote", "Saved at once; with the game running, its gauge changes within a second." },
                 { "S_dual", "Dual" }, { "S_round", "Round" }, { "S_digital", "Digital" }, { "S_sport", "Sport" }, { "S_minimal", "Minimal" },
                 { "Lang", "عربي" },
-                { "Tagline", "Manual gearbox, an open garage and your own cars in the game: one mod for every runner" },
+                { "Tagline", "Manual gearbox, an open garage and your own cars in the game: one mod, any runner" },
                 { "Quick", "Quick access" },
                 { "FolderCap", "Folder" }, { "FolderTitle", "Change" },
                 { "LogCap", "A problem?" }, { "LogTitle", "Report" }, { "LogSub", "a file to send" },
@@ -248,7 +254,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.2.1";
+        public const string AppVersion = "1.3.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -441,6 +447,7 @@ namespace ManualVI
             using (var sf = new StringFormat())
             using (var b = new SolidBrush(c))
             {
+                text = Czft.Two.S(text);
                 if (Rtl && !ltr) sf.FormatFlags |= StringFormatFlags.DirectionRightToLeft;
                 int a = align;
                 if (Rtl && ltr && a != 1) a = 2 - a;
@@ -461,6 +468,7 @@ namespace ManualVI
         // ---- Painting -----------------------------------------------------------------------------------------
         protected override void OnPaint(PaintEventArgs e)
         {
+            Czft.Two.Ar = Rtl;
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAlias;
@@ -517,12 +525,13 @@ namespace ManualVI
             string[] names = { LV("تلبيسة", "Livery"), LV("ملصقات", "Stickers"), LV("تركيب", "Install"), LV("سياراتي", "My cars"), LV("المعرض", "Gallery") };
             // (the workshop moves between its own pages too: a showroom car opens in the editor)
             if (shop != null && page == "czft" && shopTab < 0) { shopShow = shop.TabNow == 3; if (shop.TabNow == 0) shopCars = false; }
-            var all = M(x, 11, 5 * 84 + 8, 38);
+            int step = Rtl ? 84 : 92;     // (the English names are longer)
+            var all = M(x, 11, 5 * step + 8, 38);
             Fill(g, all, 12, Theme.Field);
             for (int i = 0; i < ids.Length; i++)
             {
                 string id = ids[i], hot = "tool" + i;
-                var r = M(x + 4 + i * 84, 15, 82, 30);
+                var r = M(x + 4 + i * step, 15, step - 2, 30);
                 bool on = id == "showroom" ? page == "czft" && shopShow : id == "cars" ? page == "czft" && shopCars && !shopShow : id == "czft" ? page == "czft" && !shopCars && !shopShow : page == id;
                 if (on) Fill(g, r, 9, Color.FromArgb(236, 236, 239));
                 else if (Hov(hot)) Fill(g, r, 9, A(26, 255, 255, 255));
@@ -567,7 +576,7 @@ namespace ManualVI
                 if (IsLarpDir(larpDir)) shop.UseRunner(larpDir);
                 shop.Go = p => { page = p; Invalidate(); };
                 shop.BinPicked = d => { if (IsLarpDir(d)) { larpDir = d; SaveSettings(); } };
-                shop.Invalidated += delegate { if (page == "settings") Invalidate(); };
+                shop.Invalidated += delegate { if (page == "settings" || (page == "czft" && shop.CanBack) != backShown) Invalidate(); };
                 shopFailed = false;
                 return true;
             }
@@ -727,10 +736,13 @@ namespace ManualVI
             using (var b = new SolidBrush(dot)) g.FillEllipse(b, Rtl ? pr.Right - 22 : pr.X + 14, pr.Y + 11, 8, 8);
             Txt(g, pill, F(13, true), Color.White, new RectangleF(pr.X + (Rtl ? 8 : 28), pr.Y, pr.Width - 36, pr.Height), 0);
 
+            backShown = page == "czft" && shop != null && shopTab < 0 && shop.CanBack;
+            if (backShown) DrawBack(g, bw - 154);
+
             var lr = M(bw - 154, 15, 64, 30);
             Sheet(g, lr, 15, Hov("lang"));
             Txt(g, T("Lang"), F(13, false), Color.White, lr, 1);
-            AddHot("lang", lr, () => { lang = Rtl ? "en" : "ar"; SaveSettings(); });
+            AddHot("lang", lr, () => SetLang(Rtl ? "en" : "ar"));
 
             var mr = M(bw - 82, 13, 34, 34);
             if (Hov("min")) Fill(g, mr, 8, A(30, 255, 255, 255));
@@ -745,6 +757,28 @@ namespace ManualVI
                 g.DrawLine(pen, cr.X + 22, cr.Y + 12, cr.X + 12, cr.Y + 22);
             }
             AddHot("close", cr, Close);
+        }
+
+        // The way back from an open car to the installer's first page: in the bar's room between the tools and the language.
+        bool backShown;
+        void DrawBack(Graphics g, float end)
+        {
+            float from = 296 + 5 * (Rtl ? 84 : 92) + 8, w = Rtl ? 92 : 78;
+            var r = M(from + (end - from - w) / 2, 13, w, 34);
+            bool hot = Hov("back");
+            Fill(g, r, 17, hot ? Theme.PanelHot : Theme.Field);
+            Border(g, r, 17, hot ? A(120, 255, 255, 255) : Theme.FieldLine);
+            // a light disc with an arrow that points the way the language goes back
+            var d = new RectangleF(Rtl ? r.Right - 30 : r.X + 4, r.Y + 4, 26, 26);
+            using (var b = new SolidBrush(hot ? Color.White : Color.FromArgb(236, 236, 239))) g.FillEllipse(b, d);
+            float cx = d.X + 13, cy = d.Y + 13, s = Rtl ? 1 : -1;
+            using (var pen = new Pen(Theme.OnAccent, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                g.DrawLine(pen, cx - 5 * s, cy, cx + 5 * s, cy);
+                g.DrawLines(pen, new[] { new PointF(cx + 1 * s, cy - 4.5f), new PointF(cx + 5.5f * s, cy), new PointF(cx + 1 * s, cy + 4.5f) });
+            }
+            Txt(g, LV("رجوع", "Back"), F(13, true), Color.White, new RectangleF(Rtl ? r.X + 6 : r.X + 30, r.Y, r.Width - 38, r.Height), 1);
+            AddHot("back", r, () => { if (shop != null) shop.Back(); });
         }
 
         // The column of sections, as in an editor: the pages by number with a word on each one's state, and under
@@ -1180,6 +1214,47 @@ namespace ManualVI
                 car = d.Car;
             }
             OpenLivery(car);
+        }
+
+        // The whole program in the other language, with what is open left as it is.
+        void SetLang(string to)
+        {
+            string from = lang; lang = to;
+            Czft.Two.Ar = Rtl;
+            status = InTongue(status, Strings.All[from], Strings.All[to]); livMsg = "";
+            if (shop != null) shop.Invalidate();
+            var old = led; led = null;
+            if (old != null)
+            {
+                string was = page, wasShop = shopPage; var car = ledCar; bool shownNow = old.Visible;
+                old.ShowTools(null);
+                if (stk != null) stk.Speak(Rtl);
+                OpenLivery(car);
+                if (led != null) { led.Take(old); page = was; shopPage = wasShop; }
+                else { led = old; ledCar = car; }
+                if (led != old) { Controls.Remove(old); old.Dispose(); }
+                ledStk = !ledStk;      // (its tools are put beside it again)
+            }
+            else if (stk != null) stk.Speak(Rtl);
+            SaveSettings();
+            Invalidate();
+        }
+
+        // A line that was said in one language, in the other one ("{0}" stands for a name or a number).
+        static string InTongue(string line, Dictionary<string, string> from, Dictionary<string, string> to)
+        {
+            if (string.IsNullOrEmpty(line)) return line;
+            string b;
+            foreach (var kv in from) if (kv.Value == line && to.TryGetValue(kv.Key, out b)) return b;
+            foreach (var kv in from)
+            {
+                if (!kv.Value.Contains("{0}") || kv.Value.Trim() == "{0}" || !to.TryGetValue(kv.Key, out b)) continue;
+                string like = "^" + System.Text.RegularExpressions.Regex.Escape(kv.Value);
+                for (int i = 0; i < 4; i++) { string hole = "\\{" + i + "}"; int at = like.IndexOf(hole); if (at >= 0) like = like.Substring(0, at) + "(?<n" + i + ">.*?)" + like.Substring(at + hole.Length); }
+                var m = System.Text.RegularExpressions.Regex.Match(line, like + "$");
+                if (m.Success) return string.Format(b, m.Groups["n0"].Value, m.Groups["n1"].Value, m.Groups["n2"].Value, m.Groups["n3"].Value);
+            }
+            return line;
         }
 
         // The car goes into the editor's middle, with the livery tools beside it.

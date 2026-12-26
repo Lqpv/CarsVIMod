@@ -145,7 +145,7 @@ namespace Czft
             // (many models are drawn a fifth bigger than the real car: beside the game's cars and its driver they look like giants)
             double hips = 0; foreach (Piece p in pieces) if (p.Role == "paint" || p.Role == "paintdoor") for (int i = 0; i + 1 < p.P.Length; i += 3) if (Math.Abs(p.P[i + 1] - rearY) < 0.6) hips = Math.Max(hips, Math.Abs(p.P[i]));        // (over the rear wheels: no mirrors there)
             if (log != null) log("size: " + N(2 * hips) + " wide over the rear wheels");
-            if (2 * hips > 2.2) say(Check.Warn, "size", string.Format(CultureInfo.InvariantCulture, "الموديل مرسوم أكبر من الحقيقي: عرضه {0:0.00} متر، يناسبه حجم {1}%", 2 * hips, (int)Math.Round(Engine.Size * 100 * 2.12 / (2 * hips))), null, new[] { "size" }, null);
+            if (2 * hips > 2.2) say(Check.Warn, "size", string.Format(CultureInfo.InvariantCulture, Two.T("الموديل مرسوم أكبر من الحقيقي: عرضه {0:0.00} متر، يناسبه حجم {1}%", "The model is drawn bigger than real: {0:0.00} m wide, a size of {1}% suits it"), 2 * hips, (int)Math.Round(Engine.Size * 100 * 2.12 / (2 * hips))), null, new[] { "size" }, null);
             Lights(pieces, views, body, say, log);
             Sight(pieces, places, say, log);
             { double[] seat; places.TryGetValue("seat_dside_f", out seat); Leather(pieces, views, seat, half, say, log); }
@@ -160,15 +160,15 @@ namespace Czft
         static void Orders(List<Piece> pieces, Dictionary<string, double[]> places, double[] wheelAt, bool seatMet, bool turned, bool backwards, double half, Action<string, string, string, IEnumerable<int>, string[], double[]> say, Action<string> log)
         {
             double[] look = { 200, 25 }, seat; places.TryGetValue("seat_dside_f", out seat);
-            if (backwards) { say(Check.Bad, "front", "الموتر معكوس: قدامه صاير ورا", null, new[] { "flip" }, null); return; }
-            if (wheelAt == null) say(Check.Warn, "driver", "ما لقيت دركسون في الموتر: السواق ينحط بالتقدير، والدركسون ما يلف", null, new[] { "tags" }, look);
+            if (backwards) { say(Check.Bad, "front", Two.T("الموتر معكوس: قدامه صاير ورا", "The model is backwards: its front is at the rear"), null, new[] { "flip" }, null); return; }
+            if (wheelAt == null) say(Check.Warn, "driver", Two.T("ما لقيت دركسون في الموتر: السواق ينحط بالتقدير، والدركسون ما يلف", "No steering wheel found in the model: the driver is placed by estimate and the wheel does not turn"), null, new[] { "tags" }, look);
             else if (seat != null)
             {
                 double dx = Math.Abs(wheelAt[0] - seat[0]), dy = wheelAt[1] - seat[1], dz = wheelAt[2] - seat[2];
                 log("check wheel: " + N(dx) + " across, " + N(dy) + " ahead, " + N(dz) + " over the seat");
-                if (dx > 0.12 || dy < 0.22 || dy > 0.75 || dz < 0 || dz > 0.6) say(Check.Warn, "driver", "الدركسون مو قدام السواق بالضبط: شيّك على مكانه في الصورة", Enumerable.Range(0, pieces.Count).Where(k => pieces[k].Rigid == "bone:steeringwheel"), new[] { "tags" }, look);
+                if (dx > 0.12 || dy < 0.22 || dy > 0.75 || dz < 0 || dz > 0.6) say(Check.Warn, "driver", Two.T("الدركسون مو قدام السواق بالضبط: شيّك على مكانه في الصورة", "The steering wheel is not straight before the driver: check its place in the picture"), Enumerable.Range(0, pieces.Count).Where(k => pieces[k].Rigid == "bone:steeringwheel"), new[] { "tags" }, look);
             }
-            if (!seatMet) say(wheelAt == null ? Check.Warn : Check.Info, "driver", "ما لقيت كرسي تحت السواق: مكانه محسوب من الدركسون بس", null, null, look);
+            if (!seatMet) say(wheelAt == null ? Check.Warn : Check.Info, "driver", Two.T("ما لقيت كرسي تحت السواق: مكانه محسوب من الدركسون بس", "No seat found under the driver: the place is worked out from the steering wheel only"), null, null, look);
             if (seat != null)
             {
                 // the roof over the driver's head, and the floor under
@@ -177,8 +177,8 @@ namespace Czft
                     for (int t = 0; t + 2 < p.T.Length; t += 3) { double z = Over(p, t, seat[0], seat[1] - 0.02); if (!double.IsNaN(z) && z > seat[2] + 0.45) roof = Math.Min(roof, z); }
                 foreach (Piece p in pieces.Where(q => q.Role == "paint" || q.Role == "paintdoor")) for (int i = 0; i + 2 < p.P.Length; i += 3) if (p.P[i] < 0 && Math.Abs(p.P[i + 1] - seat[1]) < 0.3 && p.P[i + 2] > seat[2] && p.P[i + 2] < seat[2] + 0.4) side = Math.Max(side, -p.P[i]);
                 log("check driver: roof " + (roof > 1e8 ? "none" : N(roof - seat[2])) + " over the seat, body side " + N(side + seat[0]) + " beside");
-                if (roof < seat[2] + 0.72) say(Check.Warn, "driver", "راس السواق قريب من السقف أو طالع منه: كبّر الموتر شوي أو شيّك على كرسيه", null, null, look);
-                if (side > 0 && side + seat[0] < 0.2) say(Check.Warn, "driver", "السواق لاصق في الباب أو طالع منه", null, null, look);
+                if (roof < seat[2] + 0.72) say(Check.Warn, "driver", Two.T("راس السواق قريب من السقف أو طالع منه: كبّر الموتر شوي أو شيّك على كرسيه", "The driver's head is near the roof or through it: make the model a little bigger or check the seat"), null, null, look);
+                if (side > 0 && side + seat[0] < 0.2) say(Check.Warn, "driver", Two.T("السواق لاصق في الباب أو طالع منه", "The driver touches the door or sticks out of it"), null, null, look);
             }
             if (turned) log("check: cabin turned over to the left");
         }
@@ -193,7 +193,7 @@ namespace Czft
         }
 
         static readonly string[][] Need = {
-            new[] { "head", "f", "اللمبات الأمامية" }, new[] { "ind", "f", "الإشارات الأمامية" }, new[] { "stop", "r", "لمبات البريك" }, new[] { "ind", "r", "الإشارات الخلفية" }, new[] { "rev", "r", "لمبات الريوس" } };
+            new[] { "head", "f", Two.T("اللمبات الأمامية", "the headlights") }, new[] { "ind", "f", Two.T("الإشارات الأمامية", "the front indicators") }, new[] { "stop", "r", Two.T("لمبات البريك", "the brake lights") }, new[] { "ind", "r", Two.T("الإشارات الخلفية", "the rear indicators") }, new[] { "rev", "r", Two.T("لمبات الريوس", "the reversing lights") } };
 
         // Every lamp a car has, on both sides, each where it belongs and seen from outside.
         static void Lights(List<Piece> pieces, View[] views, Box3 body, Action<string, string, string, IEnumerable<int>, string[], double[]> say, Action<string> log)
@@ -212,12 +212,12 @@ namespace Czft
                 if (side[0].Count + side[1].Count == 0)
                 {
                     line.Add(need[0] + need[1] + " none");
-                    bool rev = need[0] == "rev"; say(rev ? Check.Info : Check.Warn, "lamps", "ما لقيت " + need[2] + " في الموتر" + (rev ? "" : ": ما بتنور"), null, new[] { "lamps" }, look); continue;
+                    bool rev = need[0] == "rev"; say(rev ? Check.Info : Check.Warn, "lamps", Two.T("ما لقيت ", "Could not find ") + need[2] + Two.T(" في الموتر", " in the model") + (rev ? "" : Two.T(": ما بتنور", ": they will not light")), null, new[] { "lamps" }, look); continue;
                 }
                 if ((side[0].Count == 0 || side[1].Count == 0) && need[0] != "rev")
                 {
                     line.Add(need[0] + need[1] + " one side");
-                    say(Check.Warn, "lamps", need[2] + ": لقيتها جهة " + (side[0].Count == 0 ? "الراكب" : "السواق") + " بس، والجهة الثانية ما بتنور", side[0].Concat(side[1]), new[] { "lamps" }, look); continue;
+                    say(Check.Warn, "lamps", need[2] + Two.T(": لقيتها جهة ", ": found only on the ") + (side[0].Count == 0 ? Two.T("الراكب", "passenger") : Two.T("السواق", "driver")) + Two.T(" بس، والجهة الثانية ما بتنور", " side; the other side will not light"), side[0].Concat(side[1]), new[] { "lamps" }, look); continue;
                 }
                 // what of it is seen, and what hides it
                 var seen = new double[2]; var worst = new int[] { -1, -1 }; var tall = new double[2]; var wide = new double[2]; var turned = new double[2];
@@ -241,19 +241,19 @@ namespace Czft
                     {
                         var of = new List<int>(); if (worst[s] >= 0) of.Add(worst[s]);
                         if (s == 0 && seen[1] < 0.28) { if (worst[1] >= 0) of.Add(worst[1]); s = 1; }
-                        say(Check.Warn, "lamps", need[2] + ": قدامها قطعة تغطيها" + (of.Count > 0 ? " (الأحمر في الصورة)" : ""), of, of.Count > 0 ? new[] { "glass", "out" } : new[] { "lamps" }, look);
+                        say(Check.Warn, "lamps", need[2] + Two.T(": قدامها قطعة تغطيها", ": a piece in front covers them") + (of.Count > 0 ? Two.T(" (الأحمر في الصورة)", " (red in the picture)") : ""), of, of.Count > 0 ? new[] { "glass", "out" } : new[] { "lamps" }, look);
                     }
                 if (side[0].Count > 0 && side[1].Count > 0 && (Math.Abs(tall[0] - tall[1]) > 0.1 || Math.Abs(wide[0] - wide[1]) > 0.12))
-                    say(Check.Warn, "lamps", need[2] + ": اليمين مو مثل اليسار", side[0].Concat(side[1]), new[] { "lamps" }, look);
+                    say(Check.Warn, "lamps", need[2] + Two.T(": اليمين مو مثل اليسار", ": right is not like left"), side[0].Concat(side[1]), new[] { "lamps" }, look);
             }
             // a lamp of the road named, but standing at the wrong end
             var wrong = faces.Where(k => { string w = LampWords.Head(pieces[k]), kind = Lamps.Kind(w); double off = (cy(k) - mid) / len; return kind == "head" && off < -0.2 || (kind == "stop" || kind == "rev") && off > 0.2; }).ToList();
-            if (wrong.Count > 0) say(Check.Warn, "lamps", "لمبات مسمّاة أمامية وهي ورا، أو العكس", wrong, new[] { "hard", "lamps" }, null);
+            if (wrong.Count > 0) say(Check.Warn, "lamps", Two.T("لمبات مسمّاة أمامية وهي ورا، أو العكس", "Lamps named front are at the rear, or the other way round"), wrong, new[] { "hard", "lamps" }, null);
             // what glows and is no lamp of the road, outside the cabin
             var unknown = new List<int>(); int[] shown = Shown(views, pieces.Count);
             for (int k = 0; k < pieces.Count; k++) if (Lit(pieces[k]) && Lamps.BoneOf(pieces[k]) == null && shown[k] > 25) unknown.Add(k);
             line.Add("unnamed " + unknown.Count);
-            if (unknown.Count > 0) say(Check.Info, "lamps", "لمبات إضافية ما لها وظيفة في اللعبة (كشافات أو ليد): تبان وما تنور مع أنوار السيارة", unknown, new[] { "lamp", "hard" }, null);
+            if (unknown.Count > 0) say(Check.Info, "lamps", Two.T("لمبات إضافية ما لها وظيفة في اللعبة (كشافات أو ليد): تبان وما تنور مع أنوار السيارة", "Extra lamps the game has no job for (spotlights or LED bars): they show but do not light with the car's lamps"), unknown, new[] { "lamp", "hard" }, null);
             log("check lamps: " + string.Join(", ", line.ToArray()));
         }
 
@@ -270,7 +270,7 @@ namespace Czft
         {
             double[] seat; if (!places.TryGetValue("seat_dside_f", out seat)) return;
             double[] eye = { seat[0], seat[1] + 0.08, seat[2] + 0.62 }; var line = new List<string>();
-            var ways = new[] { new { Name = "الزجاج الأمامي", Azimuth = 0.0, Look = new[] { 65.0, 15 } }, new { Name = "قزاز باب السواق", Azimuth = -75.0, Look = new[] { 180.0, 10 } }, new { Name = "قزاز باب الراكب", Azimuth = 68.0, Look = new[] { 0.0, 10 } } };
+            var ways = new[] { new { Name = Two.T("الزجاج الأمامي", "the windscreen"), Azimuth = 0.0, Look = new[] { 65.0, 15 } }, new { Name = Two.T("قزاز باب السواق", "the driver's window"), Azimuth = -75.0, Look = new[] { 180.0, 10 } }, new { Name = Two.T("قزاز باب الراكب", "the passenger's window"), Azimuth = 68.0, Look = new[] { 0.0, 10 } } };
             foreach (var way in ways)
             {
                 int clear = 0, open = 0, all = 0; var over = new Dictionary<int, int>();
@@ -291,8 +291,8 @@ namespace Czft
                     else if (solid > 2.5) open++; else over[by] = (over.ContainsKey(by) ? over[by] : 0) + 1;
                 }
                 line.Add(N(clear / (double)all) + " clear " + N(open / (double)all) + " open");
-                if (clear + open < 0.2 * all && over.Count > 0) say(Check.Warn, "glass", way.Name + " مسدود: السواق ما يشوف منه", over.OrderByDescending(kv => kv.Value).Take(1).Select(kv => kv.Key), new[] { "glass", "out" }, way.Look);
-                else if (open > 0.6 * all) say(way.Azimuth == 0 ? Check.Warn : Check.Info, "glass", way.Name + " ما لقيته في الموتر", null, null, way.Look);
+                if (clear + open < 0.2 * all && over.Count > 0) say(Check.Warn, "glass", way.Name + Two.T(" مسدود: السواق ما يشوف منه", " is blocked: the driver cannot see through it"), over.OrderByDescending(kv => kv.Value).Take(1).Select(kv => kv.Key), new[] { "glass", "out" }, way.Look);
+                else if (open > 0.6 * all) say(way.Azimuth == 0 ? Check.Warn : Check.Info, "glass", way.Name + Two.T(" ما لقيته في الموتر", " was not found in the model"), null, null, way.Look);
             }
             log("check sight (ahead, left, right): " + string.Join("; ", line.ToArray()));
         }
@@ -324,8 +324,8 @@ namespace Czft
             var bare = Enumerable.Range(0, pieces.Count).Where(k => soft(pieces[k]) && shown[k] > 400 && pieces[k].Rigid != "bone:steeringwheel").ToList();
             int leather = pieces.Where(soft).Sum(p => p.Tris);
             log("check leather: " + leather + " triangles, seen bare from outside " + bare.Sum(k => shown[k]) + " cm2: " + string.Join(", ", bare.Select(k => pieces[k].Name + " " + shown[k]).ToArray()));
-            if (leather == 0) say(Check.Info, "leather", "ما عرفت جلد الكراسي: تغيير التنجيد من القراج ما بيبان", null, null, new[] { 200.0, 25 });
-            if (bare.Count > 0) say(Check.Warn, "leather", "جلد الداخلية طالع برا السيارة: بيتلون مع التنجيد من القراج", bare, new[] { "hard", "out" }, null);
+            if (leather == 0) say(Check.Info, "leather", Two.T("ما عرفت جلد الكراسي: تغيير التنجيد من القراج ما بيبان", "The seat leather was not told: changing the upholstery in the garage will not show"), null, null, new[] { 200.0, 25 });
+            if (bare.Count > 0) say(Check.Warn, "leather", Two.T("جلد الداخلية طالع برا السيارة: بيتلون مع التنجيد من القراج", "Cabin leather shows outside the car: it will change colour with the garage's upholstery"), bare, new[] { "hard", "out" }, null);
         }
 
         // Where people sit: what is seen there from outside is seen through an open window.
@@ -426,8 +426,8 @@ namespace Czft
             }
             var whole = Enumerable.Range(0, pieces.Count).Where(k => mine[k].Count > 0 && mine[k].Count(i => loose.Contains(i)) >= 0.8 * mine[k].Count).ToList();
             log("check loose: " + told + " lumps in the air, " + whole.Count + " whole pieces: " + string.Join(", ", whole.Take(8).Select(k => pieces[k].Name).ToArray()));
-            if (whole.Count > 0) say(Check.Warn, "loose", whole.Count == 1 ? "قطعة طايرة ما هي ماسكة في السيارة" : whole.Count + " قطع طايرة ما هي ماسكة في السيارة", whole, new[] { "out" }, null);
-            else if (told > 0) say(Check.Info, "loose", "أجزاء صغيرة من الموتر ما هي ماسكة في الهيكل، من رسمة المصمم نفسه", null, null, null);
+            if (whole.Count > 0) say(Check.Warn, "loose", whole.Count == 1 ? Two.T("قطعة طايرة ما هي ماسكة في السيارة", "A floating piece is not attached to the car") : whole.Count + Two.T(" قطع طايرة ما هي ماسكة في السيارة", " floating pieces are not attached to the car"), whole, new[] { "out" }, null);
+            else if (told > 0) say(Check.Info, "loose", Two.T("أجزاء صغيرة من الموتر ما هي ماسكة في الهيكل، من رسمة المصمم نفسه", "Small pieces of the model are not attached to the body, drawn so by the designer"), null, null, null);
         }
 
         // The doors, the bonnet and the boot: there, in pairs, and each piece near the door it moves with.
@@ -437,14 +437,14 @@ namespace Czft
             Func<string, Box3> skin = t => { var b = new Box3(); foreach (int k in get(t).Where(q => pieces[q].Role == "paintdoor" || pieces[q].Role == "paint")) { Box3 q = Box(pieces[k]); b.Add(q.Lo[0], q.Lo[1], q.Lo[2]); b.Add(q.Hi[0], q.Hi[1], q.Hi[2]); } return b; };
             Box3 lf = skin("door_dside_f"), rf = skin("door_pside_f"), lr = skin("door_dside_r"), rr = skin("door_pside_r"); double[] look = { 200, 15 };
             log("check panels: doors " + string.Join(" ", new[] { lf, rf, lr, rr }.Select(b => b.Count == 0 ? "-" : N(b.Hi[1] - b.Lo[1])).ToArray()) + ", bonnet " + get("bonnet").Count + ", boot " + get("boot").Count);
-            if (lf.Count == 0 && rf.Count == 0) say(Check.Warn, "doors", "ما قدرت أفصل الأبواب عن الهيكل: ما بتفتح", null, new[] { "tags" }, look);
+            if (lf.Count == 0 && rf.Count == 0) say(Check.Warn, "doors", Two.T("ما قدرت أفصل الأبواب عن الهيكل: ما بتفتح", "The doors could not be separated from the body: they will not open"), null, new[] { "tags" }, look);
             else
             {
-                foreach (var pair in new[] { new { A = lf, B = rf, Name = "الأبواب الأمامية", T = "f" }, new { A = lr, B = rr, Name = "الأبواب الخلفية", T = "r" } })
+                foreach (var pair in new[] { new { A = lf, B = rf, Name = Two.T("الأبواب الأمامية", "the front doors"), T = "f" }, new { A = lr, B = rr, Name = Two.T("الأبواب الخلفية", "the rear doors"), T = "r" } })
                 {
                     var of = get("door_dside_" + pair.T).Concat(get("door_pside_" + pair.T));
-                    if ((pair.A.Count == 0) != (pair.B.Count == 0)) say(Check.Warn, "doors", pair.Name + ": باب واحد بس انفصل عن الهيكل", of, new[] { "tags" }, look);
-                    else if (pair.A.Count > 0 && (Enumerable.Range(1, 2).Any(a => Math.Abs(pair.A.Lo[a] - pair.B.Lo[a]) > 0.1) || Math.Abs(pair.A.Hi[1] - pair.B.Hi[1]) > 0.1)) say(Check.Warn, "doors", pair.Name + ": اليمين مو بمقاس اليسار", of, new[] { "tags" }, look);
+                    if ((pair.A.Count == 0) != (pair.B.Count == 0)) say(Check.Warn, "doors", pair.Name + Two.T(": باب واحد بس انفصل عن الهيكل", ": only one came apart from the body"), of, new[] { "tags" }, look);
+                    else if (pair.A.Count > 0 && (Enumerable.Range(1, 2).Any(a => Math.Abs(pair.A.Lo[a] - pair.B.Lo[a]) > 0.1) || Math.Abs(pair.A.Hi[1] - pair.B.Hi[1]) > 0.1)) say(Check.Warn, "doors", pair.Name + Two.T(": اليمين مو بمقاس اليسار", ": right is not the size of left"), of, new[] { "tags" }, look);
                 }
                 var far = new List<int>();
                 foreach (string t in new[] { "door_dside_f", "door_pside_f", "door_dside_r", "door_pside_r" })
@@ -452,10 +452,10 @@ namespace Czft
                     Box3 s = t == "door_dside_f" ? lf : t == "door_pside_f" ? rf : t == "door_dside_r" ? lr : rr; if (s.Count == 0) continue;
                     foreach (int k in get(t)) { Box3 b = Box(pieces[k]); double y = (b.Lo[1] + b.Hi[1]) / 2, z = (b.Lo[2] + b.Hi[2]) / 2; if (y < s.Lo[1] - 0.25 || y > s.Hi[1] + 0.25 || z < s.Lo[2] - 0.25 || z > s.Hi[2] + 0.8) far.Add(k); }
                 }
-                if (far.Count > 0) say(Check.Warn, "doors", "قطع محسوبة على باب وهي بعيدة عنه: بتتحرك معه إذا انفتح", far, new[] { "body" }, look);
+                if (far.Count > 0) say(Check.Warn, "doors", Two.T("قطع محسوبة على باب وهي بعيدة عنه: بتتحرك معه إذا انفتح", "Pieces counted with a door are far from it: they will move with it when it opens"), far, new[] { "body" }, look);
             }
-            if (get("bonnet").Count == 0) say(Check.Info, "doors", "الكبوت ما انفصل عن الهيكل: ما بيفتح", null, new[] { "tags" }, new[] { 60.0, 25 });
-            if (get("boot").Count == 0) say(Check.Info, "doors", "الشنطة ما انفصلت عن الهيكل: ما بتفتح", null, new[] { "tags" }, new[] { -60.0, 20 });
+            if (get("bonnet").Count == 0) say(Check.Info, "doors", Two.T("الكبوت ما انفصل عن الهيكل: ما بيفتح", "The bonnet did not come apart from the body: it will not open"), null, new[] { "tags" }, new[] { 60.0, 25 });
+            if (get("boot").Count == 0) say(Check.Info, "doors", Two.T("الشنطة ما انفصلت عن الهيكل: ما بتفتح", "The boot did not come apart from the body: it will not open"), null, new[] { "tags" }, new[] { -60.0, 20 });
         }
 
         // One side against the other, and panels whose face looks inwards (the game does not draw a face from behind).
@@ -474,8 +474,8 @@ namespace Czft
             double share = off / (double)Math.Max(1, off + same); int seen = 0, inward = 0; var back = new Dictionary<int, int>();
             foreach (View v in views) for (int i = 0; i < v.FirstId.Length; i++) { int id = v.FirstId[i]; if (id < 0 || pieces[id].Role != "paint" && pieces[id].Role != "paintdoor") continue; seen++; if (v.Away[i]) { inward++; back[id] = (back.ContainsKey(id) ? back[id] : 0) + 1; } }
             log("check sides: " + N(share) + " unlike; paint facing inwards " + N(inward / (double)Math.Max(1, seen)) + ": " + string.Join(", ", back.OrderByDescending(kv => kv.Value).Take(4).Select(kv => pieces[kv.Key].Name + " " + kv.Value).ToArray()));
-            if (share > 0.22) say(Check.Warn, "sides", "جنب السيارة اليمين مو مثل اليسار: ممكن فيه قطعة ناقصة", odd.OrderByDescending(kv => kv.Value).Take(3).Select(kv => kv.Key), null, new[] { 180.0, 5 });
-            if (inward > 0.08 * seen) say(Check.Warn, "sides", "قطع هيكل وجهها للداخل: بتبان مفتوحة في اللعبة", back.Where(kv => kv.Value > 400).Select(kv => kv.Key), null, null);
+            if (share > 0.22) say(Check.Warn, "sides", Two.T("جنب السيارة اليمين مو مثل اليسار: ممكن فيه قطعة ناقصة", "The right side is not like the left: a piece may be missing"), odd.OrderByDescending(kv => kv.Value).Take(3).Select(kv => kv.Key), null, new[] { 180.0, 5 });
+            if (inward > 0.08 * seen) say(Check.Warn, "sides", Two.T("قطع هيكل وجهها للداخل: بتبان مفتوحة في اللعبة", "Body pieces face inwards: they will look open in the game"), back.Where(kv => kv.Value > 400).Select(kv => kv.Key), null, null);
         }
 
         // The number plates lie on the body, with nothing over them.
@@ -491,23 +491,23 @@ namespace Czft
                     double g = v.Solid[px] - d; gap.Add(g); if (g > 0.03) over[v.SolidId[px]] = (over.ContainsKey(v.SolidId[px]) ? over[v.SolidId[px]] : 0) + 1;
                 }
                 double mid = Gap(gap); log("check " + end + ": body " + N(mid) + " over the plate, " + empty + " of 15 open");
-                string name = end == "plate_f" ? "اللوحة الأمامية" : "اللوحة الخلفية"; double[] look = { end == "plate_f" ? 68 : -68, 10 };
-                if (mid > 0.03) say(Check.Warn, "plate", name + " وراها قطعة تغطيها", over.OrderByDescending(kv => kv.Value).Take(1).Select(kv => kv.Key), new[] { "plate" }, look);
-                else if (mid < -0.08 || empty > 8) say(Check.Warn, "plate", name + " طايرة عن الهيكل", null, new[] { "plate" }, look);
+                string name = end == "plate_f" ? Two.T("اللوحة الأمامية", "the front plate") : Two.T("اللوحة الخلفية", "the rear plate"); double[] look = { end == "plate_f" ? 68 : -68, 10 };
+                if (mid > 0.03) say(Check.Warn, "plate", name + Two.T(" وراها قطعة تغطيها", " has a piece over it that covers it"), over.OrderByDescending(kv => kv.Value).Take(1).Select(kv => kv.Key), new[] { "plate" }, look);
+                else if (mid < -0.08 || empty > 8) say(Check.Warn, "plate", name + Two.T(" طايرة عن الهيكل", " floats off the body"), null, new[] { "plate" }, look);
             }
         }
 
         // ---- What the window shows ------------------------------------------------------------------------------------
-        static readonly string[][] Fine = { new[] { "driver", "السواق والدركسون" }, new[] { "lamps", "الأنوار" }, new[] { "glass", "الزجاج" }, new[] { "leather", "التنجيد" }, new[] { "doors", "الأبواب" }, new[] { "plate", "اللوحات" }, new[] { "loose", "القطع ماسكة" }, new[] { "sides", "الجنبين متطابقين" } };
+        static readonly string[][] Fine = { new[] { "driver", Two.T("السواق والدركسون", "Driver and steering wheel") }, new[] { "lamps", Two.T("الأنوار", "Lamps") }, new[] { "glass", Two.T("الزجاج", "Glass") }, new[] { "leather", Two.T("التنجيد", "Upholstery") }, new[] { "doors", Two.T("الأبواب", "Doors") }, new[] { "plate", Two.T("اللوحات", "Plates") }, new[] { "loose", Two.T("القطع ماسكة", "Pieces attached") }, new[] { "sides", Two.T("الجنبين متطابقين", "Sides match") } };
 
         public static Dictionary<string, object> Report(List<Note> notes)
         {
             string grade = notes.Any(n => n.Level == Check.Bad) ? Check.Bad : notes.Any(n => n.Level == Check.Warn) ? Check.Warn : Check.Good; int many = notes.Count(n => n.Level == Check.Warn || n.Level == Check.Bad);
             var shown = notes.Where(n => n.Level != Check.Good).OrderBy(n => n.Level == Check.Bad ? 0 : n.Level == Check.Warn ? 1 : 2)
                 .Select(n => new Dictionary<string, object> { { "level", n.Level }, { "tag", n.Tag }, { "name", Fine.Where(f => f[0] == n.Tag).Select(f => f[1]).FirstOrDefault() ?? Check.NameOf(n.Tag) }, { "text", n.Text }, { "of", n.Of ?? new int[0] }, { "fixes", n.Fixes ?? new string[0] }, { "look", n.Look ?? new double[0] } }).ToList();
-            string fine = string.Join("، ", Fine.Where(f => !notes.Any(n => n.Tag == f[0] && n.Level != Check.Good && n.Level != Check.Info)).Select(f => f[1]).ToArray());
-            if (fine != "") shown.Add(new Dictionary<string, object> { { "level", Check.Good }, { "tag", "fine" }, { "name", "" }, { "text", "تمام: " + fine }, { "of", new int[0] }, { "fixes", new string[0] }, { "look", new double[0] } });
-            return new Dictionary<string, object> { { "grade", grade }, { "title", grade == Check.Good ? "الموتر سليم وجاهز للتركيب" : grade == Check.Bad ? "لا تركبه قبل ما تصلح الأحمر" : many == 1 ? "فيه ملاحظة وحدة قبل التركيب" : "فيه " + many + " ملاحظات قبل التركيب" }, { "notes", shown } };
+            string fine = string.Join(Two.T("، ", ", "), Fine.Where(f => !notes.Any(n => n.Tag == f[0] && n.Level != Check.Good && n.Level != Check.Info)).Select(f => f[1]).ToArray());
+            if (fine != "") shown.Add(new Dictionary<string, object> { { "level", Check.Good }, { "tag", "fine" }, { "name", "" }, { "text", Two.T("تمام: ", "Fine: ") + fine }, { "of", new int[0] }, { "fixes", new string[0] }, { "look", new double[0] } });
+            return new Dictionary<string, object> { { "grade", grade }, { "title", grade == Check.Good ? Two.T("الموتر سليم وجاهز للتركيب", "The model is ready to install") : grade == Check.Bad ? Two.T("لا تركبه قبل ما تصلح الأحمر", "Do not install before you fix the red") : many == 1 ? Two.T("فيه ملاحظة وحدة قبل التركيب", "One note before installing") : Two.T("فيه ", "There are ") + many + Two.T(" ملاحظات قبل التركيب", " notes before installing") }, { "notes", shown } };
         }
     }
 }

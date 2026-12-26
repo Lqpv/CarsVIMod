@@ -107,7 +107,7 @@ namespace Czft
         readonly List<Dictionary<string, object>> cars = new List<Dictionary<string, object>>();
         int selected = -1, scroll;
         int page;                           // 0 the conversion, 1 the installed cars, 2 about the ManualVI mod
-        class Inst { public string Key, Car, Info; public Dictionary<string, string> Made; }      // Key: "L:<car>" files in mods\CarsVIMod\cars, "A:<car>" inside the game's file
+        class Inst { public bool Old; public string Key, Car, Info; public Dictionary<string, string> Made; }      // Key: "L:<car>" files in mods\CarsVIMod\cars, "A:<car>" inside the game's file
         readonly List<Inst> installed = new List<Inst>();
         bool instLoaded;
         int instScroll;
@@ -274,7 +274,7 @@ namespace Czft
                 if (files != null && files.Length > 0 && !busy) Open(files[0]);
             };
 
-            status = updated ? string.Format("تحدّث البرنامج إلى v{0}", AppVersion) : Missing() ?? "اسحب ملف الموتر على النافذة، أو اضغط على المربع وتختاره";
+            status = updated ? string.Format(Two.T("تحدّث البرنامج إلى v{0}", "The app was updated to v{0}"), AppVersion) : Missing() ?? Two.T("اسحب ملف الموتر على النافذة، أو اضغط على المربع وتختاره", "Drag a model file onto the window, or click the box to pick one");
 
         }
 
@@ -347,21 +347,38 @@ namespace Czft
         // align: 0 start (right), 1 centre, 2 end (left). ltr: text that runs left to right (names, paths).
         static void Txt(Graphics g, string text, Font f, Color c, RectangleF r, int align = 0, bool wrap = false, bool ltr = false)
         {
+            text = Two.S(text);
+            var state = mirrored ? g.Save() : null;
+            if (mirrored) { g.TranslateTransform(r.X + r.Right, 0); g.ScaleTransform(-1, 1); }        // the words stay readable, in the same box
             using (var sf = new StringFormat())
             using (var b = new SolidBrush(c))
             {
-                if (!ltr) sf.FormatFlags |= StringFormatFlags.DirectionRightToLeft;
+                if (Two.Ar && !ltr) sf.FormatFlags |= StringFormatFlags.DirectionRightToLeft;
                 int a = align;
-                if (ltr && a != 1) a = 2 - a;
+                if (Two.Ar && ltr && a != 1) a = 2 - a;
                 sf.Alignment = a == 0 ? StringAlignment.Near : a == 1 ? StringAlignment.Center : StringAlignment.Far;
                 sf.LineAlignment = wrap ? StringAlignment.Near : StringAlignment.Center;
                 if (!wrap) { sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.NoClip; r = new RectangleF(r.X, r.Y - 8, r.Width, r.Height + 16); }
                 sf.Trimming = ltr ? StringTrimming.EllipsisPath : StringTrimming.EllipsisCharacter;
                 g.DrawString(text, f, b, r, sf);
             }
+            if (state != null) g.Restore(state);
         }
 
-        void AddHot(string id, RectangleF r, Action a) { hots.Add(new Hot { Id = id, Rect = r, Do = a }); }
+        void AddHot(string id, RectangleF r, Action a) { hots.Add(new Hot { Id = id, Rect = Real(r), Do = a }); }
+
+        // The pages are laid out for Arabic, from the right. In English the whole page is drawn turned over, from the
+        // left; Txt turns the words back, and Upright the pictures.
+        static bool mirrored;
+        static RectangleF Real(RectangleF r) { return mirrored ? new RectangleF(W - r.Right, r.Y, r.Width, r.Height) : r; }
+        static void Upright(Graphics g, Action draw)
+        {
+            if (!mirrored) { draw(); return; }
+            var state = g.Save();
+            g.TranslateTransform(W, 0); g.ScaleTransform(-1, 1);
+            mirrored = false;
+            try { draw(); } finally { mirrored = true; g.Restore(state); }
+        }
         bool Hov(string id) { return hover == id; }
 
         // The logo: a car's side on the gradient tile (also drawn for the icon by build.cmd's helper).
@@ -403,6 +420,8 @@ namespace Czft
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.ScaleTransform(scale, scale);
             hots.Clear();
+            mirrored = !Two.Ar;
+            if (mirrored) { g.TranslateTransform(W, 0); g.ScaleTransform(-1, 1); }
             DrawBackground(g);
             if (page == 0) DrawEditor(g);
             else
@@ -433,17 +452,17 @@ namespace Czft
         void DrawTopBar(Graphics g)
         {
             using (var b = new SolidBrush(A(170, 11, 11, 13))) g.FillRectangle(b, 0, 0, W, 60);
-            Txt(g, "ورشة السيارات", F(20, true), Color.White, M(22, 10, 180, 40), 0);
+            Txt(g, Two.T("ورشة السيارات", "Car workshop"), F(20, true), Color.White, M(22, 10, 180, 40), 0);
 
             // the two pages
             if (!instLoaded) LoadInstalled();
-            Tab(g, "tab0", M(212, 14, 94, 32), "المحرر", page == 0, () => { page = 0; });
-            Tab(g, "tab1", M(310, 14, 142, 32), installed.Count > 0 ? "سياراتي المركّبة  " + installed.Count : "سياراتي المركّبة", page == 1,
+            Tab(g, "tab0", M(212, 14, 94, 32), Two.T("المحرر", "Editor"), page == 0, () => { page = 0; });
+            Tab(g, "tab1", M(310, 14, 142, 32), installed.Count > 0 ? Two.T("سياراتي المركّبة  ", "Installed cars  ") + installed.Count : Two.T("سياراتي المركّبة", "Installed cars"), page == 1,
                 () => { if (!busy) { page = 1; instScroll = 0; instNote = ""; LoadInstalled(); } });
             // the workshop's other tools: they are pages of the program around this one
-            Tab(g, "tab3", M(456, 14, 80, 32), "المعرض", page == 3, () => { if (!busy) { page = 3; ShowLoad(false); } });
-            Tab(g, "liv", M(540, 14, 92, 32), "التلبيسات", false, () => { if (!busy && Go != null) Go("liveries"); });
-            Tab(g, "stk", M(636, 14, 88, 32), "الملصقات", false, () => { if (!busy && Go != null) Go("stickers"); });
+            Tab(g, "tab3", M(456, 14, 80, 32), Two.T("المعرض", "Gallery"), page == 3, () => { if (!busy) { page = 3; ShowLoad(false); } });
+            Tab(g, "liv", M(540, 14, 92, 32), Two.T("التلبيسات", "Liveries"), false, () => { if (!busy && Go != null) Go("liveries"); });
+            Tab(g, "stk", M(636, 14, 88, 32), Two.T("الملصقات", "Stickers"), false, () => { if (!busy && Go != null) Go("stickers"); });
 
             Color dot; string pill; Action act;
             Pill(out dot, out pill, out act);
@@ -494,14 +513,14 @@ namespace Czft
         internal void PickGame()
         {
             if (busy) return;
-            using (var d = new FolderBrowserDialog { Description = "اختار مجلد ملفات اللعبة: اللي فيه levels.rpf و game_scarlett_master.exe" })
+            using (var d = new FolderBrowserDialog { Description = Two.S(Two.T("اختار مجلد ملفات اللعبة: اللي فيه levels.rpf و game_scarlett_master.exe", "Pick the game's files folder: the one with levels.rpf and game_scarlett_master.exe")) })
             {
                 if (IsGameDir(game)) d.SelectedPath = game;
                 if (d.ShowDialog(Host) != DialogResult.OK) return;
-                if (!IsGameDir(d.SelectedPath)) { Ask("ما لقيت ملفات اللعبة في هالمجلد. لازم يكون فيه levels.rpf و game_scarlett_master.exe."); return; }
+                if (!IsGameDir(d.SelectedPath)) { Ask(Two.T("ما لقيت ملفات اللعبة في هالمجلد. لازم يكون فيه levels.rpf و game_scarlett_master.exe.", "The game's files were not found in this folder. It must hold levels.rpf and game_scarlett_master.exe.")); return; }
                 game = d.SelectedPath; instLoaded = false;
                 SaveSettings();
-                Say(model == null ? "اسحب ملف الموتر على النافذة، أو اضغط على المربع وتختاره" : "انحفظت الإعدادات");
+                Say(model == null ? Two.T("اسحب ملف الموتر على النافذة، أو اضغط على المربع وتختاره", "Drag a model file onto the window, or click the box to pick one") : Two.T("انحفظت الإعدادات", "Settings saved"));
                 Invalidate();
             }
         }
@@ -512,8 +531,8 @@ namespace Czft
         {
             if (busy) return;
             var cars = GameFiles.Cars(game);
-            if (Ask("يرجع ملف اللعبة levels.rpf مثل ما كان قبل أول تركيب داخله، والسيارات اللي داخله ترجع سيارات اللعبة الأصلية"
-                + (cars.Count > 0 ? " (" + string.Join("، ", cars.ToArray()) + ")" : "") + ".\r\n\r\nاللعبة لازم تكون مسكّرة. تكمل؟", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) RestoreGame();
+            if (Ask(Two.T("يرجع ملف اللعبة levels.rpf مثل ما كان قبل أول تركيب داخله، والسيارات اللي داخله ترجع سيارات اللعبة الأصلية", "This puts the game's levels.rpf back as it was before the first install inside it, and the cars inside it become the game's own again")
+                + (cars.Count > 0 ? " (" + string.Join(Two.T("، ", ", "), cars.ToArray()) + ")" : "") + Two.T(".\r\n\r\nاللعبة لازم تكون مسكّرة. تكمل؟", ".\r\n\r\nThe game must be closed. Continue?"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) RestoreGame();
         }
         // Opens the editor (0) or the installed cars (1).
         // (the page it shows: 0 the editor, 1 the installed cars, 3 the showroom)
@@ -534,8 +553,8 @@ namespace Czft
             using (var b = new SolidBrush(A(215, 9, 9, 11))) g.FillRectangle(b, 0, H - 28, W, 28);
             var lr = M(20, H - 28, 640, 28);
             var fc = Hov("bin") ? Color.White : A(150, 255, 255, 255);
-            Txt(g, "مجلد اللعبة:", F(12, true), fc, M(20, H - 28, 84, 28), 0);
-            if (bin == "") Txt(g, "ما انحدد، اضغط هنا", F(12, false), Amber, M(104, H - 28, 556, 28), 0);
+            Txt(g, Two.T("مجلد اللعبة:", "Game folder:"), F(12, true), fc, M(20, H - 28, 84, 28), 0);
+            if (bin == "") Txt(g, Two.T("ما انحدد، اضغط هنا", "Not set, click here"), F(12, false), Amber, M(104, H - 28, 556, 28), 0);
             else Txt(g, bin, F(12, false), fc, M(104, H - 28, 556, 28), 0, false, true);
             AddHot("bin", lr, BrowseBin);
             var gr = M(W - 300, H - 28, 280, 28);
@@ -569,15 +588,15 @@ namespace Czft
             if (busy) return;
             if (archive) { archive = false; SaveSettings(); Invalidate(); return; }
             install = true;
-            archive = Ask("هالطريقة تكتب الموتر داخل ملف اللعبة levels.rpf نفسه، مكان ملفات السيارة الأصلية (نفس طريقة باكات السيارات اللي تبدّل ملفات اللعبة)، بدل ملفات mods\\CarsVIMod\\cars.\r\n\r\n"
-                + "• قبل أي تغيير ينحفظ اللي بيتغيّر من ملف اللعبة في مجلد " + GameFiles.BackupDir + " جنبه، وترجّع الملف الأصلي بأي وقت من الإعدادات أو من صفحة «سياراتي المركّبة».\r\n"
-                + "• ملف اللعبة يكبر من 150 إلى 700 ميقا لكل فئة سيارات تركّب فيها (مرة وحدة للفئة).\r\n"
-                + "• اللعبة لازم تكون مسكّرة وقت التركيب.\r\n"
-                + "• تنبيه: فيه احتمال يخرب ملف اللعبة وما تشتغل اللعبة (لانشر ما يدعم الطريقة، انقطاع وقت الكتابة، تحديث للعبة). خل عندك نسخة من ملفات اللعبة ترجع لها.\r\n"
-                + "• البرنامج ما يكتب إلا بعد ما يتأكد إن لانشرك يقبل الملف المعدّل (يبي تشغيل اللعبة مرة وحدة بـ CarsVIMod.dll الجديد).\r\n"
-                + "• CarsVIMod.dll يبقى في mods: هو اللي يخلّي اللعبة تقبل الملف المعدّل، وصور الموتر تجي منه.\r\n"
-                + "• شكل الموتر وتضرره نفس الطريقة العادية بالضبط: اللي يتغيّر مكان الملفات بس.\r\n\r\n"
-                + "تفعّلها؟", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+            archive = Ask(Two.T("هالطريقة تكتب الموتر داخل ملف اللعبة levels.rpf نفسه، مكان ملفات السيارة الأصلية (نفس طريقة باكات السيارات اللي تبدّل ملفات اللعبة)، بدل ملفات mods\\CarsVIMod\\cars.\r\n\r\n", "This way writes the model inside the game's own levels.rpf, in place of the original car's files (as car packs that replace the game's files do), instead of files in mods\\CarsVIMod\\cars.\r\n\r\n")
+                + Two.T("• قبل أي تغيير ينحفظ اللي بيتغيّر من ملف اللعبة في مجلد ", "• Before any change, the part of the game file that will change is saved in the folder ") + GameFiles.BackupDir + Two.T(" جنبه، وترجّع الملف الأصلي بأي وقت من الإعدادات أو من صفحة «سياراتي المركّبة».\r\n", " beside it. You can put the original file back at any time from Settings or the \"Installed cars\" page.\r\n")
+                + Two.T("• ملف اللعبة يكبر من 150 إلى 700 ميقا لكل فئة سيارات تركّب فيها (مرة وحدة للفئة).\r\n", "• The game file grows by 150 to 700 MB for each class of cars you install in (once per class).\r\n")
+                + Two.T("• اللعبة لازم تكون مسكّرة وقت التركيب.\r\n", "• The game must be closed while installing.\r\n")
+                + Two.T("• تنبيه: فيه احتمال يخرب ملف اللعبة وما تشتغل اللعبة (لانشر ما يدعم الطريقة، انقطاع وقت الكتابة، تحديث للعبة). خل عندك نسخة من ملفات اللعبة ترجع لها.\r\n", "• Warning: this can break the game file so the game does not start (a runner that does not support it, a power cut while writing, a game update). Keep a copy of the game's files to go back to.\r\n")
+                + Two.T("• البرنامج ما يكتب إلا بعد ما يتأكد إن لانشرك يقبل الملف المعدّل (يبي تشغيل اللعبة مرة وحدة بـ CarsVIMod.dll الجديد).\r\n", "• The app writes only after it is sure your runner accepts the changed file (the game must be started once with the new CarsVIMod.dll).\r\n")
+                + Two.T("• CarsVIMod.dll يبقى في mods: هو اللي يخلّي اللعبة تقبل الملف المعدّل، وصور الموتر تجي منه.\r\n", "• CarsVIMod.dll stays in mods: it makes the game accept the changed file, and the model's pictures come from it.\r\n")
+                + Two.T("• شكل الموتر وتضرره نفس الطريقة العادية بالضبط: اللي يتغيّر مكان الملفات بس.\r\n\r\n", "• The model's look and damage are exactly as in the normal way: only the place of the files changes.\r\n\r\n")
+                + Two.T("تفعّلها؟", "Turn it on?"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
             if (archive)
             {
                 // on only once the runner's game was seen taking the loader's switch (Engine.Ready); the engine
@@ -605,7 +624,7 @@ namespace Czft
         {
             if (work == null || selected < 0) return;
             sizePct = Math.Max(60, Math.Min(140, sizePct + by));
-            Say("الحجم " + sizePct + "% من حجم الملف");
+            Say(Two.T("الحجم ", "Size ") + sizePct + Two.T("% من حجم الملف", "% of the file's size"));
             Invalidate();
             if (!busy && sizePct != sizeRan) ResizeModel();
         }
@@ -620,7 +639,7 @@ namespace Czft
             Run(new[] { "probe", model, "--size", sizePct.ToString() }, r =>
             {
                 keepFrame = true;
-                measures = string.Format("قاعدة العجلات {0} م  ·  العرض {1} م  ·  {2} أبواب", r["wheelbase"], r["track"], r["doors"]);
+                measures = Measures(r);
                 cars.Clear();
                 foreach (var o in (ArrayList)r["cars"]) cars.Add((Dictionary<string, object>)o);
                 selected = carAgain ? 0 : Math.Max(0, cars.FindIndex(c => (string)c["name"] == chosen)); carAgain = false;
@@ -638,12 +657,12 @@ namespace Czft
             engineDrop = to;
             scene.SetBay(engineDrop / 100.0);
             viewDirty = true; viewFine = true; lastFile = null;
-            Say(engineDrop == 0 ? "المكينة على مكانها المحسوب" : "المكينة " + Math.Abs(engineDrop) + " سم " + (engineDrop > 0 ? "أنزل" : "أرفع") + " من المحسوب: اضغط حوّل وبتركب كذا");
+            Say(engineDrop == 0 ? Two.T("المكينة على مكانها المحسوب", "The engine is at its computed place") : Two.T("المكينة ", "The engine is ") + Math.Abs(engineDrop) + Two.T(" سم ", " cm ") + (engineDrop > 0 ? Two.T("أنزل", "lower") : Two.T("أرفع", "higher")) + Two.T(" من المحسوب: اضغط حوّل وبتركب كذا", " than computed: press Convert to install it so"));
             Invalidate();
         }
 
         // The hand settings: the collision shape's four measures.
-        static readonly string[] GripNames = { "قدام", "ورا", "العرض", "الارتفاع" };
+        static readonly string[] GripNames = { Two.T("قدام", "Front"), Two.T("ورا", "Rear"), Two.T("العرض", "Width"), Two.T("الارتفاع", "Height") };
 
         // The handles of the collision shape over the picture: one at the middle of its front, its rear, its side and
         // its top. They stand where the shape's own box is, and go with the mouse at once while the engine works.
@@ -708,7 +727,7 @@ namespace Czft
                 if (hitMode == 0) hitMode = 1;
                 now.HitMode = hitMode; viewDirty = true; viewFine = grip < 0;
                 if (hitWaits || !sent.SequenceEqual(hitBy)) { hitWaits = false; BeginInvoke(new Action(HitRun)); }
-                else Say("التصادم تعدّل: اضغط حوّل وبيركب كذا");
+                else Say(Two.T("التصادم تعدّل: اضغط حوّل وبيركب كذا", "Collision changed: press Convert to install it so"));
             });
         }
 
@@ -736,7 +755,9 @@ namespace Czft
         // The preview card before a model is in: the name, what it does, and the three steps.
         void DrawHero(Graphics g, RectangleF card)
         {
-            var tr = new RectangleF(card.X + 24, card.Y + 34, card.Width - 48, 96);
+            var tr = Real(new RectangleF(card.X + 24, card.Y + 34, card.Width - 48, 96));
+            Upright(g, () =>
+            {
             using (var path = new GraphicsPath())
             using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             using (var b = new LinearGradientBrush(tr, Theme.Accent2, Theme.Pink, 0f))
@@ -749,13 +770,14 @@ namespace Czft
                 }
                 g.FillPath(b, path);
             }
-            Txt(g, "حوّل أي موتر إلى سيارة في اللعبة، بدون برامج ثانية", F(18, false), A(235, 255, 255, 255), new RectangleF(card.X, card.Y + 132, card.Width, 30), 1);
+            });
+            Txt(g, Two.T("حوّل أي موتر إلى سيارة في اللعبة، بدون برامج ثانية", "Turn any car model into a car in the game, with no other programs"), F(18, false), A(235, 255, 255, 255), new RectangleF(card.X, card.Y + 132, card.Width, 30), 1);
             Txt(g, "By Lqpv", F(13, false), A(150, 255, 255, 255), new RectangleF(card.X, card.Y + 162, card.Width, 22), 1, false, true);
 
             string[][] steps = {
-                new[] { "اسحب ملف الموتر", "glb أو obj أو سيارة قراند 5 (yft / dlc.rpf)" },
-                new[] { "اختر سيارة من اللعبة", "الموتر يركب مكانها. الأخضر في القائمة أنسب لمقاسه" },
-                new[] { "اضغط حوّل وركّب", "يحط الموتر في اللعبة مكان السيارة اللي اخترتها" } };
+                new[] { Two.T("اسحب ملف الموتر", "Drag in a model file"), Two.T("glb أو obj أو سيارة قراند 5 (yft / dlc.rpf)", "glb, obj or a GTA V car (yft / dlc.rpf)") },
+                new[] { Two.T("اختر سيارة من اللعبة", "Pick a car from the game"), Two.T("الموتر يركب مكانها. الأخضر في القائمة أنسب لمقاسه", "The model is fitted in its place. Green in the list suits its size best") },
+                new[] { Two.T("اضغط حوّل وركّب", "Press Convert & install"), Two.T("يحط الموتر في اللعبة مكان السيارة اللي اخترتها", "Puts the model in the game in place of the car you picked") } };
             for (int i = 0; i < 3; i++)
             {
                 float y = card.Y + 214 + i * 76;
@@ -775,13 +797,13 @@ namespace Czft
         void Pill(out Color dot, out string text, out Action act)
         {
             act = null;
-            if (busy) { dot = Color.FromArgb(120, 200, 255); text = "يشتغل"; }
+            if (busy) { dot = Color.FromArgb(120, 200, 255); text = Two.T("يشتغل", "Working"); }
             else if (latest != null && latest.Version > ParseVersion(AppVersion) && latest.ZipUrl != null)
             {
-                dot = Color.FromArgb(255, 190, 70); text = "حدّث إلى " + latest.Tag; act = UpdateApp;
+                dot = Color.FromArgb(255, 190, 70); text = Two.T("حدّث إلى ", "Update to ") + latest.Tag; act = UpdateApp;
             }
-            else if (Missing() != null) { dot = Color.FromArgb(240, 90, 90); text = "ناقص إعداد"; act = () => { if (Go != null) Go("settings"); }; }
-            else { dot = Color.FromArgb(90, 220, 120); text = "جاهز"; }
+            else if (Missing() != null) { dot = Color.FromArgb(240, 90, 90); text = Two.T("ناقص إعداد", "Setup missing"); act = () => { if (Go != null) Go("settings"); }; }
+            else { dot = Color.FromArgb(90, 220, 120); text = Two.T("جاهز", "Ready"); }
         }
 
         // ---- Mouse --------------------------------------------------------------------------------------------
@@ -811,7 +833,7 @@ namespace Czft
 
         DialogResult Ask(string text, MessageBoxButtons buttons = MessageBoxButtons.OK, MessageBoxIcon icon = MessageBoxIcon.None)
         {
-            return MessageBox.Show(this, text, Name_, buttons, icon, MessageBoxDefaultButton.Button1, MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading);
+            return MessageBox.Show(this, Two.S(text), Name_, buttons, icon, MessageBoxDefaultButton.Button1, Two.Ar ? MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading : 0);
         }
 
         // ---- Settings -----------------------------------------------------------------------------------------
@@ -864,7 +886,7 @@ namespace Czft
         // What is missing before a model can go in, or null.
         string Missing()
         {
-            if (!IsGameDir(game)) return "حدد مجلد ملفات اللعبة (فيه levels.rpf) من صفحة الإعدادات";
+            if (!IsGameDir(game)) return Two.T("حدد مجلد ملفات اللعبة (فيه levels.rpf) من صفحة الإعدادات", "Set the game's files folder (with levels.rpf) on the Settings page");
             return null;
         }
 
@@ -918,12 +940,12 @@ namespace Czft
         void BrowseBin()
         {
             if (busy) return;
-            using (var d = new FolderBrowserDialog { Description = "اختار مجلد اللانشر اللي تشغّل منه اللعبة (أي لانشر: المجلد اللي فيه برنامجه أو فيه مجلد mods)" })
+            using (var d = new FolderBrowserDialog { Description = Two.S(Two.T("اختار مجلد اللانشر اللي تشغّل منه اللعبة (أي لانشر: المجلد اللي فيه برنامجه أو فيه مجلد mods)", "Pick the folder of the runner you start the game with (any runner: the folder with its program or a mods folder)")) })
             {
                 if (IsBinDir(bin)) d.SelectedPath = bin;
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 string dir = d.SelectedPath;
-                if (!IsBinDir(dir)) { Ask("ما لقيت لانشر للعبة ولا مجلد mods في هالمجلد"); return; }
+                if (!IsBinDir(dir)) { Ask(Two.T("ما لقيت لانشر للعبة ولا مجلد mods في هالمجلد", "No game runner and no mods folder in this folder")); return; }
                 bin = dir;
                 SaveSettings();
                 if (BinPicked != null) BinPicked(dir);
@@ -935,19 +957,19 @@ namespace Czft
         {
             var f = new Form
             {
-                Text = "اسم السيارة الجديدة", RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = Theme.UiFont(10f, false),
+                Text = Two.S(Two.T("اسم السيارة الجديدة", "The new car's name")), RightToLeft = Two.Ar ? RightToLeft.Yes : RightToLeft.No, RightToLeftLayout = Two.Ar, Font = Theme.UiFont(10f, false),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
                 StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Padding = new Padding(14), BackColor = Color.FromArgb(23, 23, 25), ForeColor = Color.White
             };
             var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
             t.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 8),
-                Text = "اكتب اسم للسيارة بحروف إنجليزية وأرقام. بهالاسم تطلّعها من منيو داخل اللعبة." });
+                Text = Two.S(Two.T("اكتب اسم للسيارة بحروف إنجليزية وأرقام. بهالاسم تطلّعها من منيو داخل اللعبة.", "Type a name for the car in English letters and digits. You spawn it by this name from an in-game menu.")) });
             var box = new TextBox { Width = 420, Text = first, BackColor = Color.FromArgb(33, 33, 35), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, RightToLeft = RightToLeft.No, MaxLength = 24, Enabled = !fixedName };
             t.Controls.Add(box);
             t.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(420, 0), ForeColor = Color.FromArgb(170, 170, 185), Margin = new Padding(3, 8, 3, 8),
-                Text = "البرنامج يضبط الاسم على طول اسم سيارة اللعبة اللي اخترتها (يقصّه أو يكمّله)، ويعطيك الاسم النهائي بعد التحويل.\r\nسيارة اللعبة نفسها ما تتغير، والسيارة الجديدة تاخذ منها القيادة والصوت." });
-            var ok = Btn("تم"); ok.DialogResult = DialogResult.OK;
+                Text = Two.S(Two.T("البرنامج يضبط الاسم على طول اسم سيارة اللعبة اللي اخترتها (يقصّه أو يكمّله)، ويعطيك الاسم النهائي بعد التحويل.\r\nسيارة اللعبة نفسها ما تتغير، والسيارة الجديدة تاخذ منها القيادة والصوت.", "The app fits the name to the length of the game car's name (cuts or pads it) and gives you the final name after converting.\r\nThe game car itself does not change; the new car takes its handling and sound.")) });
+            var ok = Btn(Two.T("تم", "OK")); ok.DialogResult = DialogResult.OK;
             t.Controls.Add(ok);
             f.Controls.Add(t);
             f.AcceptButton = ok;
@@ -977,22 +999,22 @@ namespace Czft
             if (busy) return;
             var f = new Form
             {
-                Text = motor ? "سيارة المكينة" : "سيارة الصوت", RightToLeft = RightToLeft.Yes, RightToLeftLayout = true, Font = Theme.UiFont(10f, false),
+                Text = Two.S(motor ? Two.T("سيارة المكينة", "Engine car") : Two.T("سيارة الصوت", "Sound car")), RightToLeft = Two.Ar ? RightToLeft.Yes : RightToLeft.No, RightToLeftLayout = Two.Ar, Font = Theme.UiFont(10f, false),
                 FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
                 StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 Padding = new Padding(14), BackColor = Color.FromArgb(23, 23, 25), ForeColor = Color.White
             };
             var t = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
             t.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(420, 0), Margin = new Padding(3, 3, 3, 8),
-                Text = motor ? "اختر سيارة اللعبة اللي تاخذ سيارتك مكينتها وقيرها وعزمها." : "اختر سيارة اللعبة اللي تاخذ سيارتك صوت محركها." });
-            const string same = "نفس السيارة المختارة في القائمة";
+                Text = Two.S(motor ? Two.T("اختر سيارة اللعبة اللي تاخذ سيارتك مكينتها وقيرها وعزمها.", "Pick the game car your car takes its engine, gearbox and torque from.") : Two.T("اختر سيارة اللعبة اللي تاخذ سيارتك صوت محركها.", "Pick the game car your car takes its engine sound from.")) });
+            string same = Two.S(Two.T("نفس السيارة المختارة في القائمة", "Same car as picked in the list"));
             var names = new List<string> { same };
             names.AddRange(cars.Where(c => c.ContainsKey("name")).Select(c => c["name"].ToString()).Distinct().OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
             var box = new ListBox { Width = 420, Height = 320, BackColor = Color.FromArgb(33, 33, 35), ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle, RightToLeft = RightToLeft.No };
             box.Items.AddRange(names.ToArray());
             box.SelectedIndex = Math.Max(0, names.IndexOf((motor ? motorCar : soundCar) ?? same));
             t.Controls.Add(box);
-            var ok = Btn("اختر"); ok.DialogResult = DialogResult.OK;
+            var ok = Btn(Two.T("اختر", "Pick")); ok.DialogResult = DialogResult.OK;
             t.Controls.Add(ok);
             f.Controls.Add(t);
             f.AcceptButton = ok;
@@ -1078,21 +1100,21 @@ namespace Czft
                 tables |= t.Tables;
             }
             instMend = broken.Count > 0 || tables;
-            if (broken.Count > 0) instTrouble = "ملفات ناقصة: " + string.Join("، ", broken.ToArray()) + " (تنشال وتركّبها مرة ثانية)";
-            else if (tables) instTrouble = "جداول السيارات المستقلة قديمة، وعشان كذا ما تطلع في اللعبة";
-            else if (stiff.Count > 0) instTrouble = "ركّبها من جديد عشان تنضبط كفراتها: " + string.Join("، ", stiff.ToArray());
+            if (broken.Count > 0) instTrouble = Two.T("ملفات ناقصة: ", "Files missing: ") + string.Join(Two.T("، ", ", "), broken.ToArray()) + Two.T(" (تنشال وتركّبها مرة ثانية)", " (they are removed, then install them again)");
+            else if (tables) instTrouble = Two.T("جداول السيارات المستقلة قديمة، وعشان كذا ما تطلع في اللعبة", "The tables of the new cars are old, so they do not show in the game");
+            else if (stiff.Count > 0) instTrouble = Two.T("ركّبها من جديد عشان تنضبط كفراتها: ", "Install again to fix the wheels of: ") + string.Join(Two.T("، ", ", "), stiff.ToArray());
             else instTrouble = CarsVI.Report.LastReason(Runners.ModsDirs(bin, "CarsVIMod.dll", false));
         }
 
         void MendCars()
         {
             if (busy) return;
-            if (Runners.Running(bin)) { Ask("اللعبة شغّالة: سكّرها أول وبعدين صلّح السيارات."); return; }
+            if (Runners.Running(bin)) { Ask(Two.T("اللعبة شغّالة: سكّرها أول وبعدين صلّح السيارات.", "The game is running: close it first, then repair the cars.")); return; }
             Run(new[] { "mend", bin }, r =>
             {
                 object gone; var names = r != null && r.TryGetValue("removed", out gone) && gone is System.Collections.IEnumerable ? ((System.Collections.IEnumerable)gone).Cast<object>().Select(x => x.ToString()).ToArray() : new string[0];
                 LoadInstalled();
-                instNote = names.Length == 0 ? "تصلّحت السيارات المستقلة" : "تصلّحت. ركّب هذي مرة ثانية: " + string.Join("، ", names);
+                instNote = names.Length == 0 ? Two.T("تصلّحت السيارات المستقلة", "The new cars are repaired") : Two.T("تصلّحت. ركّب هذي مرة ثانية: ", "Repaired. Install these again: ") + string.Join(Two.T("، ", ", "), names);
                 Invalidate();
             });
         }
@@ -1100,13 +1122,14 @@ namespace Czft
         // The foot of the page: what is wrong with a button that mends it, or what the page last did.
         void DrawInstFoot(Graphics g)
         {
+            if (redo != null) { DrawRedo(g); return; }
             if (instTrouble == "" || (!instMend && instNote != "")) { Txt(g, instNote, F(13, false), A(225, 255, 255, 255), M(44, 572, 912, 26), 1); return; }
             Dot(g, M(48, 580, 10, 10), Amber);
             Txt(g, instTrouble, F(13, true), Amber, M(66, 572, instMend ? 760 : 880, 26));
             if (!instMend) return;
             var r = M(840, 569, 116, 32);
             Grad(g, r, 9, Violet, Pink, 0f);
-            Txt(g, "صلّحها", F(14, true), Theme.OnAccent, r, 1);
+            Txt(g, Two.T("صلّحها", "Repair"), F(14, true), Theme.OnAccent, r, 1);
             AddHot("mend", r, MendCars);
         }
 
@@ -1125,32 +1148,37 @@ namespace Czft
                     if (n == 0 && c.Value.All(x => x.EndsWith(".czft", StringComparison.OrdinalIgnoreCase))) continue;
                     if (n == 0 && inside.Contains(c.Key)) continue;          // the pictures of a car inside the game's file
                     long size = c.Value.Sum(x => new FileInfo(x).Length);
-                    installed.Add(new Inst { Key = "L:" + c.Key, Car = c.Key, Info = (n > 0 ? "مركّب في اللعبة" : "صور بس، بدون ملفات الموتر") + "  ·  " + Math.Max(1, (size + (1 << 19)) >> 20) + " ميقا", Made = n > 0 && made != null ? MadeOf(made) : null });
+                    installed.Add(new Inst { Key = "L:" + c.Key, Car = c.Key, Info = (n > 0 ? Two.T("مركّب في اللعبة", "Installed in the game") : Two.T("صور بس، بدون ملفات الموتر", "Pictures only, without the model's files")) + "  ·  " + Math.Max(1, (size + (1 << 19)) >> 20) + Two.T(" ميقا", " MB"), Made = n > 0 && made != null ? MadeOf(made) : null });
                 }
-                foreach (string c in inside) installed.Add(new Inst { Key = "A:" + c, Car = c, Info = "داخل ملف اللعبة نفسه" });
+                foreach (string c in inside) installed.Add(new Inst { Key = "A:" + c, Car = c, Info = Two.T("داخل ملف اللعبة نفسه", "Inside the game's own file") });
                 if (IsBinDir(bin))
                     foreach (string mods in Runners.ModsDirs(bin, "CarsVIMod.dll", false))
                         foreach (var c in NewCars.List(mods))
                             if (!installed.Any(x => x.Key == "N:" + c.Name))
-                                installed.Add(new Inst { Key = "N:" + c.Name, Car = string.IsNullOrEmpty(c.Title) ? c.Name : c.Title, Made = c.Made.ContainsKey("source") ? MadeNew(c) : null, Info = "سيارة جديدة  ·  " + Math.Max(1, (c.Size + (1 << 19)) >> 20) + " ميقا  ·  " + c.Donor });
+                                installed.Add(new Inst { Key = "N:" + c.Name, Car = string.IsNullOrEmpty(c.Title) ? c.Name : c.Title, Made = c.Made.ContainsKey("source") ? MadeNew(c) : null, Info = Two.T("سيارة جديدة  ·  ", "New car  ·  ") + Math.Max(1, (c.Size + (1 << 19)) >> 20) + Two.T(" ميقا  ·  ", " MB  ·  ") + c.Donor });
             }
             catch { }
+            foreach (var i in installed)
+            {
+                string v; int n;
+                i.Old = i.Key[0] != 'A' && !(i.Made != null && i.Made.TryGetValue("build", out v) && int.TryParse(v, out n) && n >= Engine.MakeNow);
+            }
         }
 
         // Takes cars out: the files of those in mods\CarsVIMod\cars; those inside the game's file only all together.
         void RemoveCars(List<string> picked)
         {
             if (busy || picked.Count == 0) return;
-            if (IsBinDir(bin) && Runners.Running(bin)) { Ask("اللعبة شغّالة: سكّرها أول وبعدين احذف."); return; }
+            if (IsBinDir(bin) && Runners.Running(bin)) { Ask(Two.T("اللعبة شغّالة: سكّرها أول وبعدين احذف.", "The game is running: close it first, then remove.")); return; }
             var loose = picked.Where(k => k.StartsWith("L:")).Select(k => k.Substring(2)).ToList();
             var added = picked.Where(k => k.StartsWith("N:")).Select(k => k.Substring(2)).ToList();
             bool inside = picked.Any(k => k.StartsWith("A:"));
             var all = GameFiles.Cars(game);
             string text = "";
-            if (loose.Count > 0) text += "ينحذف من اللعبة: " + string.Join("، ", loose.ToArray()) + "\r\nوترجع سيارة اللعبة الأصلية مكانه.\r\n\r\n";
-            if (added.Count > 0) text += "تنحذف السيارات الجديدة: " + string.Join("، ", added.ToArray()) + "\r\n\r\n";
-            if (inside) text += "السيارات اللي داخل ملف اللعبة ما تنحذف وحدة وحدة: يرجع ملف اللعبة الأصلي، وترجع كلها سيارات اللعبة (" + string.Join("، ", all.ToArray()) + ").\r\n\r\n";
-            if (Ask(text + "تكمل؟", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (loose.Count > 0) text += Two.T("ينحذف من اللعبة: ", "Removed from the game: ") + string.Join(Two.T("، ", ", "), loose.ToArray()) + Two.T("\r\nوترجع سيارة اللعبة الأصلية مكانه.\r\n\r\n", "\r\nThe game's original car comes back in its place.\r\n\r\n");
+            if (added.Count > 0) text += Two.T("تنحذف السيارات الجديدة: ", "New cars removed: ") + string.Join(Two.T("، ", ", "), added.ToArray()) + "\r\n\r\n";
+            if (inside) text += Two.T("السيارات اللي داخل ملف اللعبة ما تنحذف وحدة وحدة: يرجع ملف اللعبة الأصلي، وترجع كلها سيارات اللعبة (", "Cars inside the game file cannot be removed one by one: the original game file is put back, and all of them become the game's cars again (") + string.Join(Two.T("، ", ", "), all.ToArray()) + ").\r\n\r\n";
+            if (Ask(text + Two.T("تكمل؟", "Continue?"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             var failed = new List<string>();
             var cars = LooseCars();
             foreach (string car in loose)
@@ -1161,8 +1189,8 @@ namespace Czft
                         if (!inside && all.Contains(car) && file.EndsWith(".ctex", StringComparison.OrdinalIgnoreCase)) continue;
                         try { File.Delete(file); } catch { failed.Add(Path.GetFileName(file)); }
                     }
-            if (failed.Count > 0) Ask("ما قدرت أحذف: " + string.Join("، ", failed.ToArray()) + "\r\n\r\nتأكد إن اللعبة مسكّرة وجرب مرة ثانية.");
-            else if (loose.Count > 0) instNote = loose.Count == 1 ? "انحذف " + loose[0] + " ورجعت سيارة اللعبة" : "انحذفت " + loose.Count + " ورجعت سيارات اللعبة";
+            if (failed.Count > 0) Ask(Two.T("ما قدرت أحذف: ", "Could not delete: ") + string.Join(Two.T("، ", ", "), failed.ToArray()) + Two.T("\r\n\r\nتأكد إن اللعبة مسكّرة وجرب مرة ثانية.", "\r\n\r\nMake sure the game is closed and try again."));
+            else if (loose.Count > 0) instNote = loose.Count == 1 ? Two.T("انحذف ", "Removed ") + loose[0] + Two.T(" ورجعت سيارة اللعبة", "; the game's car is back") : Two.T("انحذفت ", "Removed ") + loose.Count + Two.T(" ورجعت سيارات اللعبة", " cars; the game's cars are back");
             LoadInstalled();
             Invalidate();
             if (added.Count > 0)
@@ -1172,7 +1200,7 @@ namespace Czft
                 args.AddRange(added);
                 Run(args.ToArray(), r =>
                 {
-                    instNote = added.Count == 1 ? "انحذفت السيارة الجديدة " + added[0] : "انحذفت " + added.Count + " سيارات جديدة";
+                    instNote = added.Count == 1 ? Two.T("انحذفت السيارة الجديدة ", "Removed the new car ") + added[0] : Two.T("انحذفت ", "Removed ") + added.Count + Two.T(" سيارات جديدة", " new cars");
                     LoadInstalled();
                     Invalidate();
                     if (inside) RestoreGame();
@@ -1184,15 +1212,15 @@ namespace Czft
         // ---- The page about ManualVI: the other mod of the same author, what it does and where to get it ----------
         const string ManualUrl = "https://github.com/Lqpv/ManualVI/releases/latest";
         static readonly string[][] ManualDoes = {
-            new[] { "قير عادي بست سرعات", "ست سرعات مع كلتش من يد التحكم، وتبديل سريع بدون كلتش." },
-            new[] { "عداد على الشاشة", "القير والسرعة والـ rpm والحصان والعزم، بأشكال وألوان تختارها." },
-            new[] { "تحكم بالجر ولانش كنترول", "يخفف زحلقة العجلات، وانطلاقة ثابتة من الوقوف." },
-            new[] { "نوع الدفع", "رباعي أو خلفي أو أمامي للسيارة اللي أنت فيها." },
-            new[] { "الكراج بأي مكان", "قائمة تعديل السيارة تفتح وين ما كنت، بكل الخيارات." },
-            new[] { "ترفيع وتنزيل وكامبر", "ارتفاع السيارة، ميلان الكفرات، تباعدها ومكانها." },
-            new[] { "ملصقات القزاز", "ملصقاتك وكتاباتك على القزاز الأمامي والخلفي." },
-            new[] { "تلبيسات من تصميمك", "ترسم التلبيسة على معاينة 3D للسيارة وتطلع في اللعبة." },
-            new[] { "عربي وإنجليزي", "المنيو داخل اللعبة والبرنامج باللغتين، ويشتغل مع أي لانشر." } };
+            new[] { Two.T("قير عادي بست سرعات", "Six-speed manual gearbox"), Two.T("ست سرعات مع كلتش من يد التحكم، وتبديل سريع بدون كلتش.", "Six gears with a clutch on the controller, and quick shifts without it.") },
+            new[] { Two.T("عداد على الشاشة", "On-screen gauge"), Two.T("القير والسرعة والـ rpm والحصان والعزم، بأشكال وألوان تختارها.", "Gear, speed, rpm, horsepower and torque, in looks and colours you pick.") },
+            new[] { Two.T("تحكم بالجر ولانش كنترول", "Traction and launch control"), Two.T("يخفف زحلقة العجلات، وانطلاقة ثابتة من الوقوف.", "Less wheelspin, and a steady launch from standstill.") },
+            new[] { Two.T("نوع الدفع", "Drive type"), Two.T("رباعي أو خلفي أو أمامي للسيارة اللي أنت فيها.", "All, rear or front wheel drive for the car you are in.") },
+            new[] { Two.T("الكراج بأي مكان", "Garage anywhere"), Two.T("قائمة تعديل السيارة تفتح وين ما كنت، بكل الخيارات.", "The car tuning menu opens wherever you are, with every option.") },
+            new[] { Two.T("ترفيع وتنزيل وكامبر", "Lift, drop and camber"), Two.T("ارتفاع السيارة، ميلان الكفرات، تباعدها ومكانها.", "Ride height, wheel tilt, spacing and position.") },
+            new[] { Two.T("ملصقات القزاز", "Window stickers"), Two.T("ملصقاتك وكتاباتك على القزاز الأمامي والخلفي.", "Your own pictures and text on the front and rear glass.") },
+            new[] { Two.T("تلبيسات من تصميمك", "Your own liveries"), Two.T("ترسم التلبيسة على معاينة 3D للسيارة وتطلع في اللعبة.", "Draw a livery on a 3D view of the car and see it in the game.") },
+            new[] { Two.T("عربي وإنجليزي", "Arabic and English"), Two.T("المنيو داخل اللعبة والبرنامج باللغتين، ويشتغل مع أي لانشر.", "In-game menu and app in both languages, and it works with any runner.") } };
 
         void DrawManual(Graphics g)
         {
@@ -1200,10 +1228,10 @@ namespace Czft
             Fill(g, card, 16, A(240, 17, 17, 19));
             Border(g, card, 16, A(34, 255, 255, 255));
             Txt(g, "ManualVI", F(30, true), Color.White, M(48, 88, 300, 44), 0, false, true);
-            Txt(g, "مود ثاني من نفس صاحب Czft: قير عادي وتعديلات سيارات داخل اللعبة. مجاني.", F(14, false), A(185, 255, 255, 255), M(48, 132, 620, 26));
+            Txt(g, Two.T("مود ثاني من نفس صاحب Czft: قير عادي وتعديلات سيارات داخل اللعبة. مجاني.", "Another mod by the author of Czft: manual gearbox and car tuning in the game. Free."), F(14, false), A(185, 255, 255, 255), M(48, 132, 620, 26));
             var get = M(776, 96, 180, 46);
             using (var p = Round(get, 12)) using (var b = Theme.Sun(get, 0f, Hov("getmanual"))) g.FillPath(b, p);
-            Txt(g, "نزّل مانويل", F(17, true), Theme.OnAccent, get, 1);
+            Txt(g, Two.T("نزّل مانويل", "Get ManualVI"), F(17, true), Theme.OnAccent, get, 1);
             AddHot("getmanual", get, () => { try { Process.Start(ManualUrl); } catch { } });
             for (int i = 0; i < ManualDoes.Length; i++)
             {
@@ -1215,7 +1243,7 @@ namespace Czft
                 Txt(g, ManualDoes[i][0], F(16, true), Color.White, M(x + 28, y + 12, 252, 28));
                 Txt(g, ManualDoes[i][1], F(13, false), A(185, 255, 255, 255), M(x + 28, y + 46, 252, 56), 0, true);
             }
-            Txt(g, "الزر يفتح صفحة التحميل الرسمية: github.com/Lqpv/ManualVI", F(12, false), A(140, 255, 255, 255), M(48, 566, 904, 24), 1);
+            Txt(g, Two.T("الزر يفتح صفحة التحميل الرسمية: github.com/Lqpv/ManualVI", "The button opens the official download page: github.com/Lqpv/ManualVI"), F(12, false), A(140, 255, 255, 255), M(48, 566, 904, 24), 1);
         }
 
         const int InstRows = 8;
@@ -1226,15 +1254,15 @@ namespace Czft
             var card = M(24, 74, 952, 530);
             Fill(g, card, 16, A(240, 17, 17, 19));
             Border(g, card, 16, A(34, 255, 255, 255));
-            Txt(g, "سياراتي المركّبة", F(22, true), Color.White, M(48, 90, 500, 34));
-            Txt(g, "كل موتر ركّبته من البرنامج في اللعبة. حذف الموتر يرجّع سيارة اللعبة مكانه، والسيارة الجديدة تنحذف لحالها.", F(13, false), A(170, 255, 255, 255), M(48, 126, 640, 24));
+            Txt(g, Two.T("سياراتي المركّبة", "Installed cars"), F(22, true), Color.White, M(48, 90, 500, 34));
+            Txt(g, Two.T("كل موتر ركّبته من البرنامج في اللعبة. حذف الموتر يرجّع سيارة اللعبة مكانه، والسيارة الجديدة تنحذف لحالها.", "The cars you installed. Removing one brings the game's car back; a new car just goes."), F(13, false), A(170, 255, 255, 255), M(48, 126, 640, 24));
             if (installed.Count == 0)
             {
-                Txt(g, "ما فيه سيارات مركّبة", F(20, true), A(220, 255, 255, 255), M(24, 280, 952, 34), 1);
-                Txt(g, IsBinDir(bin) ? "ركّب أول موتر من صفحة «تحويل موتر»" : "حدد مجلد اللعبة من تحت أول", F(14, false), A(160, 255, 255, 255), M(24, 318, 952, 26), 1);
+                Txt(g, Two.T("ما فيه سيارات مركّبة", "No installed cars"), F(20, true), A(220, 255, 255, 255), M(24, 280, 952, 34), 1);
+                Txt(g, IsBinDir(bin) ? Two.T("ركّب أول موتر من صفحة «تحويل موتر»", "Install your first car on the \"Install\" page") : Two.T("حدد مجلد اللعبة من تحت أول", "Set the game folder below first"), F(14, false), A(160, 255, 255, 255), M(24, 318, 952, 26), 1);
                 var go = M(430, 360, 140, 40);
                 Grad(g, go, 10, Violet, Pink, 0f);
-                Txt(g, "تحويل موتر", F(15, true), Theme.OnAccent, go, 1);
+                Txt(g, Two.T("تحويل موتر", "Install a car"), F(15, true), Theme.OnAccent, go, 1);
                 AddHot("go", go, () => { page = 0; });
                 DrawInstFoot(g);
                 return;
@@ -1242,8 +1270,17 @@ namespace Czft
             var allR = M(826, 96, 130, 36);
             Fill(g, allR, 10, Hov("delall") ? Color.FromArgb(196, 43, 28) : A(50, 244, 96, 96));
             Border(g, allR, 10, A(150, 244, 96, 96));
-            Txt(g, "احذف الكل", F(14, true), Color.White, allR, 1);
+            Txt(g, Two.T("احذف الكل", "Remove all"), F(14, true), Color.White, allR, 1);
             AddHot("delall", allR, () => RemoveCars(installed.Select(i => i.Key).ToList()));
+
+            int olds = installed.Count(i => i.Old);
+            if (olds > 0 && redo == null)
+            {
+                var again = M(576, 96, 240, 36);
+                Grad(g, again, 10, Violet, Pink, 0f);
+                Txt(g, Two.T("أعد تركيب القديمة  ", "Reinstall the old ones  ") + olds, F(14, true), Theme.OnAccent, again, 1);
+                AddHot("redo", again, RedoOld);
+            }
 
             instScroll = Math.Max(0, Math.Min(instScroll, Math.Max(0, installed.Count - InstRows)));
             for (int i = 0; i < InstRows && instScroll + i < installed.Count; i++)
@@ -1255,12 +1292,12 @@ namespace Czft
                 Border(g, r, 12, A(26, 255, 255, 255));
                 Dot(g, M(62, y + (InstH - 8 - 10) / 2, 10, 10), c.Key[0] == 'A' ? Amber : c.Key[0] == 'N' ? Pink : Green);
                 Txt(g, c.Car, F(17, true), Color.White, M(84, y, 260, InstH - 8), 0, false, true);
-                Txt(g, c.Info, F(13, false), A(175, 255, 255, 255), M(360, y, 420, InstH - 8));
+                Txt(g, (c.Old ? Two.T("تحديث قديم  ·  ", "Old update  ·  ") : "") + c.Info, F(13, false), c.Old ? Amber : A(175, 255, 255, 255), M(360, y, 420, InstH - 8));
                 var d = M(850, y + 7, 96, InstH - 22);
                 string id = "del" + (instScroll + i);
                 Fill(g, d, 9, Hov(id) ? Color.FromArgb(196, 43, 28) : A(40, 244, 96, 96));
                 Border(g, d, 9, A(140, 244, 96, 96));
-                Txt(g, "احذف", F(13, true), Color.White, d, 1);
+                Txt(g, Two.T("احذف", "Remove"), F(13, true), Color.White, d, 1);
                 string key = c.Key;
                 AddHot(id, d, () => RemoveCars(new List<string> { key }));
                 if (c.Made != null && c.Made.ContainsKey("source"))
@@ -1269,7 +1306,7 @@ namespace Czft
                     string eid = "edit" + (instScroll + i);
                     Fill(g, ed, 9, Hov(eid) ? A(235, 55, 55, 57) : A(200, 28, 28, 30));
                     Border(g, ed, 9, A(90, 255, 255, 255));
-                    Txt(g, "عدّل", F(13, true), Color.White, ed, 1);
+                    Txt(g, Two.T("عدّل", "Edit"), F(13, true), Color.White, ed, 1);
                     Inst pick = c;
                     AddHot(eid, ed, () => EditCar(pick));
                 }
@@ -1287,20 +1324,20 @@ namespace Czft
         void RestoreGame()
         {
             if (busy) return;
-            if (IsBinDir(bin) && Runners.Running(bin)) { Ask("اللعبة شغّالة: سكّرها أول وبعدين رجّع الملف."); return; }
+            if (IsBinDir(bin) && Runners.Running(bin)) { Ask(Two.T("اللعبة شغّالة: سكّرها أول وبعدين رجّع الملف.", "The game is running: close it first, then put the file back.")); return; }
             var args = new List<string> { "restore" };
             if (IsBinDir(bin)) { args.Add("--mods"); args.Add(bin); }
             Run(args.ToArray(), r =>
             {
-                Say("رجع ملف اللعبة الأصلي");
+                Say(Two.T("رجع ملف اللعبة الأصلي", "The original game file is back"));
                 LoadInstalled();
-                Ask("رجع ملف اللعبة levels.rpf مثل ما كان، وانحذف مجلد " + GameFiles.BackupDir + ".\r\n\r\nالسيارات اللي كانت داخله رجعت سيارات اللعبة الأصلية. إذا تبيها، حوّلها من جديد بأي طريقة.");
+                Ask(Two.T("رجع ملف اللعبة levels.rpf مثل ما كان، وانحذف مجلد ", "The game's levels.rpf is back as it was, and this folder was deleted: ") + GameFiles.BackupDir + Two.T(".\r\n\r\nالسيارات اللي كانت داخله رجعت سيارات اللعبة الأصلية. إذا تبيها، حوّلها من جديد بأي طريقة.", ".\r\n\r\nThe cars inside it are the game's own again. If you want them, convert them again either way."));
             });
         }
 
         static Button Btn(string text)
         {
-            var b = new Button { Text = text, AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(42, 42, 44), ForeColor = Color.White, Padding = new Padding(8, 2, 8, 2) };
+            var b = new Button { Text = Two.S(text), AutoSize = true, FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(42, 42, 44), ForeColor = Color.White, Padding = new Padding(8, 2, 8, 2) };
             b.FlatAppearance.BorderColor = Color.FromArgb(82, 82, 84);
             return b;
         }
@@ -1308,7 +1345,7 @@ namespace Czft
         // ---- The steps ----------------------------------------------------------------------------------------
         void PickModel()
         {
-            using (var f = new OpenFileDialog { Filter = "مودل سيارة|*.glb;*.gltf;*.obj;*.yft;*.ydr;*.rpf|كل الملفات|*.*", Title = "اختار ملف الموتر" })
+            using (var f = new OpenFileDialog { Filter = Two.S(Two.T("مودل سيارة|*.glb;*.gltf;*.obj;*.yft;*.ydr;*.rpf|كل الملفات|*.*", "Car model|*.glb;*.gltf;*.obj;*.yft;*.ydr;*.rpf|All files|*.*")), Title = Two.S(Two.T("اختار ملف الموتر", "Pick the model file")) })
                 if (f.ShowDialog(this) == DialogResult.OK) { PickPictures(f.FileName); Open(f.FileName); }
         }
 
@@ -1321,8 +1358,8 @@ namespace Czft
             string now = Gta5.Picked(model);
             if (now != null && !File.Exists(now)) now = null;
             if (now == null) now = Gta5.Beside(model);
-            using (var f = new OpenFileDialog { Filter = "ملف صور الموتر (ytd)|*.ytd|كل الملفات|*.*",
-                Title = now != null ? "ملف الصور (ytd): لقيت " + Path.GetFileName(now) + "، اختار غيره أو اضغط إلغاء عشان يبقى" : "اختار ملف صور الموتر (ytd)، أو إلغاء لو ما عندك" })
+            using (var f = new OpenFileDialog { Filter = Two.S(Two.T("ملف صور الموتر (ytd)|*.ytd|كل الملفات|*.*", "The model's pictures (ytd)|*.ytd|All files|*.*")),
+                Title = Two.S(now != null ? Two.T("ملف الصور (ytd): لقيت ", "Pictures file (ytd): found ") + Path.GetFileName(now) + Two.T("، اختار غيره أو اضغط إلغاء عشان يبقى", ", pick another or press Cancel to keep it") : Two.T("اختار ملف صور الموتر (ytd)، أو إلغاء لو ما عندك", "Pick the model's pictures file (ytd), or Cancel if you have none")) })
             {
                 if (now != null) { f.InitialDirectory = Path.GetDirectoryName(now); f.FileName = Path.GetFileName(now); }
                 else f.InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(model));
@@ -1338,12 +1375,146 @@ namespace Czft
         {
             if (busy || c.Made == null) return;
             string file;
-            if (!c.Made.TryGetValue("source", out file) || !File.Exists(file)) { Ask("ملف الموتر الأصلي مو في مكانه:\r\n" + file + "\r\n\r\nرجّعه لمكانه، أو افتحه من صفحة «تحويل موتر» وركّبه من جديد."); return; }
+            if (!c.Made.TryGetValue("source", out file) || !File.Exists(file)) { Ask(Two.T("ملف الموتر الأصلي مو في مكانه:\r\n", "The original model file is not in its place:\r\n") + file + Two.T("\r\n\r\nرجّعه لمكانه، أو افتحه من صفحة «تحويل موتر» وركّبه من جديد.", "\r\n\r\nPut it back, or open the model on the \"Install\" page and install it again.")); return; }
             page = 0;
             Open(file, c);
         }
 
         void Open(string file) { Open(file, null); }
+
+        void ClearModel()
+        {
+            work = null; measures = ""; cars.Clear(); selected = -1; scroll = 0; flip = false; lampAs.Clear(); lampGroups.Clear(); detail = 100; sizePct = sizeRan = 100; editOver = editTitle = null; lastFile = null; find = ""; engineDrop = 0; plateBy = new int[6]; hitBy = new int[4];
+            scene = null; verdict = ""; grade = ""; notes.Clear(); checkOld = checkNew = null; notePick = -1; turnedOnce = false; viewDirty = true;
+            plateStick = new[] { true, true };
+        }
+
+        // ---- Back: the open model is let go, and another can be picked ----
+        string handSig = "";                // the hand's settings as they were when the model was opened or last converted
+        Process running;                    // the engine's process, and whether it may be stopped (it only looks, it installs nothing)
+        bool runningLooks;
+        Action halted;                      // what follows once it has been stopped
+
+        string HandSig()
+        {
+            return sizePct + "|" + engineDrop + "|" + detail + "|" + string.Join(",", plateBy) + "|" + string.Join(",", hitBy) + "|" + string.Join(";", lampAs.Select(kv => kv.Key + "=" + kv.Value));
+        }
+
+        bool CanGoBack { get { return model != null && (!busy || (running != null && runningLooks && halted == null)); } }
+
+        void GoBack()
+        {
+            if (!CanGoBack) return;
+            if (HandSig() != handSig && Ask(Two.T("تعديلاتك على هالموتر ما تركّبت وبتروح. ترجع؟", "Your changes to this model are not installed and will be lost. Go back?"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!CanGoBack) return;         // (the engine went on while the question stood)
+            if (busy)
+            {
+                halted = LetGo;
+                try { running.Kill(); } catch { }
+                Say(Two.T("أوقف...", "Stopping..."));
+                return;
+            }
+            LetGo();
+        }
+
+        void LetGo()
+        {
+            model = null; newCarName = null; pendingNames = null; motorCar = soundCar = null; handSig = "";
+            ClearModel();
+            sec = SecModel; moreOpen = false;
+            Say(Two.T("اسحب ملف الموتر على النافذة، أو اضغط على المربع وتختاره", "Drag a model file onto the window, or click the box to pick one"));
+        }
+
+        // The button is in the top bar of the program around this one (CarsVIMod.cs).
+        internal bool CanBack { get { return page == 0 && CanGoBack; } }
+        internal void Back() { GoBack(); }
+
+        // ---- The cars made the old way, all made again ----
+        // Each one from its own model and with its own settings, one after the other: the three steps the editor takes
+        // (probe, prep, build). A car that fails stays as it was, and the next one goes on.
+        List<Inst> redo;                    // while at it
+        int redoAt; float redoFrom, redoTo;
+        bool redoStop;
+        readonly List<string> redoBad = new List<string>();
+        int redoGood;
+
+        void RedoOld()
+        {
+            if (busy || redo != null) return;
+            string missing = Missing();
+            if (missing != null) { Ask(missing); return; }
+            if (Runners.Running(bin)) { Ask(Two.T("اللعبة شغّالة: سكّرها أول وبعدين أعد التركيب.", "The game is running: close it first, then install the cars again.")); return; }
+            var old = installed.Where(i => i.Old).ToList();
+            string file = null;
+            var can = old.Where(i => i.Made != null && i.Made.TryGetValue("source", out file) && File.Exists(file)).ToList();
+            string gone = string.Join(Two.T("، ", ", "), old.Where(i => !can.Contains(i)).Select(i => i.Car).ToArray());
+            if (gone != "") gone = Two.T("\r\n\r\nهذي ملفها الأصلي مو في مكانه، ركّبها بنفسك من المحرر: ", "\r\n\r\nThe original model files of these are not in their place, install them yourself in the editor: ") + gone;
+            if (can.Count == 0) { Ask(Two.T("ما أقدر أعيد تركيبها.", "They cannot be installed again.") + gone); return; }
+            if (Ask(Two.T("يعاد تركيب هذي بالتحديث الجديد، بنفس إعداداتها واسمها: ", "Installed again with the new update, with the same settings and names: ") + string.Join(Two.T("، ", ", "), can.Select(i => i.Car).ToArray()) + gone
+                + Two.T("\r\n\r\nخل اللعبة مسكّرة لين تخلص. تكمل؟", "\r\n\r\nKeep the game closed until it is done. Continue?"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            redo = can; redoAt = 0; redoGood = 0; redoStop = false; redoBad.Clear(); instNote = "";
+            RedoNext();
+        }
+
+        void RedoNext()
+        {
+            if (redoStop || redoAt >= redo.Count)
+            {
+                int left = redo.Count - redoAt;
+                redo = null;
+                LoadInstalled();
+                instNote = Two.T("انعاد تركيب ", "Installed again: ") + redoGood + (left > 0 ? Two.T("، وباقي ", ", left: ") + left : "") + (redoBad.Count > 0 ? Two.T("، وما ضبطت ", ", failed: ") + redoBad.Count : "");
+                Say(instNote);
+                Ask(instNote + (redoBad.Count > 0 ? Two.T("\r\n\r\nهذي ما ضبطت وبقت مثل ما كانت:\r\n", "\r\n\r\nThese failed and stay as they were:\r\n") + string.Join("\r\n", redoBad.ToArray()) : ""));
+                return;
+            }
+            Inst c = redo[redoAt];
+            var m = c.Made;
+            Func<string, string> get = k => { string v; return m.TryGetValue(k, out v) ? v : ""; };
+            Action<List<string>, string> give = (to, k) => { if (get(k) != "") { to.Add("--" + k); to.Add(get(k)); } };
+            Action<string> bad = e => { redoBad.Add(c.Car + ": " + Two.S(e).Split('\n')[0].Trim()); redoAt++; RedoNext(); };
+
+            var probe = new List<string> { "probe", get("source") };
+            if (get("size") != "100") give(probe, "size");
+            redoFrom = 0; redoTo = 0.1f;
+            Run(probe.ToArray(), r =>
+            {
+                string at = (string)r["work"];
+                // the model open in the editor may be this very one: its work folder is being written anew
+                if (work != null && string.Equals(work, at, StringComparison.OrdinalIgnoreCase)) LetGo();
+                var prep = new List<string> { "prep", at, get("car") };
+                if (m.ContainsKey("flip")) prep.Add("--flip");
+                if (get("size") != "100") give(prep, "size");
+                give(prep, "detail"); give(prep, "lamps"); give(prep, "collide");
+                redoFrom = 0.1f; redoTo = 0.35f;
+                Run(prep.ToArray(), r2 =>
+                {
+                    var build = new List<string> { "build", at };
+                    give(build, "collide"); give(build, "plate");
+                    build.Add("--install"); build.Add(bin);
+                    if (c.Key.StartsWith("N:"))
+                    {
+                        string folder = c.Key.Substring(2);
+                        build.Add("--new"); build.Add(get("title") != "" ? get("title") : folder);
+                        give(build, "motor"); give(build, "sound");
+                        build.Add("--over"); build.Add(folder);
+                    }
+                    else give(build, "engine-drop");
+                    redoFrom = 0.35f; redoTo = 1;
+                    Run(build.ToArray(), r3 => { redoGood++; redoAt++; LoadInstalled(); RedoNext(); }, bad);
+                }, bad);
+            }, bad);
+        }
+
+        void DrawRedo(Graphics g)
+        {
+            float part = redoFrom + (redoTo - redoFrom) * Math.Max(0, percent) / 100f, all = (redoAt + part) / redo.Count;
+            string at = redoAt < redo.Count ? redo[redoAt].Car : "";
+            Txt(g, Two.T("أعيد تركيب ", "Installing again ") + (redoAt + 1) + Two.T(" من ", " of ") + redo.Count + ": " + at + "  ·  " + status, F(13, true), Color.White, M(48, 568, 740, 24));
+            Fill(g, M(48, 594, 740, 4), 2, A(40, 255, 255, 255));
+            Grad(g, M(48, 594, Math.Max(4, 740 * all), 4), 2, Violet, Pink, 0f);
+            Chip(g, "redostop", M(806, 569, 150, 30), redoStop ? Two.T("يوقف بعد هذي", "Stops after this") : Two.T("وقّف بعد هذي", "Stop after this"), redoStop, () => { redoStop = !redoStop; Invalidate(); });
+        }
 
         void Open(string file, Inst edit)
         {
@@ -1353,9 +1524,8 @@ namespace Czft
             model = file; newCarName = null;
             bool shown = edit != null && edit.Key.StartsWith("S:");       // a car of the showroom (Showroom.cs): its settings, as a new car
             if (!shown) pendingNames = null;
-            work = null; measures = ""; cars.Clear(); selected = -1; scroll = 0; flip = false; lampAs.Clear(); lampGroups.Clear(); detail = 100; sizePct = sizeRan = 100; editOver = editTitle = null; lastFile = null; find = ""; engineDrop = 0; plateBy = new int[6]; hitBy = new int[4];
-            scene = null; verdict = ""; grade = ""; notes.Clear(); checkOld = checkNew = null; notePick = -1; turnedOnce = false; viewDirty = true;
-            sec = SecCar; plateStick = new[] { true, true };
+            ClearModel();
+            sec = SecCar;
             var probe = new List<string> { "probe", file };
             string wanted = null;
             if (edit != null)
@@ -1394,19 +1564,26 @@ namespace Czft
                 else asNew = false;
                 if (sizePct != 100) { probe.Add("--size"); probe.Add(sizePct.ToString()); }
             }
+            handSig = HandSig();
             string editing = edit != null ? edit.Car : null;
             Run(probe.ToArray(), r =>
             {
                 work = (string)r["work"];
                 if (shown && pendingNames != null) { try { File.WriteAllText(Path.Combine(work, "names.txt"), pendingNames, new UTF8Encoding(false)); } catch { } pendingNames = null; }
-                measures = string.Format("قاعدة العجلات {0} م  ·  العرض {1} م  ·  {2} أبواب", r["wheelbase"], r["track"], r["doors"]);
+                measures = Measures(r);
                 foreach (var o in (ArrayList)r["cars"]) cars.Add((Dictionary<string, object>)o);
                 selected = cars.Count > 0 ? 0 : -1;
                 if (wanted != null) { int at = cars.FindIndex(c => (string)c["name"] == wanted); if (at >= 0) { selected = at; scroll = Math.Max(0, at - 2); } }
                 Prep();
-                if (shown) Say(editing + " من المعرض: إعداداتها محطوطة، غيّر اللي تبي أو اضغط «حوّل» على طول وتتركّب");
-                else if (editing != null) Say("تعدّل على " + editing + ": غيّر اللي تبي واضغط «حوّل» وتتركّب مكانها");
+                if (shown) Say(editing + Two.T(" من المعرض: إعداداتها محطوطة، غيّر اللي تبي أو اضغط «حوّل» على طول وتتركّب", " from the gallery: its settings are filled in. Change what you like or just press Convert & install"));
+                else if (editing != null) Say(Two.T("تعدّل على ", "Editing ") + editing + Two.T(": غيّر اللي تبي واضغط «حوّل» وتتركّب مكانها", ": change what you like and press Convert & install to put it in the same place"));
             });
+        }
+
+        static string Measures(Dictionary<string, object> r)
+        {
+            return string.Format(Two.T("قاعدة العجلات {0} م", "Wheelbase {0} m"), r["wheelbase"]) + "  ·  " + string.Format(Two.T("العرض {0} م", "Track {0} m"), r["track"])
+                + "  ·  " + string.Format(Two.T("{0} أبواب", "{0} doors"), r["doors"]);
         }
 
         static double[] Nums(object o) { return ((IEnumerable)o).Cast<object>().Select(v => Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); }
@@ -1435,7 +1612,7 @@ namespace Czft
                 if (keepFrame && scene != null && scene.Fit != null && Enumerable.Range(0, 3).All(a => next.Lo[a] > scene.Lo[a] - 0.1 && next.Hi[a] < scene.Hi[a] + 0.1))
                 { next.Lo = scene.Lo; next.Hi = scene.Hi; next.Fit = scene.Fit; }
                 keepFrame = false;
-                try { next.Solids = Solid.Load((string)r["view"]); } catch (Exception e) { Say("ما انفتحت المعاينة: " + e.Message); return; }
+                try { next.Solids = Solid.Load((string)r["view"]); } catch (Exception e) { Say(Two.T("ما انفتحت المعاينة: ", "The preview did not open: ") + e.Message); return; }
                 // the game car's engine room, lowered as the car will have it
                 try
                 {
@@ -1496,15 +1673,15 @@ namespace Czft
                     if ((string)n["level"] == "bad" || (string)n["level"] == "warn") tags.Add((string)n["name"]);
                 }
                 // the list's mark was by measures alone; this one opened the car's file
-                if (car < cars.Count && !(install && asNew)) { cars[car]["level"] = grade; cars[car]["why"] = string.Join("، ", tags.Distinct().ToArray()); }
-                Say(back ? "الموتر كان معكوس: أقلبه" : grade == "good" ? "جاهزة: اضغط حوّل" : grade == "warn" ? "شوف قسم «الفحص»: كل ملاحظة وحلها بضغطة" : "");
+                if (car < cars.Count && !(install && asNew)) { cars[car]["level"] = grade; cars[car]["why"] = string.Join(Two.T("، ", ", "), tags.Distinct().ToArray()); }
+                Say(back ? Two.T("الموتر كان معكوس: أقلبه", "The model was backwards: turning it round") : grade == "good" ? Two.T("جاهزة: اضغط حوّل", "Ready: press Convert") : grade == "warn" ? Two.T("شوف قسم «الفحص»: كل ملاحظة وحلها بضغطة", "See \"Check\": every note has a one-press fix") : "");
             });
         }
 
         void Build()
         {
             if (work == null || busy) return;
-            if (grade == "bad" && Ask("الفحص لقى مشكلة كبيرة: " + verdict + ".\r\n\r\nتكمل التحويل؟", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            if (grade == "bad" && Ask(Two.T("الفحص لقى مشكلة كبيرة: ", "The check found a serious problem: ") + verdict + Two.T(".\r\n\r\nتكمل التحويل؟", ".\r\n\r\nConvert anyway?"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
             var args = new List<string> { "build", work };
             if (hitBy.Any(v => v != 0)) { args.Add("--collide"); args.Add(string.Join(",", hitBy)); }
             if (engineDrop != 0 && !(install && asNew)) { args.Add("--engine-drop"); args.Add(engineDrop.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
@@ -1515,7 +1692,7 @@ namespace Czft
                 args.Add("--install"); args.Add(bin);
                 if (asNew)
                 {
-                    if (Runners.Running(bin)) { Ask("اللعبة شغّالة، وإضافة سيارة جديدة تبيها مسكّرة: سكّرها وجرب مرة ثانية."); return; }
+                    if (Runners.Running(bin)) { Ask(Two.T("اللعبة شغّالة، وإضافة سيارة جديدة تبيها مسكّرة: سكّرها وجرب مرة ثانية.", "The game is running, and adding a new car needs it closed: close it and try again.")); return; }
                     string name = editOver != null ? editTitle : NewName();
                     if (name == null) return;
                     args.Add("--new"); args.Add(name);
@@ -1525,34 +1702,34 @@ namespace Czft
                 }
                 else if (archive)
                 {
-                    if (Runners.Running(bin)) { Ask("اللعبة شغّالة، والتركيب داخل ملفاتها يبيها مسكّرة: سكّرها وجرب مرة ثانية."); return; }
+                    if (Runners.Running(bin)) { Ask(Two.T("اللعبة شغّالة، والتركيب داخل ملفاتها يبيها مسكّرة: سكّرها وجرب مرة ثانية.", "The game is running, and installing inside its files needs it closed: close it and try again.")); return; }
                     args.Add("--archive");
                 }
             }
             else if (IsBinDir(bin)) { args.Add("--mods"); args.Add(bin); }
             Run(args.ToArray(), r =>
             {
-                lastFile = (string)r["file"];
+                lastFile = (string)r["file"]; handSig = HandSig();
                 string car = (string)r["car"];
                 instLoaded = false;
                 if (r.ContainsKey("new"))
                 {
                     string made = (string)r["new"];
                     if (editOver != null) editOver = made;
-                    Say("خلص، وانضافت سيارة جديدة باسم " + made + ". شغّل اللعبة وطلّعها من منيو باسمها.");
-                    Ask("خلص التحويل وانضافت للعبة سيارة جديدة، وسيارة اللعبة " + car + " باقية مثل ما هي.\r\n\r\nاسمها في اللعبة: " + made
-                        + "\r\nرقمها (لو المنيو يطلب رقم): " + r["hash"] + "\r\n\r\nشغّل اللعبة وطلّعها من منيو بكتابة الاسم.\r\nتحذفها من صفحة «سياراتي المركّبة».\r\n\r\n" + r["installed"]);
+                    Say(Two.T("خلص، وانضافت سيارة جديدة باسم ", "Done. A new car was added, named ") + made + Two.T(". شغّل اللعبة وطلّعها من منيو باسمها.", ". Start the game and spawn it by name from a menu."));
+                    Ask(Two.T("خلص التحويل وانضافت للعبة سيارة جديدة، وسيارة اللعبة ", "Converted, and a new car was added to the game. The game's car ") + car + Two.T(" باقية مثل ما هي.\r\n\r\nاسمها في اللعبة: ", " stays as it is.\r\n\r\nIts name in the game: ") + made
+                        + Two.T("\r\nرقمها (لو المنيو يطلب رقم): ", "\r\nIts number (if the menu asks for one): ") + r["hash"] + Two.T("\r\n\r\nشغّل اللعبة وطلّعها من منيو بكتابة الاسم.\r\nتحذفها من صفحة «سياراتي المركّبة».\r\n\r\n", "\r\n\r\nStart the game and spawn it by name from a menu.\r\nRemove it on the \"My cars\" page.\r\n\r\n") + r["installed"]);
                 }
                 else if (r.ContainsKey("archive"))
                 {
-                    Say("خلص، وانكتب داخل ملف اللعبة مكان " + car + ". شغّل اللعبة وطلّعها من منيو.");
-                    Ask("خلص التحويل وانكتب الموتر داخل ملف اللعبة مكان " + car + ".\r\n\r\nشغّل اللعبة وطلّع " + car + " من منيو.\r\n\r\n"
-                        + r["installed"] + "\r\n\r\nترجيع ملف اللعبة الأصلي: من الإعدادات.");
+                    Say(Two.T("خلص، وانكتب داخل ملف اللعبة مكان ", "Done. Written inside the game file in place of ") + car + Two.T(". شغّل اللعبة وطلّعها من منيو.", ". Start the game and spawn it from a menu."));
+                    Ask(Two.T("خلص التحويل وانكتب الموتر داخل ملف اللعبة مكان ", "Converted. The model was written inside the game file in place of ") + car + Two.T(".\r\n\r\nشغّل اللعبة وطلّع ", ".\r\n\r\nStart the game and spawn ") + car + Two.T(" من منيو.\r\n\r\n", " from a menu.\r\n\r\n")
+                        + r["installed"] + Two.T("\r\n\r\nترجيع ملف اللعبة الأصلي: من الإعدادات.", "\r\n\r\nTo put the original game file back: Settings."));
                 }
                 else if (r.ContainsKey("installed"))
                 {
-                    Say("خلص، وانحط في اللعبة مكان " + car + ". شغّل اللعبة وطلّعها من منيو.");
-                    Ask("خلص التحويل وانحطت في اللعبة مكان " + car + ".\r\n\r\nشغّل اللعبة وطلّع " + car + " من منيو.\r\n\r\n" + r["installed"]);
+                    Say(Two.T("خلص، وانحط في اللعبة مكان ", "Done. Installed in the game in place of ") + car + Two.T(". شغّل اللعبة وطلّعها من منيو.", ". Start the game and spawn it from a menu."));
+                    Ask(Two.T("خلص التحويل وانحطت في اللعبة مكان ", "Converted and installed in the game in place of ") + car + Two.T(".\r\n\r\nشغّل اللعبة وطلّع ", ".\r\n\r\nStart the game and spawn ") + car + Two.T(" من منيو.\r\n\r\n", " from a menu.\r\n\r\n") + r["installed"]);
                 }
                 else
                 {
@@ -1560,9 +1737,9 @@ namespace Czft
                     var made = new List<string>();
                     if (r.ContainsKey("files")) foreach (object f in (ArrayList)r["files"]) made.Add(f.ToString());
                     if (made.Count == 0) made.Add(Path.GetFileName(lastFile));
-                    Say("خلص: حط ملفات الموتر كلها في mods\\CarsVIMod\\cars، و CarsVIMod.dll في mods");
-                    Ask("خلص التحويل. الملفات في:\r\n" + Path.GetDirectoryName(lastFile) + "\r\n\r\n" + string.Join("\r\n", made.ToArray())
-                        + "\r\n\r\nحطها كلها في mods\\CarsVIMod\\cars، وحط CarsVIMod.dll اللي جنب البرنامج في mods (بدّل القديم لو موجود).");
+                    Say(Two.T("خلص: حط ملفات الموتر كلها في mods\\CarsVIMod\\cars، و CarsVIMod.dll في mods", "Done: put all the model's files in mods\\CarsVIMod\\cars, and CarsVIMod.dll in mods"));
+                    Ask(Two.T("خلص التحويل. الملفات في:\r\n", "Converted. The files are in:\r\n") + Path.GetDirectoryName(lastFile) + "\r\n\r\n" + string.Join("\r\n", made.ToArray())
+                        + Two.T("\r\n\r\nحطها كلها في mods\\CarsVIMod\\cars، وحط CarsVIMod.dll اللي جنب البرنامج في mods (بدّل القديم لو موجود).", "\r\n\r\nPut them all in mods\\CarsVIMod\\cars, and the CarsVIMod.dll beside the app in mods (over the old one if there is one)."));
                 }
             });
         }
@@ -1575,7 +1752,8 @@ namespace Czft
         // ---- The engine ---------------------------------------------------------------------------------------
         // Runs the engine (this program again, with --engine): @P <percent> <text> lines move the bar, @R <json> is the
         // result, @E <text> an error.
-        void Run(string[] args, Action<Dictionary<string, object>> done)
+        // `fail` takes an error in place of the message box.
+        void Run(string[] args, Action<Dictionary<string, object>> done, Action<string> fail = null)
         {
             SetBusy(true);
             var psi = new ProcessStartInfo
@@ -1588,7 +1766,7 @@ namespace Czft
             var sb = new StringBuilder("--engine");
             foreach (var a in args) sb.Append(" \"").Append(a.Replace("\"", "").TrimEnd('\\')).Append('"');
             psi.Arguments = sb.ToString();
-            psi.EnvironmentVariables["CZFT_DATA"] = DataDir;
+            psi.EnvironmentVariables["CZFT_DATA"] = DataDir; psi.EnvironmentVariables["CZFT_LANG"] = Two.Ar ? "ar" : "en";
             Dictionary<string, object> result = null;
             string error = null;
             var tail = new List<string>();
@@ -1598,14 +1776,16 @@ namespace Czft
             catch (Exception e)
             {
                 SetBusy(false);
-                Ask("ما قدرت أشغّل المحرك: " + e.Message);
+                if (fail != null) { fail(e.Message); return; }
+                Ask(Two.T("ما قدرت أشغّل المحرك: ", "The engine could not be started: ") + e.Message);
                 return;
             }
+            running = p; runningLooks = args[0] == "probe" || args[0] == "prep" || args[0] == "hit";
             DataReceivedEventHandler onLine = (s, e) =>
             {
                 if (e.Data == null) return;
                 string line = e.Data;
-                lock (log) log.AppendLine(line);
+                lock (log) log.AppendLine(Two.S(line));
                 BeginInvoke(new Action(() =>
                 {
                     if (line.StartsWith("@P "))
@@ -1619,7 +1799,7 @@ namespace Czft
                         try { result = json.Deserialize<Dictionary<string, object>>(line.Substring(3)); } catch (Exception ex) { error = ex.Message; }
                     }
                     else if (line.StartsWith("@E ")) error = line.Substring(3);
-                    else { tail.Add(line); if (tail.Count > 12) tail.RemoveAt(0); }
+                    else { tail.Add(Two.S(line)); if (tail.Count > 12) tail.RemoveAt(0); }
                 }));
             };
             p.OutputDataReceived += onLine;
@@ -1631,11 +1811,14 @@ namespace Czft
                 {
                     try { lock (log) File.WriteAllText(Path.Combine(DataDir, "last-run.log"), log.ToString(), Encoding.UTF8); } catch { }
                     SetBusy(false);
-                    if (error == null && result == null) error = "وقف بدون نتيجة:\r\n" + string.Join("\r\n", tail.ToArray());
+                    running = null;
+                    if (halted != null) { Action then = halted; halted = null; then(); return; }
+                    if (error == null && result == null) error = Two.T("وقف بدون نتيجة:\r\n", "Stopped with no result:\r\n") + string.Join("\r\n", tail.ToArray());
+                    if (error != null && fail != null) { fail(error); Invalidate(); return; }
                     if (error != null)
                     {
-                        Say("صار خطأ: " + error.Split('\n')[0]);
-                        Ask(error + "\r\n\r\nالتفاصيل في: " + Path.Combine(DataDir, "last-run.log"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        Say(Two.T("صار خطأ: ", "Error: ") + Two.S(error).Split('\n')[0]);
+                        Ask(error + Two.T("\r\n\r\nالتفاصيل في: ", "\r\n\r\nDetails in: ") + Path.Combine(DataDir, "last-run.log"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
                     done(result);
@@ -1741,7 +1924,7 @@ namespace Czft
         void CheckForUpdates(bool loud)
         {
             // (the program's one updater is on its main page)
-            if (loud) Say("التحديث من الصفحة الرئيسية للبرنامج");
+            if (loud) Say(Two.T("التحديث من الصفحة الرئيسية للبرنامج", "Updates are on the app's main page"));
             if (loud || !loud) return;
 #pragma warning disable 162
             Task.Factory.StartNew(() =>
@@ -1753,7 +1936,7 @@ namespace Czft
                     if (rel == null || rel.ZipUrl == null) return;
                     latest = rel;
                     if (rel.Version > ParseVersion(AppVersion) && !busy && model == null)
-                        Say("في نسخة جديدة " + rel.Tag + ": اضغط «حدّث» فوق");
+                        Say(Two.T("في نسخة جديدة ", "A new version is out: ") + rel.Tag + Two.T(": اضغط «حدّث» فوق", ". Press \"Update\" above"));
                     Invalidate();
                 }));
             });
@@ -1792,9 +1975,9 @@ namespace Czft
         {
             if (busy || latest == null || latest.ZipUrl == null) return;
             var rel = latest;
-            if (Ask("تحدّث Czft من v" + AppVersion + " إلى " + rel.Tag + "؟\r\n\r\nإعداداتك وملفاتك في data تبقى مثل ما هي.", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (Ask(Two.T("تحدّث Czft من v", "Update Czft from v") + AppVersion + Two.T(" إلى ", " to ") + rel.Tag + Two.T("؟\r\n\r\nإعداداتك وملفاتك في data تبقى مثل ما هي.", "?\r\n\r\nYour settings and files in data stay as they are."), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             SetBusy(true);
-            Say("أنزّل " + rel.Tag + "...");
+            Say(Two.T("أنزّل ", "Downloading ") + rel.Tag + "...");
             Task.Factory.StartNew(() =>
             {
                 string root = Path.Combine(DataDir, "update");
@@ -1806,13 +1989,13 @@ namespace Czft
                     if (Directory.Exists(root)) Directory.Delete(root, true);
                     Directory.CreateDirectory(root);
                     using (var c = Client()) c.DownloadFile(rel.ZipUrl, zip);
-                    if (rel.ZipSha256 != "" && FileSha256(zip) != rel.ZipSha256) throw new Exception("الملف اللي نزل ما يطابق بصمته في GitHub (SHA-256)");
+                    if (rel.ZipSha256 != "" && FileSha256(zip) != rel.ZipSha256) throw new Exception(Two.T("الملف اللي نزل ما يطابق بصمته في GitHub (SHA-256)", "The downloaded file does not match its checksum on GitHub (SHA-256)"));
                     string files = Path.Combine(root, "files");
                     ZipFile.ExtractToDirectory(zip, files);
                     string exe = Directory.GetFiles(files, "Czft.exe", SearchOption.AllDirectories).OrderBy(f => f.Length).FirstOrDefault();
-                    if (exe == null || !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "CarsVIMod.dll"))) throw new Exception("ملف التحديث ناقص");
+                    if (exe == null || !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "CarsVIMod.dll"))) throw new Exception(Two.T("ملف التحديث ناقص", "The update file is incomplete"));
                     string from = Path.GetDirectoryName(exe);
-                    Say("أركّب " + rel.Tag + "...");
+                    Say(Two.T("أركّب ", "Installing ") + rel.Tag + "...");
                     if (File.Exists(old)) File.Delete(old);
                     File.Move(ExePath, old);
                     moved = true;
@@ -1831,7 +2014,7 @@ namespace Czft
                 catch (Exception e)
                 {
                     try { if (moved && !File.Exists(ExePath) && File.Exists(old)) File.Move(old, ExePath); } catch { }
-                    Say("ما تم التحديث: " + e.Message);
+                    Say(Two.T("ما تم التحديث: ", "The update failed: ") + e.Message);
                     SetBusy(false);
                 }
             });

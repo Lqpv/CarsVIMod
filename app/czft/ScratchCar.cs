@@ -13,7 +13,9 @@ using M = Czft.ScratchMath;
 
 namespace Czft
 {
-    /// <summary>The car's three files: _hi (from near), _mid (two levels: to 30 m, then beyond), and the far file.</summary>
+    /// <summary>The car's three files: _hi (from near), _mid (from about 12 m), and the far file (from about 80 m).
+    /// The game goes from file to file, and in _mid to its second level (about 30 m), by numbers of its own that no file or record moves; without a second level
+    /// the car is not drawn there at all. So _mid is as full as _hi, and its second level is the first once more (the writer keeps the data once).</summary>
     enum ScratchLevel { Hi, Mid, Base }
 
     /// <summary>Vertex slot 33 of a vertex in the crash cage: its cell and place in it; 0 = the vertex rides its bone.
@@ -45,9 +47,10 @@ namespace Czft
         }
         // material numbers in the order of Kind (stock's own numbers: the game's per-car data names materials by number)
         static readonly Level HiLevel = new Level { File = 0, Material = new[] { 24, 4, 19, 0, 20, 6 } };
-        static readonly Level MidLevel = new Level { File = 1, Cell = 0.010, Material = new[] { 24, 3, 19, 0, 20, 6 } };
-        static readonly Level MidFar = new Level { File = 1, Cell = 0.035, All = true, Drop = 0.03, Material = new[] { 24, 28, 19, 25, 20, 30 } };
-        static readonly Level BaseLevel = new Level { File = 2, Cell = 0.12, All = true, Drop = 0.12, Material = new[] { 4, -1, 5, 0, 6, 0 } };
+        static readonly Level MidLevel = new Level { File = 1, Material = new[] { 24, 3, 19, 0, 20, 6 } };
+        static readonly Level BaseLevel = new Level { File = 2, Cell = 0.020, All = true, Drop = 0.03, Material = new[] { 4, -1, 5, 0, 6, 0 } };
+        // the far file as the crash cage is made from it: few points
+        static readonly Level CageLevel = new Level { File = 2, Cell = 0.12, All = true, Drop = 0.12, Material = new[] { 4, -1, 5, 0, 6, 0 } };
 
         readonly ScratchVocab V; readonly List<Piece> pieces; readonly Sheet sheet; readonly HashSet<int> onSheet; readonly ulong carrier;
         readonly ScratchSkeleton S; readonly ScratchCollision col;
@@ -58,7 +61,7 @@ namespace Czft
         /// <summary>geometry made elsewhere (the engine), by level: drawn on bones by name, with a material of its own</summary>
         public class Own { public Part Part; public string[] Bone; public ZwMaterial Material; }
         public readonly Dictionary<ScratchLevel, List<Own>[]> Added = new Dictionary<ScratchLevel, List<Own>[]>();
-        readonly Dictionary<Piece, string> bumpers;
+        readonly Dictionary<Piece, string> bumpers; readonly Dictionary<Piece, int> zones;       // zones: pieces with a garage number of their own (GarageZones.cs)
         public readonly List<string> Notes = new List<string>();
 
         /// <param name="pieces">the fitted model as LoadMesh reads it (texture coordinates not yet moved to the sheet); high bumpers are cut in two</param>
@@ -72,7 +75,8 @@ namespace Czft
         {
             V = vocab ?? ScratchVocab.Stock; this.pieces = pieces; this.sheet = sheet; this.carrier = carrier;
             onSheet = new HashSet<int>(sheet != null && carrier != 0 ? pictures : new int[0]);
-            bumpers = Fitting.BumpersOf(pieces); S = new ScratchSkeleton(V, pieces, job, donor); foreach (var kv in S.Above) bumpers[kv.Key] = kv.Value; Notes.AddRange(S.Notes);
+            GarageZones.Split(pieces); bumpers = Fitting.BumpersOf(pieces); S = new ScratchSkeleton(V, pieces, job, donor); foreach (var kv in S.Above) bumpers[kv.Key] = kv.Value; Notes.AddRange(S.Notes);
+            zones = GarageZones.Of(pieces, S.PieceBone, sheet, onSheet, Notes);
             col = new ScratchCollision(V, S, pieces, wheelRadius, job.Discs);
         }
 
@@ -87,17 +91,18 @@ namespace Czft
         // ================================================================== the description of one file
         /// <summary>name: the file's name without .zft. rider: the car's crash cage, or null; a new one for each file when it
         /// remembers places (its answers must not depend on the file before). Without a rider the three calls may run side by side.</summary>
-        public CarDesc Describe(string name, ScratchLevel level, SlotRider rider)
+        public CarDesc Describe(string name, ScratchLevel level, SlotRider rider, bool forCage = false)
         {
-            Level near = level == ScratchLevel.Hi ? HiLevel : level == ScratchLevel.Mid ? MidLevel : BaseLevel; var area = new Dictionary<string, double>(StringComparer.Ordinal); int glass, unused;
+            Level near = level == ScratchLevel.Hi ? HiLevel : level == ScratchLevel.Mid ? MidLevel : forCage ? CageLevel : BaseLevel; var area = new Dictionary<string, double>(StringComparer.Ordinal); int glass;
             var d = new CarDesc { Name = name, Bones = S.Bones.ToList(), Joints = S.Joints.ToList(), Collision = col.Shapes.ToList(), Materials = V.Materials(near.File) };
-            List<ZwModel> lod0 = Drawn(name, near, rider, area, out glass), lod1 = level == ScratchLevel.Mid ? Drawn(name + "#1", MidFar, rider, new Dictionary<string, double>(), out unused) : null;
-            List<Own>[] more; if (Added.TryGetValue(level, out more)) for (int l = 0; l < 2 && l < more.Length; l++) foreach (Own o in more[l]) Append(l == 0 ? lod0 : lod1, o, d.Materials, rider);
+            List<ZwModel> lod0 = Drawn(name, near, rider, area, out glass), lod1 = null;
+            List<Own>[] more; if (Added.TryGetValue(level, out more)) if (more.Length > 0) foreach (Own o in more[0]) Append(lod0, o, d.Materials, rider);
+            if (level == ScratchLevel.Mid) lod1 = Again(lod0);
             d.Lods.Add(lod0); d.Lods.Add(lod1); d.Lods.Add(null); d.Lods.Add(null);
 
             // the material list is the stock list whole, in stock order; the kinds that show pictures are pointed at the car's sheet
             if (carrier != 0)
-                foreach (int i in new[] { near.Material[(int)Kind.Plain], near.Material[(int)Kind.Lampface], level == ScratchLevel.Mid ? MidFar.Material[(int)Kind.Lampface] : -1 })
+                foreach (int i in new[] { near.Material[(int)Kind.Plain], near.Material[(int)Kind.Lampface] })
                     if (i >= 0)
                         foreach (ZwParam p in d.Materials[i].Params)
                         {
@@ -114,7 +119,8 @@ namespace Czft
             // ---- tuning: ZwTuning's own values are the constants of the stock cars; here what depends on the file
             ZwTuning t = d.Tuning; t.DrawableName = name + ".#ft";
             // how far each level is drawn, and the bucket bits of every material a level uses
-            if (level == ScratchLevel.Mid) t.LodDistances = new float[] { 30, 9998, 9998, 9998 };
+            if (level == ScratchLevel.Hi) t.LodDistances = new float[] { CarRecord.Near[1], 9998, 9998, 9998 };
+            if (level == ScratchLevel.Mid) t.LodDistances = new float[] { CarRecord.Near[2], 9998, 9998, 9998 };
             if (level == ScratchLevel.Base) t.LodDistances = new float[] { 9998, 9998, 9998, 9998 };
             t.LodMasks = new uint[] { Mask(lod0, d.Materials), Mask(lod1, d.Materials), 0, 0 };
             t.MapSize = 32; while (S.Bones.Count * 2 > t.MapSize / 4 * 3) t.MapSize *= 2;
@@ -123,6 +129,13 @@ namespace Czft
             while (d.Collision.GroupBy(e => (Joaat(e.Bone) >> 7) & (uint)(t.NameMapGroups - 1)).Any(g => g.Count() > 16)) t.NameMapGroups *= 2;
             foreach (ZwShape e in d.Collision) if (!d.Groups.ContainsKey(e.Bone)) d.Groups[e.Bone] = new ZwGroup();
             return d;
+        }
+
+        // the same level once more: geometries of their own number on the same data
+        static List<ZwModel> Again(List<ZwModel> lod)
+        {
+            return lod.Select(m => new ZwModel { Geometries = m.Geometries.Select(g => new ZwGeometry { Id = g.Id.Select((b, i) => i == 4 ? (byte)(b ^ 0x5A) : b).ToArray(), PositionOffset = g.PositionOffset, PositionScale = g.PositionScale,
+                PositionMode = g.PositionMode, Material = g.Material, Streams = g.Streams, Triangles = g.Triangles, Bone = g.Bone, Tail = g.Tail }).ToList() }).ToList();
         }
 
         // a geometry made elsewhere, at the end of the level's last model
@@ -212,10 +225,11 @@ namespace Czft
             else if (role == "paint" || role == "paintdoor") kind = Kind.Paint;
             else if (role == "interior" || role == "seats" || role == "doorinner") kind = pictured ? Kind.Plain : Kind.Uphol;
             else kind = pictured ? Kind.Plain : Kind.Paint;
+            if (zones.ContainsKey(p) && (kind == Kind.Plain || kind == Kind.Paint)) kind = Kind.Paint;          // the garage's finish, not a picture
             // the first model holds glass, lamps and the doors, the second the paint and the outer trim, the third the rest
             bool light = kind == Kind.Glass || kind == Kind.Lens || kind == Kind.Lampface, door = S.FirstUp(bone, b => b.StartsWith("door_", StringComparison.Ordinal)) != null;
             int model = light || door ? 0 : kind == Kind.Paint || role == "trim" || role == "decal" ? 1 : 2;
-            if (level == BaseLevel) { if (kind == Kind.Lampface) return null; model = 0; }
+            if (level.File == 2) { if (kind == Kind.Lampface) return null; model = 0; }
             if (level.Drop > 0 && kind != Kind.Glass)           // a far level leaves out what is too small to be seen from there
             {
                 var lo = new[] { 1e30, 1e30, 1e30 }; var hi = new[] { -1e30, -1e30, -1e30 };
@@ -310,7 +324,7 @@ namespace Czft
             {
                 string panel = S.FirstUp(bone, PaintNumber.ContainsKey); string bump;
                 if ((panel == null || panel == "bodyshell") && bumpers.TryGetValue(j.Piece, out bump)) panel = bump;      // told by its shape, whatever its name
-                v24 = panel == null ? 0 : PaintNumber[panel] << 24;
+                int own; v24 = zones.TryGetValue(j.Piece, out own) ? (uint)own << 24 : panel == null ? 0 : PaintNumber[panel] << 24;
                 b.Runs.Add(new Run { First = first, Count = nv, Number = (int)(v24 >> 24), Skin = role == "paint" || role == "paintdoor", Roof = role == "paint" && j.Piece.Rigid == null });
                 sc0 = 1 / Math.Sqrt(V.PaintDensity[0]); sc1 = 1 / Math.Sqrt(V.PaintDensity[1]);
             }
