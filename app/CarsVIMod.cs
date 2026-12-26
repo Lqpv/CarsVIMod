@@ -47,23 +47,23 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.3.0", UpdatesDate = "2026-12-26";
+        public const string UpdatesVersion = "1.4.0", UpdatesDate = "2026-12-26";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "تضرر السيارة", "الصدمة الخفيفة ما عاد تخرب السيارة المركبة كأنها صدمة قوية." },
-                new[] { "خيارات القراج", "المرايات الكربون والمقابض والشبك والشعارات وخطوط النوافذ تشتغل على سيارتك." },
-                new[] { "جودة خارج القراج", "السيارة تبقى واضحة مثل القراج لمسافة أبعد وأنت بالشارع." },
-                new[] { "أعد تركيب القديمة", "زر في صفحة سياراتي يعيد تركيب كل سياراتك القديمة مرة وحدة." },
-                new[] { "زر رجوع", "يقفل الموتر المفتوح ويرجعك لصفحة التركيب، حتى وهو يفتح." },
-                new[] { "إنجليزي كامل", "تغيير اللغة صار يغيّر البرنامج كله، بدون ما تعيد تشغيله." } } },
+                new[] { "تلبيسة الجيش", "تغطي البدي كامل على أي سيارة تركّبها، مو الأبواب والكبوت بس." },
+                new[] { "خياط الداخلية", "الكراسي والدركسون وبطانة الأبواب صار لها خياط يتغير لونه من القراج." },
+                new[] { "حواف نظيفة", "راحت البقع الغامقة اللي كانت تطلع على أطراف الأبواب والكبوت." },
+                new[] { "الزجاج", "يصحح ترتيب زجاج النوافذ للكسر، ونزوله داخل الباب." },
+                new[] { "الأنوار", "الإشارات الجانبية تنور، والنور الأبيض السادة صار فيه عاكس ولمبة وزجاج." },
+                new[] { "دليل المصمم", "قسم جديد لتجهيز الموديلات الجاهزة، وجدول وش يحتاج كل خيار في القراج." } } },
             { "en", new[] {
-                new[] { "Damage", "A light bump no longer wrecks an installed car as a hard crash would." },
-                new[] { "Garage options", "Carbon mirrors, handles, grille, badges and window strips work on your car." },
-                new[] { "Quality outside the garage", "The car stays as sharp as in the garage up to a longer distance." },
-                new[] { "Reinstall the old ones", "A button on My cars installs all your older cars again in one go." },
-                new[] { "Back button", "Closes the open model and takes you to the install page, even while it loads." },
-                new[] { "Full English", "Changing the language now changes the whole program, with no restart." } } },
+                new[] { "Army wrap", "Covers the whole body of any car you install, not just the doors and bonnet." },
+                new[] { "Cabin stitching", "Seats, steering wheel and door cards now have stitching the garage can colour." },
+                new[] { "Clean edges", "The dark blots along door and bonnet edges are gone." },
+                new[] { "Windows", "Puts the window glass in the right order for breaking, and lowers it inside the door." },
+                new[] { "Lamps", "Side repeaters light up, and plain white headlights get a mirror, bulb and glass." },
+                new[] { "Designer's guide", "A new part on preparing ready-made models, and what each garage option needs." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -254,7 +254,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.3.0";
+        public const string AppVersion = "1.4.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;

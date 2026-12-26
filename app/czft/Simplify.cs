@@ -193,7 +193,7 @@ namespace Czft
                 }
             }
             // the piece again: each corner takes the original vertex at its place whose normal suits the face best
-            var newIndex = new Dictionary<int, int>();
+            var newIndex = new Dictionary<long, int>();
             var oP = new List<double>(); var oN = p.N != null ? new List<double>() : null; var oT = new List<int>(live * 3);
             var oUV = p.UV != null ? new List<double>() : null;
             for (int t = 0; t < nt0; t++)
@@ -225,18 +225,41 @@ namespace Czft
                             if (dot > bestDot) { bestDot = dot; pick = o; }
                         }
                     }
-                    int ni;
-                    if (!newIndex.TryGetValue(pick, out ni))
+                    // Where two surfaces meet (a door's shut and the skin beside it) the vertices of both, and the rounded edge's
+                    // between them, stand at one place. The corner looks the way its face now does: as well as it did on the
+                    // model's own face, or else as the best vertex there does, or else straight out of the face.
+                    int look = pick;
+                    if (p.N != null)
                     {
-                        ni = newIndex.Count; newIndex[pick] = ni;
+                        double ox, oy, oz; double way = Face(p.P, p.T[t * 3], p.T[t * 3 + 1], p.T[t * 3 + 2], out ox, out oy, out oz) > 1e-14 ? Along(p.N, own, ox, oy, oz) : 1;
+                        double side = way < 0 ? -1 : 1, need = Math.Min(Math.Abs(way), 0.95) - 0.12;
+                        if (side * Along(p.N, pick, nx, ny, nz) < need)
+                        {
+                            double bestDot = side * Along(p.N, own, nx, ny, nz); look = own;
+                            for (int o = first[w]; o >= 0; o = nextSame[o]) { double dot = side * Along(p.N, o, nx, ny, nz); if (dot > bestDot) { bestDot = dot; look = o; } }
+                            if (bestDot < need) look = side > 0 ? -1 - t : int.MinValue + t;
+                        }
+                    }
+                    int ni; long key = (long)pick << 32 | (uint)look;
+                    if (!newIndex.TryGetValue(key, out ni))
+                    {
+                        ni = newIndex.Count; newIndex[key] = ni;
                         oP.Add(p.P[pick * 3]); oP.Add(p.P[pick * 3 + 1]); oP.Add(p.P[pick * 3 + 2]);
-                        if (oN != null) { oN.Add(p.N[pick * 3]); oN.Add(p.N[pick * 3 + 1]); oN.Add(p.N[pick * 3 + 2]); }
+                        if (oN != null && look >= 0) { oN.Add(p.N[look * 3]); oN.Add(p.N[look * 3 + 1]); oN.Add(p.N[look * 3 + 2]); }
+                        else if (oN != null) { double g = look < -1000000000 ? -1 : 1; oN.Add(g * nx); oN.Add(g * ny); oN.Add(g * nz); }
                         if (oUV != null) { oUV.Add(p.UV[pick * 2]); oUV.Add(p.UV[pick * 2 + 1]); }
                     }
                     oT.Add(ni);
                 }
             }
             p.P = oP.ToArray(); p.N = oN != null ? oN.ToArray() : null; p.UV = oUV != null ? oUV.ToArray() : null; p.T = oT.ToArray();
+        }
+
+        // the cosine between a vertex's normal and a direction
+        static double Along(double[] N, int a, double x, double y, double z)
+        {
+            a *= 3; double l = Math.Sqrt(N[a] * N[a] + N[a + 1] * N[a + 1] + N[a + 2] * N[a + 2]);
+            return l < 1e-12 ? 1 : (N[a] * x + N[a + 1] * y + N[a + 2] * z) / l;
         }
 
         static long EdgeKey(int a, int b) { return a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; }

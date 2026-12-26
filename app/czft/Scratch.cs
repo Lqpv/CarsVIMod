@@ -76,7 +76,7 @@ namespace Czft
             var pictures = !Directory.Exists(tex) ? new List<int>() : Directory.GetFiles(tex, "*.pic").Select(f => { int n; return int.TryParse(Path.GetFileNameWithoutExtension(f), out n) ? n : -1; }).Where(n => n >= 0).ToList();
             var car = new ScratchCar(pieces, plan, bones, sheet, pictures, sheet == null ? 0 : carrier);
             foreach (string n in car.Notes) log(" " + n);
-            car.Livery = LiverySurface.Of(Engine.LoadStock(donorNear).Parts);
+            car.Livery = LiverySurface.Of(Engine.LoadStock(donorNear).Parts); if (car.Livery != null) car.Livery.PlanLaid = car.Livery.TilesLaid = true;
             log(car.Livery == null ? " liveries: the game car has none" : " liveries: laid from " + car.Livery.Count + " triangles of the game car");
             var levels = new[] { new { End = "_hi", Level = ScratchLevel.Hi }, new { End = "_mid", Level = ScratchLevel.Mid }, new { End = "", Level = ScratchLevel.Base } };
             foreach (var l in levels) car.Added[l.Level] = motor[l.End];

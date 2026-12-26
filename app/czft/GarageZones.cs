@@ -13,7 +13,7 @@ namespace Czft
     static class GarageZones
     {
         public enum Look { None, Paint, Chrome, Metal, Black }
-        const int MirrorL = 0x45, MirrorR = 0x47, MirrorGlass = 0x22, Grille = 0x5e, GrilleDetail = 0x5f, Badge = 0x78, Strip = 0x0c, Tips = 0x11, Inner = 0x39;
+        const int MirrorL = 0x45, MirrorR = 0x47, MirrorGlass = 0x22, Grille = 0x5e, GrilleDetail = 0x5f, Badge = 0x78, Strip = 0x0c, Tips = 0x11, Inner = 0x39, BumperF = 2, BumperR = 3;
         static readonly string[] Doors = { "door_dside_f", "door_pside_f", "door_dside_r", "door_pside_r" };       // the handles' numbers from 4a on, in this order
 
         /// <summary>what the numbered parts of the car just made look like, for its records (Finish); a number that is not here is not on the car</summary>
@@ -31,6 +31,11 @@ namespace Czft
         public static List<uint[]> Finish()
         {
             var res = new List<uint[]>();
+            foreach (int n in new[] { BumperF, BumperR })            // (painted ones: CarRecord.StylesWithBodyBumpers)
+            {
+                // (the garage has no black for bumpers: 0, the car says nothing of them and the panel table's black shows)
+                Look l; if (Looks.TryGetValue(n, out l)) res.Add(new[] { n == BumperF ? 0x0c11ae5au : 0x18ec47fbu, l == Look.Black ? 0 : Gta5.Joaat(n == BumperF ? "CMN_RESPRAY_EXT_BUMPER_F_METAL_CHROME" : "CMN_RESPRAY_EXT_BUMPER_R_METAL_CHROME") });
+            }
             foreach (Group g in Groups)
             {
                 Look l = Look.None; foreach (int n in g.Numbers) if (l == Look.None) Looks.TryGetValue(n, out l);
@@ -72,6 +77,12 @@ namespace Czft
         {
             return (b.Lo[0] > half - 0.30 || b.Hi[0] < -half + 0.30) && Out(b) > half + 0.04 && Size(b, 0) < 0.45 && Size(b, 1) < 0.55 && Size(b, 2) > 0.05 && Size(b, 2) < 0.55
                 && Mid(b, 2) > low + 0.38 * (high - low) && b.Hi[1] < front - 0.5 && b.Hi[2] < high;
+        }
+
+        // a mirror by its name, wherever its maker put it: on old cars it stands far forward on the wing
+        static bool NamedMirror(Piece p, Box3 b, double half, double front, double low, double high)
+        {
+            string n = p.Name ?? ""; return Regex2(n, "mirror") && !Regex2(n, "inner|inside|interior|cabin|rear.?view|centre|center|lamp|light|indicator") && Out(b) > 0.8 * half && b.Lo[0] * b.Hi[0] > 0 && Size(b, 0) < 0.45 && Size(b, 1) < 0.55 && Size(b, 2) < 0.55 && Mid(b, 2) > low + 0.35 * (high - low) && b.Hi[1] < front - 0.1;
         }
 
         static bool AtGrille(Box3 b, double half, double front, double low, double high, double wide = 0.82)
@@ -120,7 +131,8 @@ namespace Czft
         // What a piece looks like: its paint, or its picture's colour where the piece takes it from; None: a real picture, or a colour of its own.
         static Look LookOf(Piece p, Sheet sheet, HashSet<int> onSheet)
         {
-            if (Skin(p)) return Look.Paint; if (p.Role != "trim" || sheet == null || sheet.Picture == null || p.Image < 0 || !onSheet.Contains(p.Image)) return Look.None;
+            if (Skin(p)) return Look.Paint; if (p.Role == "trim" && Regex(p, "chrom") && !Regex(p, "black.?chrom")) return Look.Chrome;       // (its maker says so, whatever its picture reflects)
+            if (p.Role != "trim" || sheet == null || sheet.Picture == null || p.Image < 0 || !onSheet.Contains(p.Image)) return Look.None;
             var c = new Piece { P = p.P, N = p.N, UV = p.UV, T = p.T, Image = p.Image, OnSheet = p.OnSheet }; sheet.Apply(c); Pic q = sheet.Picture; double n = 0, sum = 0, sq = 0, tint = 0;
             for (int t = 0; t + 2 < c.T.Length; t += 3)
             {
@@ -133,7 +145,7 @@ namespace Czft
                     double r = q.D[o], g = q.D[o + 1], b = q.D[o + 2], v = (r + g + b) / 3; n += w; sum += v * w; sq += v * v * w; tint += (Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b))) * w;
                 }
             }
-            if (n <= 0) return Look.None; double mean = sum / n, spread = Math.Sqrt(Math.Max(0, sq / n - mean * mean)); if (spread > 16 || tint / n > 22) return Look.None;
+            if (n <= 0) return Look.None; double mean = sum / n, spread = Math.Sqrt(Math.Max(0, sq / n - mean * mean)); if (mean <= 75 && spread <= 32 && tint / n <= 22 && Regex(p, "black|plastic|rubber")) return Look.Black; if (spread > 16 || tint / n > 22) return Look.None;
             // a light plain colour is metal only when its maker calls it so: it may as well be white leather or plastic
             bool chrome = Regex(p, "chrom"), metal = chrome || Regex(p, "metal|steel|alumin|silver|nickel|mirror");
             return mean <= 62 && !chrome ? Look.Black : metal && mean >= 90 ? chrome || mean >= 210 ? Look.Chrome : Look.Metal : Look.None;
@@ -183,7 +195,7 @@ namespace Czft
             Action<Piece, int> give = (p, n) => { res[p] = n; };
 
             // the mirrors: their shell (paint before chrome before the rest), and the glass, a flat bright piece that looks back
-            var side = new[] { new List<Piece>(), new List<Piece>() }; foreach (Piece p in box.Keys) if (AtMirror(box[p], half, front, low, high) && (on[p].StartsWith("door_") || on[p] == "bodyshell")) side[Mid(box[p], 0) < 0 ? 0 : 1].Add(p);
+            var side = new[] { new List<Piece>(), new List<Piece>() }; foreach (Piece p in box.Keys) if ((AtMirror(box[p], half, front, low, high) || NamedMirror(p, box[p], half, front, low, high)) && (on[p].StartsWith("door_") || on[p].StartsWith("mirror") || on[p] == "bodyshell" || on[p] == "chassis" || on[p].StartsWith("wing_"))) side[Mid(box[p], 0) < 0 ? 0 : 1].Add(p);
             Look shell = Look.None; foreach (Look l in new[] { Look.Paint, Look.Chrome, Look.Metal, Look.Black }) if (shell == Look.None && side.Any(s => s.Where(p => looks[p] == l).Sum(p => Area(p)) > 0.015)) shell = l;
             int mirrors = 0, glass = 0;
             for (int s = 0; s < 2; s++)
@@ -206,13 +218,23 @@ namespace Czft
             // the front: the grille, dark, and its bright bars; the badges; the bright strips; the exhaust's own tips
             Func<Piece, bool> inLamp = p => { Box3 b = box[p]; return lamps.Any(l => Mid(b, 0) > l.Lo[0] - 0.02 && Mid(b, 0) < l.Hi[0] + 0.02 && Mid(b, 1) > l.Lo[1] - 0.06 && Mid(b, 1) < l.Hi[1] + 0.06 && Mid(b, 2) > l.Lo[2] - 0.02 && Mid(b, 2) < l.Hi[2] + 0.02 && Size(b, 0) < Size(l, 0) + 0.1 && Size(b, 2) < Size(l, 2) + 0.1); };
             var dark = new List<Piece>(); var bright = new List<Piece>(); int badges = 0, strips = 0, tips = 0, inner = 0;
+            // the bumpers that are not painted: chrome or black as a whole, by what most of each is
+            string bumped = "";
+            foreach (bool ahead_ in new[] { true, false })
+            {
+                var of = box.Keys.Where(p => !res.ContainsKey(p) && (p.Role == "trim" || Skin(p)) && looks[p] != Look.None && (on[p] == (ahead_ ? "bumper_f" : "bumper_r") || Regex2(p.Name, "bumper") && Mid(box[p], 1) > middle == ahead_)).ToList();
+                double paint = of.Where(p => looks[p] == Look.Paint).Sum(p => Area(p)), chrome = of.Where(p => looks[p] == Look.Chrome || looks[p] == Look.Metal).Sum(p => Area(p)), black = of.Where(p => looks[p] == Look.Black).Sum(p => Area(p));
+                Look l = chrome > 0.12 && chrome > paint && chrome > 0.5 * black ? Look.Chrome : black > 0.2 && black > 4 * (paint + chrome) ? Look.Black : Look.None; if (l == Look.None) continue;
+                int n = ahead_ ? BumperF : BumperR; Looks[n] = l; bumped += (ahead_ ? " front " : " rear ") + l;
+                foreach (Piece p in of) if (looks[p] == l || l == Look.Chrome && looks[p] == Look.Metal) give(p, n);
+            }
             foreach (Piece p in box.Keys)
             {
-                Look l = looks[p]; Box3 b = box[p]; if (res.ContainsKey(p) || p.Role != "trim" || l == Look.None || l == Look.Paint || inLamp(p)) continue; string at = on[p]; bool shine = l == Look.Chrome || l == Look.Metal;
+                Look l = looks[p]; Box3 b = box[p]; if (res.ContainsKey(p) || p.Role != "trim" || l == Look.None || l == Look.Paint || inLamp(p) && !Regex2(p.Name, "trim|ring|bezel|frame|surround")) continue; string at = on[p]; bool shine = l == Look.Chrome || l == Look.Metal;
                 bool cabin = at == "interior" || at.StartsWith("seat") || at.StartsWith("steering") || at.StartsWith("shifter") || Within(b, half, door) && !outside(p);
                 if (cabin) { if (shine) { give(p, Inner); if (!Looks.ContainsKey(Inner) || l == Look.Chrome) Looks[Inner] = l; inner++; } continue; }
                 bool nose = b.Hi[1] > front - 0.40 && ahead.Seen(p, 0.10) > 0.35, tail = b.Lo[1] < rear + 0.40 && behind.Seen(p, 0.05) > 0.5;
-                if (shine && (nose || tail) && Size(b, 0) < 0.40 && Size(b, 2) < 0.20 && Size(b, 1) < 0.10 && Mid(b, 2) > low + 0.25 * (high - low) && (tail || Math.Abs(Mid(b, 0)) < 0.10)) { give(p, Badge); if (!Looks.ContainsKey(Badge) || l == Look.Chrome) Looks[Badge] = l; badges++; }
+                if (shine && Regex2(p.Name, "badge|emblem|logo") || shine && (nose || tail) && !Regex(p, "bumper|grill|lamp|light") && Size(b, 0) < 0.40 && Size(b, 2) < 0.20 && Size(b, 1) < 0.10 && Mid(b, 2) > low + 0.25 * (high - low) && (tail || Math.Abs(Mid(b, 0)) < 0.10)) { give(p, Badge); if (!Looks.ContainsKey(Badge) || l == Look.Chrome) Looks[Badge] = l; badges++; }
                 else if ((nose || !shine && b.Hi[1] > front - 0.40 && ahead.Seen(p, 0.10) > 0.1) && at != "bumper_f" && !Regex(p, "bumper") && AtGrille(b, half, front, low, high)) (shine ? bright : dark).Add(p);
                 else if (shine && Regex(p, "exhaust|tailpipe|muffler") && b.Lo[1] < rear + 0.6) { give(p, Tips); Looks[Tips] = l; tips++; }
                 else if (shine && (nose || tail || outside(p)) && Mid(b, 2) > low) { give(p, Strip); if (!Looks.ContainsKey(Strip) || l == Look.Chrome) Looks[Strip] = l; strips++; }
@@ -223,7 +245,7 @@ namespace Czft
                     if (Skin(p) && on[p] == "bodyshell" && !res.ContainsKey(p) && AtGrille(box[p], half, front, low, high, 0.92) && Size(box[p], 0) > 0.6 * half && ahead.Seen(p, 0.10) > 0.35 && dark.Any(d => Mid(box[d], 2) > box[p].Lo[2] && Mid(box[d], 2) < box[p].Hi[2])) bright.Add(p);
             foreach (Piece p in dark) if (two) give(p, Grille); if (two) Looks[Grille] = Look.Black;
             foreach (Piece p in bright) { int n = two ? GrilleDetail : Grille; give(p, n); if (!Looks.ContainsKey(n) || looks[p] == Look.Chrome) Looks[n] = looks[p]; }
-            notes.Add(string.Format("the garage's finishes: mirrors {0} ({1}; {2} with a mirror's glass), handles {3} ({4}), grille {5} and {6} bright, badges {7}, bright strips {8}, exhaust tips {9}, the cabin's trim {10}", mirrors, shell, glass, handles, grip, two ? dark.Count : 0, bright.Count, badges, strips, tips, inner));
+            notes.Add(string.Format("the garage's finishes: mirrors {0} ({1}; {2} with a mirror's glass), handles {3} ({4}), grille {5} and {6} bright, badges {7}, bright strips {8}, exhaust tips {9}, the cabin's trim {10}, bumpers{11}", mirrors, shell, glass, handles, grip, two ? dark.Count : 0, bright.Count, badges, strips, tips, inner, bumped == "" ? " painted" : bumped));
             return res;
         }
 

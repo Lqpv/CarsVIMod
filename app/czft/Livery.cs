@@ -283,11 +283,29 @@ namespace Czft
         // All a place gives a vertex: the livery's coordinates, the three other sets and the two numbers, each where
         // both the part and the game car's surface there have it.
         public bool HasNumber(int number) { for (int k = 0; k < look.Length; k += 2) if (!double.IsNaN(look[k]) && (int)((uint)look[k] >> 24) == number) return true; return false; }
-        static void PutAll(Part q, int v, double[] pl, int o)
+        /// <summary>the wraps' plan (slot 31) is there already, laid by the car's own shape (BodyZones.cs), and stays</summary>
+        public bool PlanLaid;
+        /// <summary>slots 28 and 29 are there already, laid evenly over the model, and stay. (Their pictures, the dirt and the
+        /// paint's grain, are the same in every game car. Taken from the game car's surface, the corners of a triangle at a
+        /// panel's edge came to lie on two far places of its sheet, and the dirt between them was drawn on that edge.)</summary>
+        public bool TilesLaid;
+        /// <summary>how far the game car's surface is from a point; more than about a metre: endless</summary>
+        public double Away(double x, double y, double z)
+        {
+            var w = new double[3]; double best = double.MaxValue; int cx = C(x), cy = C(y), cz = C(z);
+            for (int r = 0; r <= 14 && best > (r - 1) * Cell; r++)
+                for (int dx = -r; dx <= r; dx++) for (int dy = -r; dy <= r; dy++) for (int dz = -r; dz <= r; dz++)
+                {
+                    List<int> l; if (Math.Max(Math.Abs(dx), Math.Max(Math.Abs(dy), Math.Abs(dz))) != r || !grid.TryGetValue(Key(cx + dx, cy + dy, cz + dz), out l)) continue;
+                    foreach (int k in l) best = Math.Min(best, Closest(k, x, y, z, w));
+                }
+            return best;
+        }
+        void PutAll(Part q, int v, double[] pl, int o)
         {
             Put(q, v, pl[o], pl[o + 1]);
             for (int e = 0; e < 3; e++)
-                if (HasSet(q, Sets[e]) && !double.IsNaN(pl[o + 2 + e * 2])) Put(q, v, pl[o + 2 + e * 2], pl[o + 3 + e * 2], Sets[e]);
+                if (!(PlanLaid && Sets[e] == Second) && !(TilesLaid && Sets[e] != Second) && HasSet(q, Sets[e]) && !double.IsNaN(pl[o + 2 + e * 2])) Put(q, v, pl[o + 2 + e * 2], pl[o + 3 + e * 2], Sets[e]);
             // The two numbers stay as they are (one plain body value: the game car's bumpers and arches have their own,
             // which would paint patches of the model's body as plastic); the roof's are given by RoofByShape.
         }
@@ -384,7 +402,7 @@ namespace Czft
         // covered from edge to edge instead of all landing on the nearest edge.
         public int InsetSeen; public static bool KeepInset = Environment.GetEnvironmentVariable("CZFT_INSET") != null;
         public int Missed, OnPanel; public double Far;      // panel vertices that found none of their panel, and that did
-        public int Lay(Part q, int from, int count, int only = -1, double[] fit = null, double[] normals = null, bool zone = false)
+        public int Lay(Part q, int from, int count, int only = -1, double[] fit = null, double[] normals = null)
         {
             double[] P = q.Points;
             double[] N = normals ?? Normals.OfFaces(P, q.Tris);
@@ -408,8 +426,6 @@ namespace Czft
                 // (a panel of the model with none of the game car's panel in reach: any place rather than none)
                 if (hit[i] < 0 && only >= 0) { Missed++; hit[i] = Find(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[v * 3], N[v * 3 + 1], N[v * 3 + 2], null, 0, pl); }
                 else if (only >= 0) { OnPanel++; Far += Math.Sqrt(Math.Pow(pl[2] - q.Points[v * 3], 2) + 0) * 0; }
-                // (the panel's own garage zone, from the same panel of the game car)
-                if (zone && only >= 0 && hit[i] >= 0 && HasLook(q, 25) && !double.IsNaN(pl[8]) && (int)((uint)pl[8] >> 24) == only && !double.IsNaN(pl[9])) Buffer.BlockCopy(BitConverter.GetBytes((uint)pl[9]), 0, q.Raw[25], v * 4, 4);
                 place[i * 2] = pl[0]; place[i * 2 + 1] = pl[1];
                 if (hit[i] >= 0) PutAll(q, v, pl, 0);
             }

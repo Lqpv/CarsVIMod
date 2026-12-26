@@ -35,8 +35,8 @@ namespace Czft
             { "wing_lf", 0x3d }, { "wing_rf", 0x3e }, { "door_dside_f", 0x3b }, { "door_pside_f", 0x3c }, { "door_dside_r", 0x3f }, { "door_pside_r", 0x40 } };
 
         // what a vertex is drawn as; the names are part of the geometry numbers and give the geometries' order
-        enum Kind { Glass, Lampface, Lens, Paint, Plain, Uphol }        // (in the order of the names)
-        static readonly string[] KindName = { "glass", "lampface", "lens", "paint", "plain", "uphol" };
+        enum Kind { Glass, Lampface, Lens, Paint, Plain, Stitch, Uphol }        // (in the order of the names)
+        static readonly string[] KindName = { "glass", "lampface", "lens", "paint", "plain", "stitch", "uphol" };
         static readonly int[] Common = { 0, 4, 9, 20, 24, 25, 28, 29, 30, 31, 33 }, Lit = { 0, 4, 9, 20, 24, 25, 26, 28, 29, 30, 31, 33 }, Simple = { 0, 4, 20, 24, 28, 29, 33 };
         static int[] Layout(Kind k) { return k == Kind.Plain ? Simple : k == Kind.Paint || k == Kind.Uphol ? Common : Lit; }
 
@@ -46,11 +46,11 @@ namespace Czft
             public int File; public int[] Material;             // the vocabulary's material list, and each kind's number in it
         }
         // material numbers in the order of Kind (stock's own numbers: the game's per-car data names materials by number)
-        static readonly Level HiLevel = new Level { File = 0, Material = new[] { 24, 4, 19, 0, 20, 6 } };
-        static readonly Level MidLevel = new Level { File = 1, Material = new[] { 24, 3, 19, 0, 20, 6 } };
-        static readonly Level BaseLevel = new Level { File = 2, Cell = 0.020, All = true, Drop = 0.03, Material = new[] { 4, -1, 5, 0, 6, 0 } };
+        static readonly Level HiLevel = new Level { File = 0, Material = new[] { 24, 4, 19, 0, 20, 15, 6 } };
+        static readonly Level MidLevel = new Level { File = 1, Material = new[] { 24, 3, 19, 0, 20, 15, 6 } };
+        static readonly Level BaseLevel = new Level { File = 2, Cell = 0.020, All = true, Drop = 0.03, Material = new[] { 4, -1, 5, 0, 6, -1, 0 } };
         // the far file as the crash cage is made from it: few points
-        static readonly Level CageLevel = new Level { File = 2, Cell = 0.12, All = true, Drop = 0.12, Material = new[] { 4, -1, 5, 0, 6, 0 } };
+        static readonly Level CageLevel = new Level { File = 2, Cell = 0.12, All = true, Drop = 0.12, Material = new[] { 4, -1, 5, 0, 6, -1, 0 } };
 
         readonly ScratchVocab V; readonly List<Piece> pieces; readonly Sheet sheet; readonly HashSet<int> onSheet; readonly ulong carrier;
         readonly ScratchSkeleton S; readonly ScratchCollision col;
@@ -58,6 +58,8 @@ namespace Czft
         public ScratchSkeleton Skeleton { get { return S; } }
         /// <summary>the game car's body with its livery places; null: no liveries</summary>
         public LiverySurface Livery;
+        readonly Stitching seams;                               // the leather's thread
+        readonly BodyZones plan;                                // where the garage's wraps lie on this body
         /// <summary>geometry made elsewhere (the engine), by level: drawn on bones by name, with a material of its own</summary>
         public class Own { public Part Part; public string[] Bone; public ZwMaterial Material; }
         public readonly Dictionary<ScratchLevel, List<Own>[]> Added = new Dictionary<ScratchLevel, List<Own>[]>();
@@ -77,6 +79,9 @@ namespace Czft
             onSheet = new HashSet<int>(sheet != null && carrier != 0 ? pictures : new int[0]);
             GarageZones.Split(pieces); bumpers = Fitting.BumpersOf(pieces); S = new ScratchSkeleton(V, pieces, job, donor); foreach (var kv in S.Above) bumpers[kv.Key] = kv.Value; Notes.AddRange(S.Notes);
             zones = GarageZones.Of(pieces, S.PieceBone, sheet, onSheet, Notes);
+            plan = new BodyZones(pieces); if (!plan.HasRoof) Notes.Add("the car has no roof of its own to paint");
+            seams = new Stitching(pieces, S.PieceBone, p => (p.Role == "interior" || p.Role == "seats" || p.Role == "doorinner") && !(p.Image >= 0 && onSheet.Contains(p.Image)));
+            Notes.Add(string.Format("the leather's seams: {0} seats, {1} steering wheel, {2} door cards", seams.Seats, seams.Wheels, seams.Cards));
             col = new ScratchCollision(V, S, pieces, wheelRadius, job.Discs);
         }
 
@@ -172,24 +177,76 @@ namespace Czft
         static ulong OnBone(int bone, double x, double y, double z) { return 0x8000u | (uint)bone | (ulong)M.Clamp(32768 + 8192 * x, 0, 65535) << 16 | (ulong)M.Clamp(32768 + 8192 * y, 0, 65535) << 32 | (ulong)M.Clamp(32768 + 8192 * z, 0, 65535) << 48; }
 
         // One stretch of a paint geometry's vertices: a piece's. Number: its panel's paint number (0: the body).
-        class Run { public int First, Count, Number; public bool Skin, Roof; }
+        class Run { public int First, Count, Number; public bool Skin; }
 
-        // The game car's livery places on a paint geometry (Livery.cs), the roof's number, and each panel's own garage zone.
+        // The game car's livery places on a paint geometry (Livery.cs).
         // A vertex at a seam is made twice, so the geometry may grow.
         void Lay(ZwGeometry g, double[] points, List<Run> runs)
         {
             int nv = points.Length / 3, off = 0; var q = new Part { Slots = new SortedDictionary<int, Slot>(), Count = nv, Points = points, Tris = g.Triangles };
             foreach (ZwStream s in g.Streams) { q.Slots[s.Slot] = new Slot { Off = off, Size = s.Size, Fmt = s.Format }; off += s.Data.Length; q.Raw[s.Slot] = s.Data; }
-            var skin = new bool[nv]; foreach (Run r in runs) if (r.Roof) for (int i = 0; i < r.Count; i++) skin[r.First + i] = true;
-            Livery.RoofByShape(q, skin); double[] normals = Czft.Normals.OfFaces(q.Points, q.Tris);
-            foreach (Run r in runs) if (r.Skin) Livery.Lay(q, r.First, r.Count, r.Number > 0 && Livery.HasNumber(r.Number) ? r.Number : -1, null, normals, true);
-            LiverySurface.RoofEdges(q);
+            double[] normals = Czft.Normals.OfFaces(q.Points, q.Tris);
+            // (corners made twice for their textures lie on one surface: one way they look)
+            if (q.Raw.ContainsKey(4) && q.Raw[4].Length == nv * 4)
+            {
+                var same0 = new Dictionary<Tuple<double, double, double, uint>, double[]>(); var one = new double[nv][];
+                for (int i = 0; i < nv; i++) { var key = Tuple.Create(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], BitConverter.ToUInt32(q.Raw[4], i * 4)); double[] a; if (!same0.TryGetValue(key, out a)) same0[key] = a = new double[3]; for (int k = 0; k < 3; k++) a[k] += normals[i * 3 + k]; one[i] = a; }
+                for (int i = 0; i < nv; i++) for (int k = 0; k < 3; k++) normals[i * 3 + k] = one[i][k]; CarModel.Normalise(normals);
+            }
+            foreach (Run r in runs)
+            {
+                if (!r.Skin) continue; bool same = r.Number > 0 && Livery.HasNumber(r.Number);
+                if (r.Number == BodyZones.Roof && !same)            // (a game car that is open, or whose roof has the body's number: its pictures lie on the roof only when there is one)
+                {
+                    double far = 0; int n = 0; for (int i = 0; i < r.Count; i += Math.Max(1, r.Count / 40)) { int v = (r.First + i) * 3; far += Math.Min(1, Livery.Away(points[v], points[v + 1], points[v + 2])); n++; }
+                    if (far / n > 0.12) continue;
+                }
+                Livery.Lay(q, r.First, r.Count, same ? r.Number : -1, null, normals);
+            }
             foreach (Run r in runs) if (r.Skin) for (int i = r.First; i < r.First + r.Count; i++) q.Raw[24][i * 4] = q.Raw[24][i * 4 + 1] = q.Raw[24][i * 4 + 2] = 0;
             for (int i = nv; i < q.Count; i++) q.Raw[24][i * 4] = q.Raw[24][i * 4 + 1] = q.Raw[24][i * 4 + 2] = 0;
             if (q.Count > 65000) return;                        // (too many for the game's 16-bit numbers: left without)
             foreach (ZwStream s in g.Streams) s.Data = q.Raw[s.Slot];
             g.Triangles = q.Tris;
         }
+
+        // a seat's leather and, between its seams, the insert
+        IEnumerable<Job> Panels(Job j, double[] edges)
+        {
+            var s = new Shape { P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV, T = j.Shape.T }; foreach (double x in edges) Stitching.SplitAt(ref s.P, ref s.N, ref s.UV, ref s.T, x);
+            var sets = new[] { new List<int>(), new List<int>() };
+            for (int t = 0; t + 2 < s.T.Length; t += 3)
+            {
+                double x = 0; var n = new double[3]; for (int c = 0; c < 3; c++) { int v = s.T[t + c] * 3; x += s.P[v] / 3; double l = Math.Sqrt(s.N[v] * s.N[v] + s.N[v + 1] * s.N[v + 1] + s.N[v + 2] * s.N[v + 2]); if (l < 1e-12) l = 1; for (int a = 0; a < 3; a++) n[a] += s.N[v + a] / l / 3; }
+                bool between = false; for (int e = 0; e + 1 < edges.Length; e += 2) if (x > edges[e] && x < edges[e + 1]) between = true;
+                var set = sets[between && Stitching.Faces(n) ? 1 : 0]; set.Add(s.T[t]); set.Add(s.T[t + 1]); set.Add(s.T[t + 2]);
+            }
+            var whole = new Job { Bone = j.Bone, Lamp = j.Lamp, Kind = j.Kind, Model = j.Model, Piece = j.Piece, Shape = s };
+            for (int k = 0; k < 2; k++) if (sets[k].Count > 0) { Job q = Cut(whole, sets[k].ToArray()); q.Cabin = k == 1 ? Stitching.Insert : 0; yield return q; }
+        }
+
+        // The cabin's leather by the game's own numbers: the steering wheel, the dashboard (what is ahead of the wheel's middle
+        // and no lower than its foot), and the rest. Every game car keeps the three apart, and the garage colours them apart.
+        const int WheelNumber = 0x2a, DashNumber = 0x37;
+        IEnumerable<Job> Cabins(Job j)
+        {
+            if (j.Bone == "steeringwheel") { j.Cabin = WheelNumber; return new[] { j }; }
+            if (j.Bone != "interior" && j.Bone != "bodyshell" && j.Bone != "chassis") return new[] { j };
+            if (ahead == null)
+            {
+                var w = new Box3(); for (int i = 0; i < pieces.Count; i++) if (S.PieceBone[i] == "steeringwheel") for (int v = 0; v < pieces[i].Verts; v++) w.Add(pieces[i].P[v * 3], pieces[i].P[v * 3 + 1], pieces[i].P[v * 3 + 2]);
+                ahead = w.Count == 0 ? new[] { 1e9, 0, 0 } : new[] { (w.Lo[1] + w.Hi[1]) / 2, w.Lo[2] - 0.06, w.Hi[2] + 0.12 };
+            }
+            double[] P = j.Shape.P; int[] T = j.Shape.T; var sets = new[] { new List<int>(), new List<int>() };
+            for (int t = 0; t + 2 < T.Length; t += 3)
+            {
+                double y = 0, z = 0; for (int c = 0; c < 3; c++) { y += P[T[t + c] * 3 + 1] / 3; z += P[T[t + c] * 3 + 2] / 3; }
+                var set = sets[y > ahead[0] && z > ahead[1] && z < ahead[2] ? 1 : 0]; set.Add(T[t]); set.Add(T[t + 1]); set.Add(T[t + 2]);
+            }
+            if (sets[1].Count == 0) return new[] { j };
+            return new[] { 0, 1 }.Where(k => sets[k].Count > 0).Select(k => { Job q = Cut(j, sets[k].ToArray()); q.Cabin = k == 1 ? DashNumber : 0; return q; }).ToList();
+        }
+        double[] ahead;
 
         static uint Mask(List<ZwModel> lod, List<ZwMaterial> materials)
         {
@@ -204,7 +261,7 @@ namespace Czft
             public int Model, Serial; public Kind Kind; public int Verts, Refs;
             public readonly List<double> P = new List<double>(), N = new List<double>(), UV0 = new List<double>(), UV1 = new List<double>();
             public readonly List<Run> Runs = new List<Run>();
-            public readonly List<ushort> Bones = new List<ushort>(); public readonly List<uint> S24 = new List<uint>(), S25 = new List<uint>(), S26 = new List<uint>(); public readonly List<int> T = new List<int>();
+            public readonly List<ushort> Bones = new List<ushort>(); public readonly List<uint> S24 = new List<uint>(), S25 = new List<uint>(), S26 = new List<uint>(), S31 = new List<uint>(); public readonly List<int> T = new List<int>();
         }
 
         class Shape { public double[] P, N, UV; public int[] T; }
@@ -212,7 +269,7 @@ namespace Czft
         static uint Bytes(int a, int b, int c, int d) { return (uint)(a | b << 8 | c << 16) | (uint)d << 24; }
 
         // what a piece is drawn as, on which bone, and its geometry data; null: not in this level
-        class Job { public string Bone, Lamp; public Kind Kind; public int Model; public Piece Piece; public Shape Shape; }
+        class Job { public string Bone, Lamp; public Kind Kind; public int Model; public Piece Piece; public Shape Shape; public BodyZones.Place? Place; public int Cabin; }
 
         Job Prepare(int number, Level level)
         {
@@ -253,7 +310,13 @@ namespace Czft
         {
             var jobs = new Job[pieces.Count]; Parallel.For(0, jobs.Length, i => { jobs[i] = Prepare(i, level); });
             var buckets = new List<Bucket>(); var open = new Dictionary<int, Bucket>();
-            foreach (Job j in jobs) if (j != null) Fill(j, buckets, open, area);
+            foreach (Job j in jobs) if (j != null) foreach (Job k in Places(j)) Fill(k, buckets, open, area);
+            if (level.Material[(int)Kind.Stitch] >= 0)
+                foreach (Stitching.Strip s in seams.Strips)
+                {
+                    int i = pieces.IndexOf(s.On); if (jobs[i] == null) continue;
+                    Fill(new Job { Bone = jobs[i].Bone, Kind = Kind.Stitch, Model = jobs[i].Model, Piece = s.On, Shape = new Shape { P = s.P.ToArray(), N = s.N.ToArray(), UV = s.UV.ToArray(), T = s.T.ToArray() } }, buckets, open, area);
+                }
             buckets = buckets.OrderBy(b => b.Model).ThenBy(b => (int)b.Kind).ThenBy(b => b.Serial).ToList();
             // slot 33 in order, on this thread: a rider may remember what it was asked
             var rides = new ulong[buckets.Count][];
@@ -293,23 +356,82 @@ namespace Czft
         }
 
         // some of a piece's triangles as a piece of their own
-        static Job Cut(Job j, int from, int to)
+        static Job Cut(Job j, int from, int to) { var t = new int[to - from]; Array.Copy(j.Shape.T, from, t, 0, t.Length); return Cut(j, t); }
+        static Job Cut(Job j, int[] corners)
         {
-            double[] P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV; var at = new int[P.Length / 3]; var used = new List<int>(); var T = new int[to - from];
-            for (int i = from; i < to; i++) { int v = j.Shape.T[i]; if (at[v] == 0) { used.Add(v); at[v] = used.Count; } T[i - from] = at[v] - 1; }
+            double[] P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV; var at = new int[P.Length / 3]; var used = new List<int>(); var T = new int[corners.Length];
+            for (int i = 0; i < T.Length; i++) { int v = corners[i]; if (at[v] == 0) { used.Add(v); at[v] = used.Count; } T[i] = at[v] - 1; }
             var s = new Shape { P = new double[used.Count * 3], N = new double[used.Count * 3], UV = UV == null ? null : new double[used.Count * 2], T = T };
             for (int i = 0; i < used.Count; i++)
             {
                 int v = used[i]; for (int a = 0; a < 3; a++) { s.P[i * 3 + a] = P[v * 3 + a]; s.N[i * 3 + a] = N[v * 3 + a]; }
                 if (UV != null) { s.UV[i * 2] = UV[v * 2]; s.UV[i * 2 + 1] = UV[v * 2 + 1]; }
             }
-            return new Job { Bone = j.Bone, Lamp = j.Lamp, Kind = j.Kind, Model = j.Model, Piece = j.Piece, Shape = s };
+            return new Job { Bone = j.Bone, Lamp = j.Lamp, Kind = j.Kind, Model = j.Model, Piece = j.Piece, Shape = s, Place = j.Place, Cabin = j.Cabin };
+        }
+
+        // the paint number of a piece: its garage number, its panel's, or 0 for the body
+        int NumberOf(Job j)
+        {
+            int own; if (zones.TryGetValue(j.Piece, out own)) return own;
+            string panel = S.FirstUp(j.Bone, PaintNumber.ContainsKey), bump;
+            if ((panel == null || panel == "bodyshell") && bumpers.TryGetValue(j.Piece, out bump)) panel = bump;      // told by its shape, whatever its name
+            return panel == null ? 0 : (int)PaintNumber[panel];
+        }
+
+        // a painted piece of the body taken apart by its places on the wraps' plan
+        IEnumerable<Job> Places(Job j)
+        {
+            double[] edges; if (j.Kind == Kind.Uphol && seams.Inserts.TryGetValue(j.Piece, out edges)) return Panels(j, edges);
+            if (j.Kind == Kind.Uphol && j.Piece.Role == "interior") return Cabins(j);
+            int number = NumberOf(j); bool mirror = number >= 0x45 && number <= 0x48, skin = j.Piece.Role == "paint" || j.Piece.Role == "paintdoor";
+            if (j.Kind != Kind.Paint || !(mirror || number == 2 || number == 3 || skin && (number < 6 || number >= 0x3b && number <= 0x40))) return new[] { j };
+            bool free = j.Piece.Role == "paint" && (j.Piece.Rigid == null || j.Piece.Rigid.EndsWith("roof") || j.Piece.Rigid.EndsWith("bodyshell"));
+            double[] P = j.Shape.P, N = j.Shape.N; int[] T = j.Shape.T; var sets = new Dictionary<BodyZones.Place, List<int>>(); var order = new List<BodyZones.Place>();
+            for (int t = 0; t + 2 < T.Length; t += 3)
+            {
+                var m = new double[3]; var n = new double[3];
+                for (int c = 0; c < 3; c++)
+                {
+                    int v = T[t + c] * 3; double l = Math.Sqrt(N[v] * N[v] + N[v + 1] * N[v + 1] + N[v + 2] * N[v + 2]); if (l < 1e-12) l = 1;
+                    for (int a = 0; a < 3; a++) { m[a] += P[v + a] / 3; n[a] += N[v + a] / l; }
+                }
+                double len = Math.Sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); if (len < 1e-9) { n[2] = 1; len = 1; }
+                BodyZones.Place at = plan.Of(number, free, m[0], m[1], m[2], n[0] / len, n[1] / len, n[2] / len); List<int> set;
+                if (!sets.TryGetValue(at, out set)) { sets[at] = set = new List<int>(); order.Add(at); }
+                set.Add(T[t]); set.Add(T[t + 1]); set.Add(T[t + 2]);
+            }
+            return order.Select(at => { Job k = Cut(j, sets[at].ToArray()); k.Place = at; return k; });
+        }
+
+        // Each triangle's texture is laid flat along one axis: the one its own surface looks along most. A corner between
+        // triangles of two axes is there once for each. (Taken corner by corner, a triangle at a panel's edge got two ways
+        // in one, up to 350 times too much of the paint's texture on it: dark blots along the doors' and the bonnet's edges.)
+        static Job Sides(Job j, out int[] axis)
+        {
+            double[] P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV; var T = (int[])j.Shape.T.Clone(); int nv = P.Length / 3; var of = Enumerable.Repeat(-1, nv).ToList();
+            var twin = new Dictionary<long, int>(); var from = new List<int>();
+            for (int t = 0; t + 2 < T.Length; t += 3)
+            {
+                int a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3;
+                double ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+                double nx = Math.Abs(uy * vz - uz * vy), ny = Math.Abs(uz * vx - ux * vz), nz = Math.Abs(ux * vy - uy * vx); int k = nx >= ny && nx >= nz ? 0 : ny >= nz ? 1 : 2;
+                for (int e = 0; e < 3; e++)
+                {
+                    int v = T[t + e], w; if (of[v] < 0) of[v] = k; if (of[v] == k) continue; long key = (long)v * 4 + k;
+                    if (!twin.TryGetValue(key, out w)) { twin[key] = w = nv + from.Count; from.Add(v); of.Add(k); }
+                    T[t + e] = w;
+                }
+            }
+            axis = of.ToArray(); if (from.Count == 0) return j; Job q = Cut(j, new int[0]); Func<double[], int, double[]> more = (x, n) => { if (x == null) return null; var y = new double[(nv + from.Count) * n]; Array.Copy(x, y, nv * n); for (int i = 0; i < from.Count; i++) Array.Copy(x, from[i] * n, y, (nv + i) * n, n); return y; };
+            q.Shape = new Shape { P = more(P, 3), N = more(N, 3), UV = more(UV, 2), T = T }; return q;
         }
 
         // a piece goes into the open geometry of its model and kind (a new one when that is full)
         void Fill(Job j, List<Bucket> buckets, Dictionary<int, Bucket> open, Dictionary<string, double> area)
         {
-            Kind kind = j.Kind; double[] P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV; int[] T = j.Shape.T; int nv = P.Length / 3, slot = j.Model * 16 + (int)kind; string bone = j.Bone, role = j.Piece.Role; Bucket b;
+            Kind kind = j.Kind; bool flat = kind == Kind.Paint || kind == Kind.Uphol || kind == Kind.Lens || kind == Kind.Glass; int[] axis = null; if (flat) j = Sides(j, out axis);
+            double[] P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV; int[] T = j.Shape.T; int nv = P.Length / 3, slot = j.Model * 16 + (int)kind; string bone = j.Bone, role = j.Piece.Role; Bucket b;
             int refs = References(T, nv);
             if (kind != Kind.Glass && T.Length > 3 && (nv > Cap || T.Length / 3 > CapT || refs > CapR))
             {
@@ -322,13 +444,12 @@ namespace Czft
             uint v24, v25 = 0, v26 = 0; double sc0 = 0, sc1 = 0;
             if (kind == Kind.Paint)
             {
-                string panel = S.FirstUp(bone, PaintNumber.ContainsKey); string bump;
-                if ((panel == null || panel == "bodyshell") && bumpers.TryGetValue(j.Piece, out bump)) panel = bump;      // told by its shape, whatever its name
-                int own; v24 = zones.TryGetValue(j.Piece, out own) ? (uint)own << 24 : panel == null ? 0 : PaintNumber[panel] << 24;
-                b.Runs.Add(new Run { First = first, Count = nv, Number = (int)(v24 >> 24), Skin = role == "paint" || role == "paintdoor", Roof = role == "paint" && j.Piece.Rigid == null });
+                int number = j.Place.HasValue ? j.Place.Value.Number : NumberOf(j); v24 = (uint)number << 24; v25 = j.Place.HasValue ? (uint)j.Place.Value.Zone : 0x3f;       // (3f: no place on the wraps' plan)
+                b.Runs.Add(new Run { First = first, Count = nv, Number = number, Skin = j.Place.HasValue || role == "paint" || role == "paintdoor" });
                 sc0 = 1 / Math.Sqrt(V.PaintDensity[0]); sc1 = 1 / Math.Sqrt(V.PaintDensity[1]);
             }
-            else if (kind == Kind.Uphol) { v24 = Bytes(0, 0, 0, role == "seats" ? V.Seats : role == "doorinner" ? V.Cards : V.Cabin); v25 = Bytes(0, 0x80, 0x80, 0x3f); sc1 = V.Grain; }
+            else if (kind == Kind.Uphol) { v24 = Bytes(0, 0, 0, j.Cabin != 0 ? j.Cabin : role == "seats" ? V.Seats : role == "doorinner" ? V.Cards : V.Cabin); v25 = Bytes(0, 0x80, 0x80, 0x3f); sc1 = V.Grain; }
+            else if (kind == Kind.Stitch) { v24 = Bytes(0, 0, 0, Stitching.Thread); v25 = Bytes(0, 0x80, 0x80, 0x3f); v26 = Bytes(0xff, 0xff, 0xff, 3); }
             else if (kind == Kind.Plain) v24 = 0xFFFFFFFF;
             else if (kind == Kind.Lampface) { v24 = Bytes(0, 0, 0, 0x17); v25 = Bytes(0, 0x80, 0x80, 0x3f); v26 = V.Word("03b27476.26", bone, Bytes(0xff, 0xff, 0, 2)); }
             else if (kind == Kind.Lens)
@@ -342,21 +463,22 @@ namespace Czft
                 v24 = V.Word("fa9cc069.24", bone, Bytes(0x61, 0xff, 0xff, 0xff)); v25 = V.Word("fa9cc069.25", bone, Bytes(0xff, 0xff, 0, 0)); v26 = V.Word("fa9cc069.26", bone, Bytes(0x24, 0xff, 0, 2));
                 sc0 = 1 / Math.Sqrt(V.GlassDensity[0]); sc1 = 1 / Math.Sqrt(V.GlassDensity[1]);
             }
-            double flatU = V.FlatSpot[0] / 8192.0, flatV = V.FlatSpot[1] / 8192.0; bool lit = kind == Kind.Lampface || kind == Kind.Lens || kind == Kind.Glass;
+            double flatU = V.FlatSpot[0] / 8192.0, flatV = V.FlatSpot[1] / 8192.0; bool lit = kind == Kind.Lampface || kind == Kind.Lens || kind == Kind.Glass || kind == Kind.Stitch;
             for (int i = 0; i < nv; i++)
             {
                 double x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
                 if (l > 1e-12) { nx /= l; ny /= l; nz /= l; } else { nx = ny = 0; nz = 1; }
                 b.P.Add(x); b.P.Add(y); b.P.Add(z); b.N.Add(nx); b.N.Add(ny); b.N.Add(nz); b.Bones.Add(bi); b.S24.Add(v24);
                 if (kind == Kind.Plain || kind == Kind.Lampface) { double u = UV[i * 2], v = UV[i * 2 + 1]; b.UV0.Add(u); b.UV0.Add(v); b.UV1.Add(u); b.UV1.Add(v); }
+                else if (kind == Kind.Stitch) { b.UV0.Add(UV[i * 2]); b.UV0.Add(UV[i * 2 + 1]); b.UV1.Add(0.67); b.UV1.Add(0.1465); }         // (its second set: one place on the game's leather sheet)
                 else
                 {
                     // texture coordinates of what shows no picture of the model's: laid flat along the axis the surface looks along
-                    double ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz), s, t; if (ax >= ay && ax >= az) { s = y; t = z; } else if (ay >= az) { s = x; t = z; } else { s = x; t = y; }
+                    double s = axis[i] == 0 ? y : x, t = axis[i] == 2 ? y : z;
                     if (kind == Kind.Uphol) { b.UV0.Add(flatU); b.UV0.Add(flatV); } else { b.UV0.Add(s * sc0); b.UV0.Add(t * sc0); }
                     b.UV1.Add(s * sc1); b.UV1.Add(t * sc1);
                 }
-                if (kind == Kind.Paint) b.S25.Add(Bytes(M.Clamp(V.PaintAt0 + V.PaintSlope * z, 0, 255), 0x80, 0xfe, 0x3f));       // 3f: no garage zone; the first byte follows the height
+                if (kind == Kind.Paint) { b.S25.Add(Bytes(M.Clamp(V.PaintAt0 + V.PaintSlope * z, 0, 255), 0x80, 0xfe, (int)v25)); b.S31.Add(j.Place.HasValue ? plan.At(j.Place.Value, x, y, z) : NoLivery); }       // the first byte follows the height
                 else if (kind != Kind.Plain) b.S25.Add(v25);
                 if (lit) b.S26.Add(v26);
             }
@@ -441,9 +563,10 @@ namespace Czft
                 else if (slot == 24) g.Streams.Add(ZwStream.From(24, 4, 28, b.S24.ToArray()));
                 else if (slot == 25) g.Streams.Add(ZwStream.From(25, 4, 28, b.S25.ToArray()));
                 else if (slot == 26) g.Streams.Add(ZwStream.From(26, 4, 28, b.S26.ToArray()));
-                else if (slot == 28 && b.Kind == Kind.Glass) { var v = new float[nv * 2]; for (int i = 0; i < v.Length; i++) v[i] = (float)U0[i]; g.Streams.Add(ZwStream.From(28, 8, 16, v)); }
+                else if (slot == 28 && (b.Kind == Kind.Glass || b.Kind == Kind.Stitch)) { var v = new float[nv * 2]; for (int i = 0; i < v.Length; i++) v[i] = (float)U0[i]; g.Streams.Add(ZwStream.From(28, 8, 16, v)); }
                 else if (slot == 28 || slot == 29) { double[] u = slot == 28 ? U0 : U1; var v = new short[nv * 2]; for (int i = 0; i < v.Length; i++) v[i] = (short)M.Clamp(u[i] * 8192, -32768, 32767); g.Streams.Add(ZwStream.From(slot, 4, 38, v)); }
-                else if (slot == 30 || slot == 31) { var v = new uint[nv]; for (int i = 0; i < nv; i++) v[i] = NoLivery; g.Streams.Add(ZwStream.From(slot, 4, 38, v)); }
+                else if (slot == 31 && b.Kind == Kind.Paint) g.Streams.Add(ZwStream.From(31, 4, 38, b.S31.ToArray()));
+                else if (slot == 30 || slot == 31) { var v = new uint[nv]; for (int i = 0; i < nv; i++) v[i] = b.Kind == Kind.Stitch && slot == 30 ? 8192u << 16 : NoLivery; g.Streams.Add(ZwStream.From(slot, 4, 38, v)); }
                 else if (slot == 33)
                 {
                     ulong[] v = ride ?? new ulong[nv];

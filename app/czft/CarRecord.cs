@@ -222,8 +222,9 @@ namespace Czft
                 ulong p = BitConverter.ToUInt64(image, set + 8); int count = BitConverter.ToInt32(image, set), b = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
                 if (count < 4 || b < 0 || b >= r.Blocks.Count || r.Blocks[b].Type != PanelRow || off + count * 36 > r.SizeOf(b)) continue;
                 int at = (int)r.Blocks[b].At + off;
-                foreach (int panel in new[] { 2, 3 })
-                    if (BitConverter.ToUInt32(image, at + panel * 36) != BitConverter.ToUInt32(image, at)) { Buffer.BlockCopy(image, at, image, at + panel * 36, 4); n++; }
+                // (and every other panel of the skin: an open game car's roof is cloth)
+                foreach (int panel in new[] { 1, 2, 3, 4, 5, 0x3b, 0x3c, 0x3d, 0x3e, 0x3f, 0x40 })
+                    if (panel < count && BitConverter.ToUInt32(image, at + panel * 36) != BitConverter.ToUInt32(image, at)) { Buffer.BlockCopy(image, at, image, at + panel * 36, 4); n++; }
                 // the numbers the model's mirrors, grille, badges... took (GarageZones.cs): of what they are on the model
                 foreach (var z in GarageZones.Looks)
                 {
@@ -254,8 +255,9 @@ namespace Czft
         public static byte[] StylesWithBodyBumpers(byte[] image)
         {
             var bumpers = new[] { new uint[] { 0x0c11ae5a, 0xb0ce883c }, new uint[] { 0x18ec47fb, 0x3a5e7f0c } };   // slot, option: front, rear
-            uint[][] finish = bumpers.Concat(GarageZones.Finish()).ToArray(); var ours = new HashSet<uint>(finish.Skip(bumpers.Length).Select(f => f[0]));      // and the model's mirrors, grille, badges...
-            var r = new CarRecord(image); Shape s; byte[] one = null; var styles = new List<int>(); var lists = new List<byte[]>(); var keeps = new List<bool>(); var counts = new List<int>();
+            List<uint[]> told = GarageZones.Finish();        // the model's mirrors, grille, badges..., and its bumpers when they are not painted
+            uint[][] finish = bumpers.Where(f => !told.Any(g => g[0] == f[0])).Concat(told).ToArray(); var ours = new HashSet<uint>(finish.Select(f => f[0])); finish = finish.Where(f => f[1] != 0).ToArray();
+            var r = new CarRecord(image); Shape s; byte[] one = null; var styles = new List<int>(); var lists = new List<byte[]>(); var counts = new List<int>();
             if (!r.Shapes.TryGetValue(StyleObject, out s) || s.Size != 240 || !r.Shapes.TryGetValue(SlotObject, out s) || s.Size != 64 || !r.Shapes.TryGetValue(OptionObject, out s) || s.Size != 8) return image;
             foreach (int style in r.ElementsOf(StyleObject))
             {
@@ -267,14 +269,13 @@ namespace Czft
                 for (int i = 0; i < count && one == null; i++)
                     if (BitConverter.ToInt32(list, i * 64 + 8) == 1 && BitConverter.ToInt32(list, i * 64 + 0x18) == 1 && BitConverter.ToInt32(list, i * 64 + 0x28) == 0 && BitConverter.ToInt32(list, i * 64 + 0x38) == 0)
                     { one = new byte[64]; Buffer.BlockCopy(list, i * 64, one, 0, 64); }
-                bool said = false; var kept = new List<byte>();
+                var kept = new List<byte>();
                 for (int i = 0; i < count; i++)
                 {
-                    uint k = BitConverter.ToUInt32(list, i * 64); if (k == bumpers[0][0] || k == bumpers[1][0]) said = true;
+                    uint k = BitConverter.ToUInt32(list, i * 64);
                     if (!ours.Contains(k)) kept.AddRange(new ArraySegment<byte>(list, i * 64, 64));          // (what the game car's own mirrors or grille are made of says nothing of the model's)
                 }
-                if (said && ours.Count == 0) continue;
-                styles.Add(style); lists.Add(kept.ToArray()); keeps.Add(said);
+                styles.Add(style); lists.Add(kept.ToArray());
             }
             if (one == null || styles.Count == 0) return image;
             int blocks = r.Blocks.Count; var m = new MemoryStream(); m.Write(image, 0, image.Length);
@@ -285,7 +286,7 @@ namespace Czft
             for (int l = 0; l < lists.Count; l++)
             {
                 byte[] list = lists[l]; starts.Add((int)(m.Length - slots)); m.Write(list, 0, list.Length);
-                for (int k = keeps[l] ? bumpers.Length : 0; k < finish.Length; k++)         // (a game car that says what its bumpers are of keeps that)
+                for (int k = 0; k < finish.Length; k++)
                 {
                     var slot = (byte[])one.Clone(); Buffer.BlockCopy(BitConverter.GetBytes(finish[k][0]), 0, slot, 0, 4);
                     Buffer.BlockCopy(BitConverter.GetBytes(((ulong)(k * 8) << 20) | (ulong)(blocks + 1)), 0, slot, 0x10, 8); m.Write(slot, 0, 64);

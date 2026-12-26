@@ -600,7 +600,7 @@ namespace Czft
         static double[] ExhaustExtra = new double[3];
         // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
         // installed again. A car with a lower number, or none, was made the old way.
-        internal const int MakeNow = 2;
+        internal const int MakeNow = 3;
 
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {
@@ -985,6 +985,7 @@ namespace Czft
             }
             if (!quiet) Say(36, Two.T("أنقل صور الموتر", "Copying the model's pictures"));
             LampWords.Tint(pieces, model, quiet);
+            HeadGlass.Make(pieces, model, Clusters, quiet);
             bool pictures = Pictures(work, model, pieces);
             pieces.RemoveAll(p => p.Role == "decal" && p.Image < 0);       // a logo without its picture is a blank patch
             if (pictures) notes.Add(new Note { Level = Check.Good, Tag = "pictures" });
@@ -2384,10 +2385,10 @@ namespace Czft
         {
             using (var w = new BinaryWriter(new FileStream(path, FileMode.Create, FileAccess.Write), Encoding.UTF8))
             {
-                w.Write(0x32465A43); w.Write(pieces.Count);
+                w.Write(0x33465A43); w.Write(pieces.Count);
                 foreach (var p in pieces)
                 {
-                    w.Write(p.Name ?? ""); w.Write(p.Part ?? ""); w.Write(p.Rigid ?? ""); w.Write(p.Role ?? "");
+                    w.Write(p.Name ?? ""); w.Write(p.Part ?? ""); w.Write(p.Rigid ?? ""); w.Write(p.Role ?? ""); w.Write(p.Material ?? ""); w.Write(p.Texture ?? "");
                     Blob(w, p.P, p.P.Length * 8);
                     w.Write(p.N != null);
                     if (p.N != null) Blob(w, p.N, p.N.Length * 8);
@@ -2412,11 +2413,12 @@ namespace Czft
             var res = new List<Piece>();
             using (var r = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read), Encoding.UTF8))
             {
-                if (r.ReadInt32() != 0x32465A43) throw new Failure(Two.T("ملف العمل قديم: جهّز الموتر من جديد", "The work file is an old one: prepare the model again"));
+                int kind = r.ReadInt32(); if (kind != 0x32465A43 && kind != 0x33465A43) throw new Failure(Two.T("ملف العمل قديم: جهّز الموتر من جديد", "The work file is an old one: prepare the model again"));
                 int n = r.ReadInt32();
                 for (int i = 0; i < n; i++)
                 {
                     var p = new Piece { Name = r.ReadString(), Part = r.ReadString(), Rigid = r.ReadString(), Role = r.ReadString() };
+                    if (kind == 0x33465A43) { p.Material = r.ReadString(); p.Texture = r.ReadString(); }          // (what they are made of, by their maker: 2026-12-26)
                     if (p.Rigid == "") p.Rigid = null;
                     byte[] b = r.ReadBytes(r.ReadInt32());
                     p.P = new double[b.Length / 8]; Buffer.BlockCopy(b, 0, p.P, 0, b.Length);

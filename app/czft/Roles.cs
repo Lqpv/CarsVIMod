@@ -403,20 +403,42 @@ namespace Czft
             double tl = low.Count == 2 ? Math.Abs(low[0][0] - low[1][0]) : res.Track, th = high.Count == 2 ? Math.Abs(high[0][0] - high[1][0]) : res.Track;
             if (res.Track == 0) res.Track = th;
             res.TrackFront = res.FrontLow ? tl : th; res.TrackRear = res.FrontLow ? th : tl;
-            // doors: the door pieces by side and by front or rear half of the cabin
             double[] lo, hi;
             m.Box(out lo, out hi);
-            double cx = (lo[0] + hi[0]) / 2, my = (L[1] + H[1]) / 2;
-            var doors = new HashSet<int>();
-            foreach (var p in m.Pieces)
-            {
-                if (p.Rigid != "door" || p.Verts == 0) continue;
-                double x, y, z;
-                p.Centre(out x, out y, out z);
-                doors.Add((x > cx ? 1 : 0) + (y > my ? 2 : 0));
-            }
-            res.Doors = doors.Count;
+            res.Doors = CountDoors(m, (lo[0] + hi[0]) / 2);
             return res;
+        }
+
+        // Doors, a side at a time: its door pieces' reach along the car, those that lie over one another being one door.
+        // (Where a piece's middle is tells nothing: a two-door's handle and lock are behind the middle of the car.) The
+        // painted skins tell when there are any, and what is short beside the longest, a handle or a mirror, does not.
+        static int CountDoors(CarModel m, double cx)
+        {
+            int doors = 0;
+            for (int side = 0; side < 2; side++)
+            {
+                var all = new List<KeyValuePair<Piece, double[]>>();
+                foreach (var p in m.Pieces)
+                {
+                    if (p.Rigid != "door" || p.Verts == 0) continue;
+                    double x, y, z;
+                    p.Centre(out x, out y, out z);
+                    if ((x > cx ? 1 : 0) != side) continue;
+                    double a = double.MaxValue, b = double.MinValue;
+                    for (int i = 1; i < p.P.Length; i += 3) { a = Math.Min(a, p.P[i]); b = Math.Max(b, p.P[i]); }
+                    all.Add(new KeyValuePair<Piece, double[]>(p, new[] { a, b }));
+                }
+                if (all.Count == 0) continue;
+                var skins = all.Where(q => q.Key.Role == "paintdoor").ToList();
+                if (skins.Count == 0) skins = all.Where(q => q.Key.Role != "glass").ToList();
+                if (skins.Count == 0) skins = all;
+                double longest = skins.Max(q => q.Value[1] - q.Value[0]);
+                var found = new List<double[]>();
+                foreach (var q in skins.Select(v => v.Value).Where(v => v[1] - v[0] >= 0.4 * longest).OrderByDescending(v => v[1] - v[0]))
+                    if (!found.Any(d => Math.Min(d[1], q[1]) - Math.Max(d[0], q[0]) > 0.5 * (q[1] - q[0]))) found.Add(q);
+                doors += Math.Min(2, found.Count);
+            }
+            return doors;
         }
 
         static double[] Mean(List<double[]> l)

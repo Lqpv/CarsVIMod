@@ -578,8 +578,8 @@ namespace Czft
                 if (cloud != null && stood != null) { double cu, cv, cr; if (WindowClip.Circle(cloud, out cu, out cv, out cr)) Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}: the game car's glass is bent about a line {1:0.000} in, {2:0.000} up, {3:0.00} m away", pane, cu - Math.Abs(stood[0]), cv - stood[2], cr)); }
                 if (clip == null || !ByBone.TryGetValue(pane, out of) || !ByBone.TryGetValue(par, out on)) continue;
                 WindowSlide w = WindowSlide.Find(of.Where(g => g.Role == "glass").ToList(), on.Where(g => g.Role != "glass").ToList(), clip, Pos[s], Rot[s], d.Translation, d.Rotation); if (w == null) continue;
-                for (int k = 0; k < 3; k++) { Pos[s][k] += w.Shift[k]; Pos[n][k] += w.Shift[k]; }
-                Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} goes down inside the door: its bone moved {1:0.00} {2:0.00}, fault {3:0.000} -> {4:0.000}, at most {5:0.0} cm past the skin, {6:0.0} cm over the sill at the end", pane, w.Shift[0], w.Shift[2], w.Before, w.After, w.Out * 100, w.Above * 100));
+                for (int k = 0; k < 3; k++) Pos[s][k] += w.Shift[k]; Rot[s] = w.Rotation; Pos[n] = M.Add(Pos[s], M.QRot(Rot[s], d.Translation)); Rot[n] = M.QMul(Rot[s], d.Rotation);
+                Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} goes down inside the door: its bone moved {1:0.00} {2:0.00}, fault {3:0.000} -> {4:0.000}, at most {5:0.0} cm past the skin, {6:0.0} cm over the sill at the end, {7:0.0} cm past the door's end, tipped {8:0.0} and turned {9:0.0} degrees", pane, w.Shift[0], w.Shift[2], w.Before, w.After, w.Out * 100, w.Above * 100, w.Past * 100, w.Pitch * 180 / Math.PI, w.Yaw * 180 / Math.PI));
             }
             foreach (string n in order) if (same(n)) { if (Starts(n, "window_")) Rot[n] = Rot[Parent[n]]; Pos[n] = Pos[Parent[n]]; }
             foreach (PlacedBone b in hung.Values) { Pos[b.Name] = b.Pos; Rot[b.Name] = b.Rot; }

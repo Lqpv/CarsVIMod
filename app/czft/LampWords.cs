@@ -77,6 +77,18 @@ namespace Czft
             return full > 0.68 * N * N && full < 0.93 * N * N;      // (a round fills 0.785 of its square)
         }
 
+        // the share of a piece's surface that looks to the side
+        static double Sideways(Piece q)
+        {
+            double sum = 0, on = 0;
+            for (int t = 0; t + 2 < q.T.Length; t += 3)
+            {
+                int a = q.T[t] * 3, b = q.T[t + 1] * 3, c = q.T[t + 2] * 3; double ux = q.P[b] - q.P[a], uy = q.P[b + 1] - q.P[a + 1], uz = q.P[b + 2] - q.P[a + 2], vx = q.P[c] - q.P[a], vy = q.P[c + 1] - q.P[a + 1], vz = q.P[c + 2] - q.P[a + 2];
+                double x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.Sqrt(x * x + y * y + z * z); sum += l; if (Math.Abs(x) > 0.7 * l) on += l;
+            }
+            return sum > 0 ? on / sum : 0;
+        }
+
         static double Side(Piece q, int a, int b, double x, double z) { return (q.P[b] - q.P[a]) * (z - q.P[a + 2]) - (q.P[b + 2] - q.P[a + 2]) * (x - q.P[a]); }
 
         public static void Tidy(List<Piece> pieces, CarModel model, double mid, double len, Func<Piece, double, List<Piece>> clusters, bool quiet)
@@ -119,7 +131,11 @@ namespace Czft
                 string side = x < 0 ? "l" : "r", rest = Exact.IsMatch(head) || kind == "fog" ? (p.Name ?? "").Substring(Math.Min((p.Name ?? "").Length, head.Length + 1)) : p.Name ?? "", name = null;
                 // the small lamp on the wing or beside the door, behind the head lamps: the side repeater
                 bool flank = p.Role != "lens" && Math.Abs(x) > 0.86 * half && b.Hi[0] - b.Lo[0] < 0.08 && b.Hi[1] - b.Lo[1] < 0.3 && b.Hi[2] - b.Lo[2] < 0.2 && y > mid - 0.05 * len && y < headY - 0.45 && (y > mid || !red(c));
-                if (flank && (kind == null || kind == "head" || kind == "ind")) { name = "indicator_" + side + "f.@side." + rest; tell("side repeater"); }
+                // (American cars carry it at the wing's very end, turned to the side; the game has a lamp of its own for either)
+                if (!flank && p.Role != "lens" && kind == "ind" && y > mid && Math.Abs(x) > 0.86 * half && b.Hi[0] - b.Lo[0] < 0.06 && b.Hi[1] - b.Lo[1] < 0.3 && b.Hi[2] - b.Lo[2] < 0.2 && Sideways(p) > 0.6) flank = true;
+                bool told_ = head == "indicator_lm" || head == "indicator_rm";
+                if (told_ && y > mid - 0.05 * len) { name = "indicator_" + side + "f.@side." + (p.Role == "lens" ? "@cover." : "") + rest; tell("side repeater by its name"); }
+                else if (flank && (kind == null || kind == "head" || kind == "ind")) { name = "indicator_" + side + "f.@side." + rest; tell("side repeater"); }
                 else if (head.StartsWith("brakelight_m") && Math.Abs(x) > 0.35 * half && y < mid) { name = "brakelight_" + side + "." + (p.Name ?? "").Substring(Math.Min((p.Name ?? "").Length, head.Length + 1)); tell("brake lamp of one side"); }
                 else if (kind == null || head.StartsWith("brakelight_m") || Math.Abs(x) < 0.12) continue;
                 else if (kind == "head" && y > mid && amber(c) && (b.Hi[0] - b.Lo[0]) * (b.Hi[2] - b.Lo[2]) < 0.5 * headSize) { name = "indicator_" + side + "f." + rest; tell("amber by the head lamp: indicator"); }

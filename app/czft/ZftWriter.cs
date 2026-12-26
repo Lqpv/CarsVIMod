@@ -680,7 +680,9 @@ namespace Czft
 
         Buf Glass()
         {
-            List<ZwWindow> w = d.Windows; int n = w.Count; Buf b = new Buf(12 + n * 8); b.Pad(16);
+            // In rising order of the shapes' numbers: the game goes down this list and gives up at the first number past the one it
+            // looks for. A window it does not find has no pane of its own to break in: its glass came off away from the car.
+            List<ZwWindow> w = d.Windows.OrderBy(x => x.Child >= 0 && x.Child < newNumber.Length ? newNumber[x.Child] : -1).ToList(); int n = w.Count; Buf b = new Buf(12 + n * 8); b.Pad(16);
             b.D[0] = (byte)'H'; b.D[1] = (byte)'W'; b.D[2] = (byte)'G'; b.D[3] = (byte)'V'; b.U16At(4, 0x70); b.U16At(6, n);
             for (int i = 0; i < n; i++)
             {
