@@ -10,7 +10,7 @@
 //! copy from our memory: the user's picture made into the game's block format (BC7) and laid out the way the
 //! GPU keeps it, each piece the same size and place as the game's. Those stickers draw their pictures as
 //! colour layers; a slot with a picture of the user's is switched to full colour in the game's sticker
-//! definitions (its look record: byte `+0x3a`, and its colours). The pictures come ready-sized as raw RGBA
+//! definitions (its look record: byte `+0x40`, and its colours). The pictures come ready-sized as raw RGBA
 //! (`%LOCALAPPDATA%\ManualVI\stickers\cache\<slot>.rgba`, written by the overlay's `Stickers.cs` from the
 //! files in `stickers\front` and `stickers\rear`), with their names (`labels.txt`); they are read again when
 //! they change. A picture the game has already read stays until the game reads it again (another car, or
@@ -766,20 +766,20 @@ fn full_colour(i: usize) {
         }
         return;
     };
-    // +0x3a: 0, the picture's own colours; each colour layer white, which leaves them as drawn (a zero
-    // layer hides the sticker on the glass, though the menu's tile still shows it).
-    let colours: [u32; 4] = [0xffff_ffff; 4];
+    // As the game's own full-colour stickers have it (some eight hundred of them): +0x40 is 0, where 1 means
+    // "the picture's red, green and blue are layers of the colours at +0x20", and those colours are unused.
+    let colours: [u32; 4] = [0xffd9_e0e5, 0, 0, 0];
     let mut old = 0;
     // SAFETY: the loaded definitions, inside the record found just above (committed, readable).
     unsafe {
-        if VirtualProtect((look as usize) as *const _, 0x40, PAGE_READWRITE, &mut old) == 0 {
+        if VirtualProtect((look as usize) as *const _, 0x48, PAGE_READWRITE, &mut old) == 0 {
             return;
         }
         for (k, c) in colours.iter().enumerate() {
             ((look + 0x20 + 4 * k as u64) as *mut u32).write_unaligned(*c);
         }
-        ((look + 0x3a) as *mut u8).write(0);
-        VirtualProtect((look as usize) as *const _, 0x40, old, &mut old);
+        ((look + 0x40) as *mut u8).write(0);
+        VirtualProtect((look as usize) as *const _, 0x48, old, &mut old);
     }
     COLOURED[i].store(COLOURED_DONE, Relaxed);
     tracing::info!(slot = s.slot, look = format_args!("{look:#x}"), "stickers: drawn in full colour");

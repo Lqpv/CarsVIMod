@@ -56,8 +56,7 @@ namespace Czft
         readonly ScratchSkeleton S; readonly ScratchCollision col;
 
         public ScratchSkeleton Skeleton { get { return S; } }
-        /// <summary>the game car's body with its livery places; null: no liveries</summary>
-        public LiverySurface Livery;
+        readonly OwnSheet own; readonly WindowSheet windows;     // the livery's sheet, and the window stickers' places
         readonly Stitching seams;                               // the leather's thread
         readonly BodyZones plan;                                // where the garage's wraps lie on this body
         /// <summary>geometry made elsewhere (the engine), by level: drawn on bones by name, with a material of its own</summary>
@@ -80,6 +79,7 @@ namespace Czft
             GarageZones.Split(pieces); bumpers = Fitting.BumpersOf(pieces); S = new ScratchSkeleton(V, pieces, job, donor); foreach (var kv in S.Above) bumpers[kv.Key] = kv.Value; Notes.AddRange(S.Notes);
             zones = GarageZones.Of(pieces, S.PieceBone, sheet, onSheet, Notes);
             plan = new BodyZones(pieces); if (!plan.HasRoof) Notes.Add("the car has no roof of its own to paint");
+            own = new OwnSheet(pieces.Where(p => p.Role == "paint" || p.Role == "paintdoor")); windows = new WindowSheet(pieces, S.PieceBone, Notes); OwnSheet.Made = own.Any;
             seams = new Stitching(pieces, S.PieceBone, p => (p.Role == "interior" || p.Role == "seats" || p.Role == "doorinner") && !(p.Image >= 0 && onSheet.Contains(p.Image)));
             Notes.Add(string.Format("the leather's seams: {0} seats, {1} steering wheel, {2} door cards", seams.Seats, seams.Wheels, seams.Cards));
             col = new ScratchCollision(V, S, pieces, wheelRadius, job.Discs);
@@ -179,7 +179,7 @@ namespace Czft
         // One stretch of a paint geometry's vertices: a piece's. Number: its panel's paint number (0: the body).
         class Run { public int First, Count, Number; public bool Skin; }
 
-        // The game car's livery places on a paint geometry (Livery.cs).
+        // The livery's places on a paint geometry (OwnSheet.cs).
         // A vertex at a seam is made twice, so the geometry may grow.
         void Lay(ZwGeometry g, double[] points, List<Run> runs)
         {
@@ -193,16 +193,8 @@ namespace Czft
                 for (int i = 0; i < nv; i++) { var key = Tuple.Create(points[i * 3], points[i * 3 + 1], points[i * 3 + 2], BitConverter.ToUInt32(q.Raw[4], i * 4)); double[] a; if (!same0.TryGetValue(key, out a)) same0[key] = a = new double[3]; for (int k = 0; k < 3; k++) a[k] += normals[i * 3 + k]; one[i] = a; }
                 for (int i = 0; i < nv; i++) for (int k = 0; k < 3; k++) normals[i * 3 + k] = one[i][k]; CarModel.Normalise(normals);
             }
-            foreach (Run r in runs)
-            {
-                if (!r.Skin) continue; bool same = r.Number > 0 && Livery.HasNumber(r.Number);
-                if (r.Number == BodyZones.Roof && !same)            // (a game car that is open, or whose roof has the body's number: its pictures lie on the roof only when there is one)
-                {
-                    double far = 0; int n = 0; for (int i = 0; i < r.Count; i += Math.Max(1, r.Count / 40)) { int v = (r.First + i) * 3; far += Math.Min(1, Livery.Away(points[v], points[v + 1], points[v + 2])); n++; }
-                    if (far / n > 0.12) continue;
-                }
-                Livery.Lay(q, r.First, r.Count, same ? r.Number : -1, null, normals);
-            }
+            var worn = new bool[nv]; foreach (Run r in runs) if (r.Skin) for (int i = r.First; i < r.First + r.Count; i++) worn[i] = true;
+            own.Lay(q, worn, normals);
             foreach (Run r in runs) if (r.Skin) for (int i = r.First; i < r.First + r.Count; i++) q.Raw[24][i * 4] = q.Raw[24][i * 4 + 1] = q.Raw[24][i * 4 + 2] = 0;
             for (int i = nv; i < q.Count; i++) q.Raw[24][i * 4] = q.Raw[24][i * 4 + 1] = q.Raw[24][i * 4 + 2] = 0;
             if (q.Count > 65000) return;                        // (too many for the game's 16-bit numbers: left without)
@@ -460,10 +452,12 @@ namespace Czft
             }
             else
             {
-                v24 = V.Word("fa9cc069.24", bone, Bytes(0x61, 0xff, 0xff, 0xff)); v25 = V.Word("fa9cc069.25", bone, Bytes(0xff, 0xff, 0, 0)); v26 = V.Word("fa9cc069.26", bone, Bytes(0x24, 0xff, 0, 2));
+                string gb = windows.Bone(j.Piece) ?? bone;     // (the rear window of a lid is numbered as the rear window: without that no sticker shows on it)
+                v24 = V.Word("fa9cc069.24", gb, Bytes(0x61, 0xff, 0xff, 0xff)); v25 = V.Word("fa9cc069.25", gb, Bytes(0xff, 0xff, 0, 0)) & 0x00FFFFFF; v26 = V.Word("fa9cc069.26", gb, Bytes(0x24, 0xff, 0, 2));
                 sc0 = 1 / Math.Sqrt(V.GlassDensity[0]); sc1 = 1 / Math.Sqrt(V.GlassDensity[1]);
             }
             double flatU = V.FlatSpot[0] / 8192.0, flatV = V.FlatSpot[1] / 8192.0; bool lit = kind == Kind.Lampface || kind == Kind.Lens || kind == Kind.Glass || kind == Kind.Stitch;
+            Func<double, double, double, uint> pane = kind == Kind.Glass ? windows.For(j.Piece) : null;
             for (int i = 0; i < nv; i++)
             {
                 double x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
@@ -479,8 +473,10 @@ namespace Czft
                     b.UV1.Add(s * sc1); b.UV1.Add(t * sc1);
                 }
                 if (kind == Kind.Paint) { b.S25.Add(Bytes(M.Clamp(V.PaintAt0 + V.PaintSlope * z, 0, 255), 0x80, 0xfe, (int)v25)); b.S31.Add(j.Place.HasValue ? plan.At(j.Place.Value, x, y, z) : NoLivery); }       // the first byte follows the height
+                else if (kind == Kind.Glass) b.S25.Add(v25 | (windows.Inner(x, y, z, nx, ny, nz) ? 0x01000000u : 0));      // the last byte: 0 the side one sees from outside, 1 the cabin's
                 else if (kind != Kind.Plain) b.S25.Add(v25);
                 if (lit) b.S26.Add(v26);
+                if (kind == Kind.Glass) b.S31.Add(pane == null ? NoLivery : pane(x, y, z));
             }
             b.Verts += nv; b.Refs += refs; double sum = 0;
             for (int t = 0; t + 2 < T.Length; t += 3)
@@ -565,7 +561,7 @@ namespace Czft
                 else if (slot == 26) g.Streams.Add(ZwStream.From(26, 4, 28, b.S26.ToArray()));
                 else if (slot == 28 && (b.Kind == Kind.Glass || b.Kind == Kind.Stitch)) { var v = new float[nv * 2]; for (int i = 0; i < v.Length; i++) v[i] = (float)U0[i]; g.Streams.Add(ZwStream.From(28, 8, 16, v)); }
                 else if (slot == 28 || slot == 29) { double[] u = slot == 28 ? U0 : U1; var v = new short[nv * 2]; for (int i = 0; i < v.Length; i++) v[i] = (short)M.Clamp(u[i] * 8192, -32768, 32767); g.Streams.Add(ZwStream.From(slot, 4, 38, v)); }
-                else if (slot == 31 && b.Kind == Kind.Paint) g.Streams.Add(ZwStream.From(31, 4, 38, b.S31.ToArray()));
+                else if (slot == 31 && (b.Kind == Kind.Paint || b.Kind == Kind.Glass)) g.Streams.Add(ZwStream.From(31, 4, 38, b.S31.ToArray()));
                 else if (slot == 30 || slot == 31) { var v = new uint[nv]; for (int i = 0; i < nv; i++) v[i] = b.Kind == Kind.Stitch && slot == 30 ? 8192u << 16 : NoLivery; g.Streams.Add(ZwStream.From(slot, 4, 38, v)); }
                 else if (slot == 33)
                 {
@@ -574,7 +570,7 @@ namespace Czft
                     g.Streams.Add(ZwStream.From(33, 8, 16, v));
                 }
             }
-            if (b.Kind == Kind.Paint && Livery != null) Lay(g, P, b.Runs);
+            if (b.Kind == Kind.Paint) Lay(g, P, b.Runs);
             return g;
         }
 

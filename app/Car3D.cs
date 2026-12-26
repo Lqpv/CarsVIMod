@@ -5,6 +5,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -166,7 +167,8 @@ namespace ManualVI
             lamp.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(150, 152, 158))));
             lamp.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(200, 200, 200)), 40));
             var glass = new MaterialGroup();
-            glass.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(205, 15, 15, 17))));
+            // (A car made from its own files has its cabin's real colours: the glass lets them show.)
+            glass.Children.Add(new DiffuseMaterial(new SolidColorBrush(mesh.Own ? Color.FromArgb(72, 12, 16, 18) : Color.FromArgb(205, 15, 15, 17))));
             glass.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(170, 180, 190)), 90));
             var tyre = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(19, 19, 21)));
             var rim = new MaterialGroup();
@@ -174,11 +176,15 @@ namespace ManualVI
             rim.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(210, 210, 210)), 30));
 
             // Solid surfaces first; the glass last, so what is behind it is already drawn.
+            var shades = mesh.Own ? Shades(mesh, paint) : null;
+            // (Of an own car's lamps the see-through covers come after what is under them.)
+            Func<CarPart, int> turn = p => p.Shade == CarPart.Red || p.Shade == CarPart.Amber || p.Shade == CarPart.Clear ? 1 : 0;
             foreach (int kind in new[] { CarPart.Trim, CarPart.Lamp, CarPart.Body, CarPart.Glass })
-                foreach (var p in mesh.Parts)
+                foreach (var p in mesh.Parts.OrderBy(turn))
                 {
                     if (p.Kind != kind) continue;
                     Material m = kind == CarPart.Body ? paint : kind == CarPart.Glass ? glass : kind == CarPart.Lamp ? lamp : (Material)trim;
+                    if (shades != null && p.Shade != 0 && kind != CarPart.Body) m = shades[p.Shade];
                     var model = new GeometryModel3D(Geometry(p), m);
                     if (kind != CarPart.Body) model.BackMaterial = m;
                     all.Children.Add(model);
@@ -188,7 +194,109 @@ namespace ManualVI
             Aim();
         }
 
+        // The materials of a car made from its own files, by CarPart's shades.
+        static Material[] Shades(CarMesh mesh, Material paint)
+        {
+            Func<Color, Color, double, Material> make = (c, shine, power) =>
+            {
+                var g = new MaterialGroup();
+                g.Children.Add(new DiffuseMaterial(new SolidColorBrush(c)));
+                g.Children.Add(new SpecularMaterial(new SolidColorBrush(shine), power));
+                return g;
+            };
+            var all = new Material[13];
+            all[CarPart.Bare] = paint;      // (its place on the sheet is the blank corner, as in the game)
+            all[CarPart.Leather] = make(Color.FromRgb(62, 57, 54), Color.FromRgb(40, 38, 36), 12);
+            all[CarPart.Seat] = all[CarPart.Leather];
+            all[CarPart.Thread] = make(Color.FromRgb(150, 146, 140), Color.FromRgb(20, 20, 20), 8);
+            all[CarPart.Chrome] = make(Color.FromRgb(176, 180, 186), Color.FromRgb(255, 255, 255), 26);
+            all[CarPart.Metal] = make(Color.FromRgb(134, 138, 144), Color.FromRgb(170, 172, 176), 16);
+            all[CarPart.Black] = make(Color.FromRgb(26, 27, 30), Color.FromRgb(96, 98, 102), 34);
+            all[CarPart.Red] = make(Color.FromArgb(150, 176, 14, 18), Color.FromRgb(200, 190, 190), 50);
+            all[CarPart.Amber] = make(Color.FromArgb(150, 226, 122, 16), Color.FromRgb(200, 196, 180), 50);
+            all[CarPart.Clear] = make(Color.FromArgb(38, 214, 222, 230), Color.FromRgb(220, 224, 230), 60);
+            all[CarPart.Mirror] = make(Color.FromRgb(96, 112, 128), Color.FromRgb(255, 255, 255), 40);
+            all[CarPart.Pictured] = make(Color.FromRgb(58, 60, 64), Color.FromRgb(40, 40, 42), 20);
+            if (mesh.Pictures != null)
+            {
+                int n = mesh.PictureSide;
+                var bmp = BitmapSource.Create(n, n, 96, 96, PixelFormats.Bgr32, null, mesh.Pictures, n * 4);
+                bmp.Freeze();
+                var brush = new ImageBrush(bmp) { ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 1, 1), TileMode = TileMode.Tile, Stretch = Stretch.Fill };
+                RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
+                brush.Freeze();
+                var g = new MaterialGroup();
+                g.Children.Add(new DiffuseMaterial(brush));
+                g.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(38, 38, 40)), 22));
+                all[CarPart.Pictured] = g;
+            }
+            return all;
+        }
+
         // ---- A window sticker on the glass ------------------------------------------------------------------
+        // Where the game lays its window stickers on the glass's own sheet (its sticker layout file, data.rpf: 30.86 by 7.715
+        // of 256, the middle a quarter of the way off the sheet's centre and 0.4619 up from it).
+        // (The sizes are of 240, not of 256: measured in the garage on both windows, 7% wider than of 256.)
+        const double StickW = 30.86 / 240, StickH = 7.715 / 240, StickX = 0.25, StickY = 0.5 - 0.4619;
+        public double StickerMetres;            // the last one's width on the car
+
+        // The strip cut out of the pane itself, by the places the game reads from the car's file. Null: the file has none.
+        MeshGeometry3D OnPane(bool front)
+        {
+            double u0 = (front ? 0.5 - StickX : 0.5 + StickX) - StickW / 2, v0 = StickY - StickH / 2;
+            var geo = new MeshGeometry3D(); double metres = 0; int counted = 0;
+            foreach (var p in carMesh.Parts)
+            {
+                if (p.Kind != CarPart.Glass || p.S == null || p.Pane == null) continue;
+                for (int t = 0; t + 2 < p.I.Length; t += 3)
+                {
+                    int a = p.I[t], b = p.I[t + 1], c = p.I[t + 2];
+                    if (p.Pane[a] != (front ? 1 : 2) || p.Pane[b] != p.Pane[a] || p.Pane[c] != p.Pane[a]) continue;
+                    // (x, y, z, the normal, and the place on the strip 0..1)
+                    var poly = new List<double[]>();
+                    foreach (int i in new[] { a, b, c })
+                        poly.Add(new[] { p.P[i * 3], p.P[i * 3 + 1], p.P[i * 3 + 2], p.N[i * 3], p.N[i * 3 + 1], p.N[i * 3 + 2], (p.S[i * 2] - u0) / StickW, (p.S[i * 2 + 1] - v0) / StickH });
+                    if (poly.Max(q => q[6]) <= 0 || poly.Min(q => q[6]) >= 1 || poly.Max(q => q[7]) <= 0 || poly.Min(q => q[7]) >= 1) continue;
+                    double du = poly[1][6] - poly[0][6], dv = poly[1][7] - poly[0][7], dl = Math.Sqrt(du * du * 16 + dv * dv);
+                    if (dl > 1e-6)
+                    {
+                        double x = poly[1][0] - poly[0][0], y = poly[1][1] - poly[0][1], z = poly[1][2] - poly[0][2];
+                        metres += Math.Sqrt(x * x + y * y + z * z) / dl * 4; counted++;
+                    }
+                    for (int side = 0; side < 4 && poly.Count > 2; side++)
+                    {
+                        int k = 6 + side / 2; double at = side % 2, sign = side % 2 == 0 ? 1 : -1;
+                        var next = new List<double[]>();
+                        for (int i = 0; i < poly.Count; i++)
+                        {
+                            var p0 = poly[i]; var p1 = poly[(i + 1) % poly.Count];
+                            double d0 = (p0[k] - at) * sign, d1 = (p1[k] - at) * sign;
+                            if (d0 >= 0) next.Add(p0);
+                            if (d0 >= 0 != d1 >= 0) { double f = d0 / (d0 - d1); next.Add(p0.Select((x, j) => x + (p1[j] - x) * f).ToArray()); }
+                        }
+                        poly = next;
+                    }
+                    if (poly.Count < 3) continue;
+                    int first = geo.Positions.Count;
+                    foreach (var q in poly)
+                    {
+                        // (Four millimetres off the glass, on the outer side.)
+                        double nl = Math.Sqrt(q[3] * q[3] + q[4] * q[4] + q[5] * q[5]), off = nl > 1e-6 ? 0.004 / nl : 0;
+                        if (q[4] * (front ? 1 : -1) < 0) off = -off;
+                        geo.Positions.Add(new Point3D(q[0] + q[3] * off, q[1] + q[4] * off, q[2] + q[5] * off));
+                        geo.Normals.Add(new Vector3D(q[3], q[4], q[5]) * (off < 0 ? -1 : 1));
+                        geo.TextureCoordinates.Add(new Point(q[6], q[7]));
+                    }
+                    for (int i = 1; i + 1 < poly.Count; i++) { geo.TriangleIndices.Add(first); geo.TriangleIndices.Add(first + i); geo.TriangleIndices.Add(first + i + 1); }
+                }
+            }
+            if (geo.TriangleIndices.Count == 0) return null;
+            StickerMetres = metres / Math.Max(1, counted);
+            // (WPF stretches a brush over the coordinates' own box: the strip's four corners are always in it.)
+            foreach (var q in new[] { new Point(0, 0), new Point(1, 0), new Point(1, 1), new Point(0, 1) }) { geo.Positions.Add(geo.Positions[0]); geo.Normals.Add(geo.Normals[0]); geo.TextureCoordinates.Add(q); }
+            return geo;
+        }
+
         Model3DGroup group;
         CarMesh carMesh;
         GeometryModel3D glassSticker;
@@ -199,6 +307,9 @@ namespace ManualVI
         {
             if (glassSticker != null) { group.Children.Remove(glassSticker); glassSticker = null; }
             if (bmp == null || carMesh == null) return false;
+            StickerMetres = 0;
+            var exact = OnPane(front);
+            if (exact != null) { Stick(exact, bmp); return true; }
             float dir = front ? 1 : -1, midX = (carMesh.Lo[0] + carMesh.Hi[0]) / 2, midY = (carMesh.Lo[1] + carMesh.Hi[1]) / 2;
             // The window's points: glass that faces along the car (either winding), on that half of it.
             var pts = new List<float[]>();
@@ -244,9 +355,9 @@ namespace ManualVI
             }
             double ca = m[0, 3] / m[0, 0], cb = m[1, 3] / m[1, 1], cc = m[2, 3] / m[2, 2];
             double lean = Math.Sqrt(1 + cb * cb), tall = (z1 - z0) * lean;
-            double wide = 0.72 * (x1 - x0), high = wide / 4;
+            double wide = Math.Min(0.42, 0.72 * (x1 - x0)), high = wide / 4;
             if (high > 0.42 * tall) { high = 0.42 * tall; wide = high * 4; }
-            double dz = high / lean, top = front ? z1 - 0.12 * (z1 - z0) : (z0 + z1) / 2 + dz / 2, xm = (x0 + x1) / 2;
+            double dz = high / lean, top = z1 - 0.03, xm = (x0 + x1) / 2;
 
             const int nx_ = 16, nz_ = 4;
             var geo = new MeshGeometry3D();
@@ -266,6 +377,12 @@ namespace ManualVI
                     int a = j * (nx_ + 1) + i, b = a + 1, c = a + nx_ + 1, d = c + 1;
                     foreach (int k in new[] { a, c, b, b, c, d }) geo.TriangleIndices.Add(k);
                 }
+            Stick(geo, bmp);
+            return true;
+        }
+
+        void Stick(MeshGeometry3D geo, System.Drawing.Bitmap bmp)
+        {
             BitmapSource src;
             using (var ms = new System.IO.MemoryStream())
             {
@@ -277,11 +394,12 @@ namespace ManualVI
                 src = img;
             }
             var mat = new MaterialGroup();
-            mat.Children.Add(new DiffuseMaterial(new ImageBrush(src) { Stretch = Stretch.Fill }));
-            mat.Children.Add(new EmissiveMaterial(new ImageBrush(src) { Stretch = Stretch.Fill, Opacity = 0.55 }));
+            var brush = new ImageBrush(src) { Stretch = Stretch.Fill };
+            RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
+            mat.Children.Add(new DiffuseMaterial(brush));
+            mat.Children.Add(new EmissiveMaterial(new ImageBrush(src) { Stretch = Stretch.Fill, Opacity = 0.35 }));
             glassSticker = new GeometryModel3D(geo, mat) { BackMaterial = mat };
             group.Children.Add(glassSticker);
-            return true;
         }
 
         static MeshGeometry3D Geometry(CarPart p)
@@ -433,9 +551,40 @@ namespace ManualVI
                 d.Positions.Add(new Point3D(xr, w[1] + rr * Math.Cos(a), w[2] + rr * Math.Sin(a))); d.Normals.Add(new Vector3D(side * 0.8, 0.6 * Math.Cos(a), 0.6 * Math.Sin(a)));
             }
             for (int i = 0; i < n; i++) { d.TriangleIndices.Add(c0); d.TriangleIndices.Add(c0 + 1 + i); d.TriangleIndices.Add(c0 + 2 + i); }
-            t.Freeze(); d.Freeze();
+            // On the dark dish an alloy rim: its lip, ten spokes and the hub. (The car's wheels are chosen in the garage: this one only stands for them.)
+            var al = new MeshGeometry3D();
+            Action<double, double, double, double, double, double> bar = (a0, w0, r0, a1, w1, r1) =>
+            {
+                // (a spoke from the hub, half width w0, to the lip, half width w1: its face and its two flanks)
+                int at = al.Positions.Count;
+                foreach (double deep in new[] { 0.0, 0.028 })
+                    foreach (int e in new[] { 0, 1 })
+                        foreach (int s in new[] { -1, 1 })
+                        {
+                            double a = e == 0 ? a0 : a1, rad = e == 0 ? r0 : r1, wide = e == 0 ? w0 : w1, x = xr + side * ((e == 0 ? -0.004 : 0.006) - deep);
+                            al.Positions.Add(new Point3D(x, w[1] + rad * Math.Cos(a) - s * wide * Math.Sin(a), w[2] + rad * Math.Sin(a) + s * wide * Math.Cos(a)));
+                            al.Normals.Add(new Vector3D(side, -s * 0.35 * Math.Sin(a), s * 0.35 * Math.Cos(a)));
+                        }
+                foreach (int k in new[] { 0, 1, 2, 1, 3, 2, 0, 2, 4, 2, 6, 4, 1, 5, 3, 3, 5, 7 }) al.TriangleIndices.Add(at + k);
+            };
+            for (int i = 0; i < 5; i++)
+                foreach (double off in new[] { -0.17, 0.17 }) { double a = Math.PI / 2 + i * 2 * Math.PI / 5; bar(a + off * 0.8, 0.013, rr * 0.2, a + off, 0.017, rr * 0.97); }
+            foreach (var ring in new[] { new[] { rr * 0.93, rr * 1.03, 0.008 }, new[] { 0.0, rr * 0.24, 0.0 } })
+            {
+                int at = al.Positions.Count;
+                for (int i = 0; i <= n; i++)
+                    foreach (double q in new[] { ring[0], ring[1] })
+                    {
+                        double a = i * 2 * Math.PI / n;
+                        al.Positions.Add(new Point3D(xr + side * ring[2], w[1] + q * Math.Cos(a), w[2] + q * Math.Sin(a))); al.Normals.Add(new Vector3D(side, (q == ring[1] ? 0.5 : -0.2) * Math.Cos(a), (q == ring[1] ? 0.5 : -0.2) * Math.Sin(a)));
+                    }
+                for (int i = 0; i < n; i++) foreach (int k in new[] { 0, 1, 2, 1, 3, 2 }) al.TriangleIndices.Add(at + i * 2 + k);
+            }
+            t.Freeze(); d.Freeze(); al.Freeze();
+            var dish = new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(38, 40, 44)));
             all.Children.Add(new GeometryModel3D(t, tyre) { BackMaterial = tyre });
-            all.Children.Add(new GeometryModel3D(d, rim) { BackMaterial = rim });
+            all.Children.Add(new GeometryModel3D(d, dish) { BackMaterial = dish });
+            all.Children.Add(new GeometryModel3D(al, rim) { BackMaterial = rim });
         }
 
         // ---- The livery's picture ------------------------------------------------------------------------

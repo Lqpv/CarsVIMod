@@ -414,6 +414,7 @@ unsafe extern "C" fn on_native_pre(regs: *mut Regs) {
         let (handler, args, _, argc, _) = native_slots(regs);
         super::susp::native_pre(handler, args, argc);
         super::stickers::native_pre(handler, args, argc);
+        super::livery::native_pre(handler, args, argc);
     }
     inject_pre(regs);
     if MOVING.load(Relaxed) == 0 { return; }

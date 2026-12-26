@@ -15,7 +15,7 @@ namespace Czft
         static readonly Regex Exact = new Regex(@"^((headlight|taillight|brakelight|reversinglight)_[lr]|indicator_[lr][fr])$");
 
         /// <summary>a lamp's word and nothing more, its cover's too</summary>
-        public static readonly Regex Word = new Regex(@"^((headlight|taillight|brakelight|reversinglight)_[lr]|brakelight_m|indicator_[lr][frm]|foglight_[lr][fr])(_glass)?$");
+        public static readonly Regex Word = new Regex(@"^((headlight|taillight|brakelight|reversinglight)_[lr]|brakelight_m|(taillight|reversinglight)_m1?|indicator_[lr][frm]|indicator_[lr]r1|foglight_[lr][fr])(_glass)?$");
 
         public static string Head(Piece p) { string n = p.Name ?? ""; int d = n.IndexOf('.'); return d < 0 ? n : n.Substring(0, d); }
 

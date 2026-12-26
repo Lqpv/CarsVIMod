@@ -53,7 +53,8 @@ namespace Czft
     class ScratchSkeleton
     {
         static readonly string[] Lamps = { "headlight_l", "headlight_r", "taillight_l", "taillight_r", "brakelight_l", "brakelight_r", "brakelight_m", "reversinglight_l", "reversinglight_r",
-            "indicator_lf", "indicator_rf", "indicator_lr", "indicator_rr", "indicator_lm", "indicator_rm", "drlight_lf", "drlight_rf", "foglight_lf", "foglight_rf", "foglight_lr", "foglight_rr", "platelight" };
+            "indicator_lf", "indicator_rf", "indicator_lr", "indicator_rr", "indicator_lm", "indicator_rm", "drlight_lf", "drlight_rf", "foglight_lf", "foglight_rf", "foglight_lr", "foglight_rr", "platelight",
+            "taillight_m", "taillight_m1", "reversinglight_m", "reversinglight_m1", "indicator_lr1", "indicator_rr1" };      // (the halves on the boot lid: LampSeam.cs)
         const double Share = 0.95;                              // "every stock car has it"
         static readonly string[] Steer = { "steer_parent", "steer_reach_mover", "steer_rake_mover", "steeringcolumn", "steeringwheel" };
         static readonly string[] Doors = { "dside_f", "pside_f", "dside_r", "pside_r" };
@@ -522,7 +523,13 @@ namespace Czft
                     }
                     else if (n == "boot")                       // a lid that reaches the roof's height is a tailgate hinged at its top; a low one at its front edge
                     {
-                        if (h[2] > lo[2] + 0.8 * (hi[2] - lo[2]))
+                        if (Math.Abs(c[0]) > 0.3 * (h[0] - l[0]) && h[2] - l[2] > 0.5)      // one leaf of a pair, on one side of the car: hinged at its outer edge
+                        {
+                            bool left = c[0] < 0; double y = double.MaxValue; foreach (Piece p in ps) for (int i = 0; i < p.P.Length; i += 3) if ((left ? p.P[i] < l[0] + 0.05 : p.P[i] > h[0] - 0.05) && p.P[i + 1] < y) y = p.P[i + 1];
+                            c = new[] { left ? l[0] + 0.01 : h[0] - 0.01, y + 0.02, (l[2] + h[2]) / 2 };
+                            Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "the rear door opens to the side: hinged at {0:0.00} {1:0.00}", c[0], c[1]));
+                        }
+                        else if (h[2] > lo[2] + 0.8 * (hi[2] - lo[2]))
                         {
                             double y = double.MinValue; foreach (Piece p in ps) for (int i = 0; i < p.P.Length; i += 3) if (p.P[i + 2] > h[2] - 0.1 && p.P[i + 1] > y) y = p.P[i + 1];
                             c = new[] { 0.0, y, h[2] };

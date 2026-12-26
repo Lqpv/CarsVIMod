@@ -600,13 +600,14 @@ namespace Czft
         static double[] ExhaustExtra = new double[3];
         // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
         // installed again. A car with a lower number, or none, was made the old way.
-        internal const int MakeNow = 3;
+        internal const int MakeNow = 4;
 
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {
             var sb = new StringBuilder();
             try { sb.Append("source=" + Str(ReadJson(Path.Combine(work, "probe_result.json")), "source") + "\r\n"); } catch { }
-            sb.Append("car=" + carName + "\r\nbuild=" + MakeNow + "\r\n");
+            sb.Append("car=" + carName + "\r\nbuild=" + MakeNow + "\r\n"); if (OwnSheet.Made) sb.Append("sheet=1\r\n");
+            if (GarageZones.Looks.Count > 0) sb.Append("looks=" + string.Join(",", GarageZones.Looks.OrderBy(k => k.Key).Select(k => k.Key.ToString("x") + ":" + k.Value)) + "\r\n");      // (for the livery page's view)
             if (job.ContainsKey("flip") && (bool)job["flip"]) sb.Append("flip=1\r\n");
             if (job.ContainsKey("size")) sb.Append("size=" + ((int)Math.Round(Num(job["size"]) * 100)).ToString() + "\r\n");
             if (job.ContainsKey("detail") && Num(job["detail"]) < 0.995) sb.Append("detail=" + ((int)Math.Round(Num(job["detail"]) * 100)).ToString() + "\r\n");
@@ -1656,6 +1657,14 @@ namespace Czft
                     foreach (var q in lamp) for (int i = 0; i < q.Verts; i++) { a = Math.Min(a, Math.Abs(q.P[i * 3])); b = Math.Max(b, Math.Abs(q.P[i * 3])); }
                     if (b - a < 0.12) continue;
                     double edge = b - share * (b - a);
+                    // (a lamp drawn in two, one half on the boot lid and one on the wing, is parted where its glasses meet)
+                    var covers = atFront ? new List<Piece>() : pieces.Where(q => q.Role == "lens" && q.Verts > 0 && (q.Name ?? "").StartsWith(from + side + ".")).ToList(); double seam = -1;
+                    foreach (Piece q in covers) { double near = 1e9; for (int i = 0; i < q.Verts; i++) near = Math.Min(near, Math.Abs(q.P[i * 3])); if (near > a + 0.25 * (b - a) && near < b - 0.15 * (b - a) && (seam < 0 || Math.Abs(near - edge) < Math.Abs(seam - edge))) seam = near; }
+                    if (seam > 0)
+                    {
+                        edge = seam;
+                        foreach (Piece q in covers) { double m = 0; for (int i = 0; i < q.Verts; i++) m += Math.Abs(q.P[i * 3]) / q.Verts; if (m > seam) q.Name = "indicator_" + side + end + ".@cover." + (q.Name ?? "").Substring(from.Length + 2).Replace("@cover.", ""); }
+                    }
                     string bone = "indicator_" + side + end;
                     foreach (var q in lamp)
                     {
@@ -1725,6 +1734,7 @@ namespace Czft
             return res;
         }
 
+        public static Piece PickX(Piece p, Func<double, bool> take) { return Pick(p, take); }
         static Piece Pick(Piece p, Func<double, bool> take)
         {
             var map = new Dictionary<int, int>(); var T = new List<int>();
@@ -2112,8 +2122,11 @@ namespace Czft
                     }
                 }
             }
+            // (a cabin part its maker named by the game's own word is that part: only what has no such name is told by shape)
+            bool told = pieces.Any(p => p.Rigid != null && Array.IndexOf(CabinNames, p.Rigid.Replace("bone:", "")) >= 0);
             if (seat != null)
             {
+                if (!told) foreach (var p in pieces.Where(q => q.Verts >= 3 && q.Role != "wheel" && q.Role != "drop")) { string c = CabinNames.FirstOrDefault(n => Said(p.Name, n)); if (c != null) tag(p, c); }
                 var named = new Box3(); foreach (var p in pieces.Where(q => q.Rigid == "bone:steeringwheel")) { named.Add(box[p].Lo[0], box[p].Lo[1], box[p].Lo[2]); named.Add(box[p].Hi[0], box[p].Hi[1], box[p].Hi[2]); }
                 if (named.Count > 0 && named.Lo[0] > 0.1)
                 {
@@ -2121,7 +2134,7 @@ namespace Czft
                     foreach (var p in pieces) { var b = new Box3(); for (int i = 0; i + 2 < p.P.Length; i += 3) b.Add(p.P[i], p.P[i + 1], p.P[i + 2]); box[p] = b; }
                 }
             }
-            if (seat != null && !pieces.Any(p => p.Rigid != null && Array.IndexOf(CabinNames, p.Rigid.Replace("bone:", "")) >= 0)) Cabin(pieces, box, seat, tag);
+            if (seat != null && !told) Cabin(pieces, box, seat, tag);
             string file = Path.Combine(work, "names.txt");
             if (File.Exists(file))
             {
@@ -2209,13 +2222,15 @@ namespace Czft
         // The cabin's parts, told by shape and place around the driver's seat of the game car (the model stands with
         // its own front seats there). The steering wheel: a ring of 32 to 44 cm in front of the driver, leaning back,
         // and what sits within it (spokes, hub, badge, buttons). A front seat: the upholstery within the seat's room.
+        static bool Said(string name, string word) { return (name ?? "").StartsWith(word, StringComparison.OrdinalIgnoreCase) && (name.Length == word.Length || !char.IsLetter(name[word.Length])); }
         static void Cabin(List<Piece> pieces, Dictionary<Piece, Box3> box, double[] seat, Action<Piece, string> tag)
         {
             Func<Piece, bool> free = p => p.Rigid == null && p.Verts >= 3 && p.Role != "paint" && p.Role != "paintdoor" && p.Role != "glass" && p.Role != "wheel"
                 && p.Role != "drop" && p.Role != "lens" && p.Role != "emissive" && Lamps.BoneOf(p) == null;
-            PanelCut.Wheel(pieces, box, seat);
-            double rimR, rimTilt; double[] rimC; Piece rim = Rim(pieces.Where(free), box, seat, out rimR, out rimTilt, out rimC);
-            if (rim == null)
+            Func<string, bool> has = n => pieces.Any(p => p.Rigid == "bone:" + n);
+            if (!has("steeringwheel")) PanelCut.Wheel(pieces, box, seat);
+            double rimR = 0, rimTilt = 0; double[] rimC = null; bool drawn = has("steeringwheel"); Piece rim = drawn ? null : Rim(pieces.Where(free), box, seat, out rimR, out rimTilt, out rimC);
+            if (rim == null && !drawn)
             {
                 // none on the left: a car driven from the right has it there, and its cabin is turned over
                 var across = new[] { -seat[0], seat[1], seat[2] }; PanelCut.Wheel(pieces, box, across); rim = Rim(pieces.Where(free), box, across, out rimR, out rimTilt, out rimC);
@@ -2250,8 +2265,8 @@ namespace Czft
             }
             // the gear lever: the small leather thing that stands highest on the console between the seats, and
             // what stands with it (its boot, its plate)
-            Piece knob = null;
-            foreach (var p in pieces.Where(q => free(q) && (q.Role == "interior" || q.Role == "seats") && q.Verts >= 60))
+            Piece knob = null; bool lever = has("shifter_head");
+            foreach (var p in pieces.Where(q => !lever && free(q) && (q.Role == "interior" || q.Role == "seats") && q.Verts >= 60))
             {
                 Box3 b = box[p];
                 double cx = (b.Lo[0] + b.Hi[0]) / 2, cy = (b.Lo[1] + b.Hi[1]) / 2;
@@ -2274,7 +2289,7 @@ namespace Czft
             // the front seats
             for (int side = 0; side < 2; side++)
             {
-                double sx = side == 0 ? seat[0] : -seat[0];
+                double sx = side == 0 ? seat[0] : -seat[0]; if (has(side == 0 ? "seat_base_lf" : "seat_base_rf")) continue;
                 var mine = new List<Piece>(); var all = new Box3();
                 foreach (var p in pieces.Where(q => free(q) && q.Role == "seats"))
                 {

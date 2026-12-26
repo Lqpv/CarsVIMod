@@ -423,7 +423,19 @@ unsafe extern "C" fn on_register(regs: *mut Regs) {
         let of: unsafe extern "C" fn(u64, u32) -> u64 = std::mem::transmute((b + COLLECTION_OF) as usize);
         of(collections, handle)
     };
-    if !pointer_ok(collection) || collection == raw {
+    if !pointer_ok(collection) {
+        return;
+    }
+    if collection == raw {
+        // SAFETY: the loose streamer, checked above, and its own name methods, as the registration calls them.
+        unsafe {
+            let methods = *(raw as *const u64) as usize;
+            let name: unsafe extern "C" fn(u64, u32) -> u64 = std::mem::transmute(*((methods + NAME) as *const usize));
+            let name32: unsafe extern "C" fn(u64, u32) -> u32 = std::mem::transmute(*((methods + NAME - 8) as *const usize));
+            if let Some(index) = addon::beside(b, raw, handle & 0xFFFF, name32(raw, handle), name(raw, handle)) {
+                r.rdx = u64::from(index);
+            }
+        }
         return;
     }
     // SAFETY: a collection's method table and two of its methods, as the registration calls them.

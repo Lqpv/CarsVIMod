@@ -340,6 +340,56 @@ namespace Czft
             }
             return give.ToArray();
         }
+        // The game's shared brake sets shine on the tail lamps of the body or on brake lamps of their own, none on both a wing's lamp
+        // and the lid's. A car with a lamp on each gets a set of its own: the one it lists, with the same rows again for the lid's
+        // bones. `shared`: the game's record of its shared sets, which also has the two structures a car's own record lacks.
+        const uint SetObject = 0x865400aa, SetRow = 0xba860a07, Brakes = 0x3bfdca20;
+        public static byte[] BrakeOnLid(byte[] image, byte[] shared, string car)
+        {
+            var r = new CarRecord(image); var g = new CarRecord(shared); Shape s;
+            if (!g.Shapes.TryGetValue(SetObject, out s) || s.Size != 0x28 || !g.Shapes.TryGetValue(SetRow, out s) || s.Size != 0x40 || !r.Shapes.ContainsKey(PartObject)) return image;
+            var from = new Dictionary<uint, KeyValuePair<byte[], int>>();
+            foreach (var k in new[] { g, r }) foreach (int at in k.ElementsOf(SetObject)) if (BitConverter.ToUInt32(k.Image, at + 0x10) == Brakes) from[BitConverter.ToUInt32(k.Image, at + 8)] = new KeyValuePair<byte[], int>(k.Image, at);
+            int place = -1; uint most = 0;
+            foreach (int at in r.ElementsOf(PartObject))
+            { int first; List<uint> names = r.Names(at + 0x10, out first); if (names.Count <= most) continue; int i = names.FindIndex(from.ContainsKey); if (i >= 0) { most = (uint)names.Count; place = first + i * 4; } }
+            if (place < 0) return image;
+            // the rows
+            var had = from[BitConverter.ToUInt32(image, place)]; CarRecord of = had.Key == image ? r : g; int n = BitConverter.ToInt32(had.Key, had.Value + 0x18); ulong p = BitConverter.ToUInt64(had.Key, had.Value + 0x20);
+            int start = (int)of.Blocks[(int)(p & 0xFFFFF) - 1].At + (int)(p >> 20); var rows = new List<byte[]>();
+            for (int i = 0; i < n; i++) { var row = new byte[64]; Buffer.BlockCopy(had.Key, start + i * 64, row, 0, 64); rows.Add(row); }
+            foreach (string[] w in new[] { new[] { "taillight_l", "brakelight_l", "taillight_m" }, new[] { "taillight_r", "brakelight_r", "taillight_m1" } })
+            {
+                byte[] like = rows.FirstOrDefault(x => BitConverter.ToUInt32(x, 4) == Gta5.Joaat(w[0])), own = like ?? rows.FirstOrDefault(x => BitConverter.ToUInt32(x, 4) == Gta5.Joaat(w[1])); if (own == null) return image;
+                foreach (string bone in like == null ? new[] { w[0], w[2] } : new[] { w[2] }) { var row = (byte[])own.Clone(); BitConverter.GetBytes(Gta5.Joaat(bone)).CopyTo(row, 4); rows.Add(row); }
+            }
+            // the car's list of its objects, one longer
+            int root = (int)r.Blocks[r.root].At, count = BitConverter.ToInt32(image, root + 0x28); ulong lp = BitConverter.ToUInt64(image, root + 0x30); int lb = (int)(lp & 0xFFFFF) - 1;
+            if (count <= 0 || lb < 0 || lb >= r.Blocks.Count || r.Blocks[lb].Type != 7) return image;
+            int blocks = r.Blocks.Count, kinds = BitConverter.ToUInt16(image, 0x48); var m = new MemoryStream(); m.Write(image, 0, image.Length); Action even = () => { while (m.Length % 16 != 0) m.WriteByte(0); }; even();
+            uint name = Gta5.Joaat(car + "_brake_on_lid");
+            long rowsAt = m.Length; foreach (byte[] row in rows) m.Write(row, 0, 64);
+            long setAt = m.Length; var set = new byte[0x28]; BitConverter.GetBytes(name).CopyTo(set, 8); BitConverter.GetBytes(Brakes).CopyTo(set, 0x10); BitConverter.GetBytes(rows.Count).CopyTo(set, 0x18); BitConverter.GetBytes(rows.Count).CopyTo(set, 0x1c); BitConverter.GetBytes((ulong)(blocks + 1)).CopyTo(set, 0x20);
+            m.Write(set, 0, set.Length); even();
+            long listAt = m.Length; m.Write(image, (int)r.Blocks[lb].At + (int)(lp >> 20), count * 8); m.Write(BitConverter.GetBytes((ulong)(blocks + 2)), 0, 8); even();
+            // the structures the record lacks, with their fields
+            var more = new List<byte[]>(); int theirs = g.At(BitConverter.ToInt64(shared, 0x28), BitConverter.ToUInt16(shared, 0x48) * 32);
+            for (int i = 0; i < BitConverter.ToUInt16(shared, 0x48); i++)
+            {
+                uint kind = BitConverter.ToUInt32(shared, theirs + i * 32); if ((kind != SetObject && kind != SetRow) || r.Shapes.ContainsKey(kind)) continue;
+                var row = new byte[32]; Buffer.BlockCopy(shared, theirs + i * 32, row, 0, 32); int fields = BitConverter.ToUInt16(row, 30) * 16, fa = g.At(BitConverter.ToInt64(row, 16), fields);
+                BitConverter.GetBytes(m.Length + Base).CopyTo(row, 16); m.Write(shared, fa, fields); more.Add(row);
+            }
+            even(); long kindsAt = m.Length; m.Write(image, r.At(BitConverter.ToInt64(image, 0x28), kinds * 32), kinds * 32); foreach (byte[] row in more) m.Write(row, 0, 32);
+            long table = m.Length; m.Write(image, r.At(BitConverter.ToInt64(image, 0x38), blocks * 16), blocks * 16);
+            foreach (var b in new[] { new { K = SetRow, S = rows.Count * 64, A = rowsAt }, new { K = SetObject, S = 0x28, A = setAt }, new { K = 7u, S = (count + 1) * 8, A = listAt } })
+            { m.Write(BitConverter.GetBytes(b.K), 0, 4); m.Write(BitConverter.GetBytes(b.S), 0, 4); m.Write(BitConverter.GetBytes(b.A + Base), 0, 8); }
+            byte[] res = m.ToArray();
+            BitConverter.GetBytes(kindsAt + Base).CopyTo(res, 0x28); BitConverter.GetBytes((ushort)(kinds + more.Count)).CopyTo(res, 0x48); BitConverter.GetBytes(table + Base).CopyTo(res, 0x38); BitConverter.GetBytes((ushort)(blocks + 3)).CopyTo(res, 0x4c);
+            BitConverter.GetBytes(count + 1).CopyTo(res, root + 0x28); BitConverter.GetBytes(count + 1).CopyTo(res, root + 0x2c); BitConverter.GetBytes((ulong)(blocks + 3)).CopyTo(res, root + 0x30);
+            BitConverter.GetBytes(name).CopyTo(res, place);
+            new CarRecord(res).Objects(); return res;
+        }
         public static byte[] WithLights(byte[] image, params uint[] sets)
         {
             var r = new CarRecord(image); Shape s; int best = -1; uint most = 0;

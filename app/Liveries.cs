@@ -37,6 +37,9 @@ namespace ManualVI
         public string Title, Model, Donor;
         // For a new car of Czft's: the game car's own livery item (the picture is shared with it).
         public uint Shared;
+        // Its livery lies on a sheet of its own shape, and its look has a name of its own (made since build 4): it wears a
+        // picture of its own, whatever other cars are made on the same game car.
+        public bool Own;
 
         public string Shown { get { return Title ?? Name.Substring(0, 1) + Name.Substring(1).ToLowerInvariant().Replace('_', ' '); } }
         // Its picture in the game's files is the kind the app can read (the smaller of the two kinds).
@@ -285,6 +288,7 @@ namespace ManualVI
 
         public static void Scan(List<string> modsDirs)
         {
+            Rescue();
             var sb = new StringBuilder();
             try
             {
@@ -326,11 +330,12 @@ namespace ManualVI
                         string txt = Path.Combine(dir, "car.txt");
                         string[] models = Directory.GetFiles(dir, "*_hi.zft");
                         if (!File.Exists(txt) || models.Length == 0) continue;
-                        string donor = null, title = null;
+                        string donor = null, title = null; bool own = false;
                         foreach (string raw in File.ReadAllLines(txt, Encoding.UTF8))
                         {
                             if (raw.StartsWith("donor=")) donor = raw.Substring(6).Trim();
                             else if (raw.StartsWith("title=")) title = raw.Substring(6).Trim();
+                            else if (raw.Trim() == "sheet=1") own = true;
                         }
                         string folder = Path.GetFileName(dir);
                         if (string.IsNullOrEmpty(title)) title = folder;
@@ -342,7 +347,8 @@ namespace ManualVI
                         // (Czft gives each of a new car's own things a name of its own: the car's name, a line, and
                         // the game car's name for the thing as eight hex digits.)
                         mine.Add(new LiveryCar { Name = id.ToString(), Title = title, Model = models[0], Donor = g.Name, Mod = Joaat(folder.ToLowerInvariant() + "_" + g.Mod.ToString("x8")), Shared = g.Mod, File = g.File, Offset = g.Offset, Packed = g.Packed,
-                            Size = g.Size, Place = g.Place, Look = g.Look, Picture = g.Picture, Mask = g.Mask });
+                            Size = g.Size, Place = g.Place, Own = own && g.Look != 0,
+                            Look = own && g.Look != 0 ? Joaat(folder.ToLowerInvariant() + "_" + g.Look.ToString("x8")) : g.Look, Picture = g.Picture, Mask = g.Mask });
                     }
                 }
                 catch { }
@@ -359,13 +365,45 @@ namespace ManualVI
         }
 
         // The game's picture a car's livery replaces (a Czft car's is its game car's).
-        static uint PictureOf(LiveryCar c) { return c.Shared != 0 ? c.Shared : c.Mod; }
+        static uint PictureOf(LiveryCar c) { return c.Shared != 0 && !c.Own ? c.Shared : c.Mod; }
+        // The look of a game car's own livery (0: it has none the app knows).
+        public static uint LookOf(string donor) { foreach (var line in LookTable) { var w = line.Split(' '); if (w[0] == donor.ToUpperInvariant()) return Convert.ToUInt32(w[1], 16); } return 0; }
 
         // The lists again, when the cars found have changed (a list written before that names things differently).
-        public static void Rewrite() { try { if (Directory.Exists(CacheDir)) WriteList(); } catch { } }
+        public static void Rewrite()
+        {
+            try
+            {
+                if (!Directory.Exists(CacheDir)) return;
+                // (A car installed again has its livery on a sheet of its own now: its picture goes as it was drawn.)
+                foreach (var c in Cars.Where(c => c.Own && Has(c)).ToList())
+                {
+                    if (File.Exists(OwnMarkOf(c)) && new FileInfo(OwnMarkOf(c)).Length == 1 || !File.Exists(OwnMarkOf(c))) continue;
+                    using (var was = new Bitmap(new MemoryStream(File.ReadAllBytes(PngOf(c))))) Save(c, was, File.Exists(ClearMarkOf(c)), null);
+                }
+                WriteList();
+            }
+            catch { }
+        }
 
         // The cars whose picture the game gets: one for each livery of the game (a Czft car and its game car share
         // one, and so do two Czft cars on the same game car): the one saved last.
+        // Pictures saved by versions that left them under their passing name (<car>.png.tmp): given their own.
+        static void Rescue()
+        {
+            try
+            {
+                if (!Directory.Exists(Dir)) return;
+                foreach (string f in Directory.GetFiles(Dir, "*.png.tmp"))
+                {
+                    string png = f.Substring(0, f.Length - 4);
+                    if (File.Exists(png)) continue;
+                    try { using (var b = Image.FromFile(f)) if (b.Width != S || b.Height != S) continue; File.Move(f, png); } catch { }
+                }
+            }
+            catch { }
+        }
+
         static List<LiveryCar> Active()
         {
             var res = new List<LiveryCar>();
@@ -537,7 +575,18 @@ namespace ManualVI
         // The texture's second mip (at 0x30000: 256 x 256 blocks, two tiles a row) as a picture.
         static Bitmap Decode(byte[] tex)
         {
+            int W; var px = Pixels(tex, out W);
+            var bmp = new Bitmap(W, W, PixelFormat.Format32bppArgb);
+            var data = bmp.LockBits(new Rectangle(0, 0, W, W), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            Marshal.Copy(px, 0, data.Scan0, px.Length);
+            bmp.UnlockBits(data);
+            return bmp;
+        }
+
+        public static int[] Pixels(byte[] tex, out int side)
+        {
             const int N = 256, W = N * 4;
+            side = W;
             var px = new int[W * W];
             var c = new int[4];
             for (int by = 0; by < N; by++)
@@ -551,11 +600,7 @@ namespace ManualVI
                     uint bits = BitConverter.ToUInt32(tex, o + 4);
                     for (int i = 0; i < 16; i++) px[(by * 4 + i / 4) * W + bx * 4 + i % 4] = c[bits >> (2 * i) & 3];
                 }
-            var bmp = new Bitmap(W, W, PixelFormat.Format32bppArgb);
-            var data = bmp.LockBits(new Rectangle(0, 0, W, W), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-            Marshal.Copy(px, 0, data.Scan0, px.Length);
-            bmp.UnlockBits(data);
-            return bmp;
+            return px;
         }
 
         // Keeps `full` (2048 x 2048) as the car's livery. Returns null, or what went wrong. clear: the sheet's
@@ -579,7 +624,8 @@ namespace ManualVI
                     string png = PngOf(car), tmpPng = png + ".tmp";
                     b.Save(tmpPng, ImageFormat.Png);
                     if (File.Exists(png)) File.Delete(png);
-                    if (game != null) File.WriteAllBytes(OwnMarkOf(car), new byte[0]);
+                    File.Move(tmpPng, png);
+                    if (game != null || car.Own) File.WriteAllBytes(OwnMarkOf(car), new byte[car.Own ? 1 : 0]);
                     else if (File.Exists(OwnMarkOf(car))) File.Delete(OwnMarkOf(car));
                     if (game != null)
                         using (var g = Graphics.FromImage(b))
@@ -637,16 +683,24 @@ namespace ManualVI
         // The mod's list: a line for each piece of each car that has a picture of the user's.
         static void WriteList()
         {
-            var sb = new StringBuilder();
-            foreach (var car in Active())
+            var sb = new StringBuilder(); var masks = new StringBuilder(); var active = Active(); var free = Free(active);
+            foreach (var car in active)
             {
+                // A car with a look of its own: the place of its picture is lent by another car's, as the masks' are.
+                var from = car;
+                if (car.Own)
+                {
+                    if (free.Count == 0) continue;
+                    from = free[0]; free.RemoveAt(0);
+                    masks.AppendFormat("{0} pic {1:x8} {2:x16} {3:x16}\n", car.Name, car.Look, car.Picture, from.Picture);
+                }
                 // (A Czft car's lines twice: under its own name for the item, and under its game car's, which shows
                 // the same picture.)
                 foreach (uint key in car.Shared != 0 ? new[] { car.Mod, car.Shared } : new[] { car.Mod })
-                    for (int i = 0; i < car.Offset.Length; i++)
-                        sb.AppendFormat("{0} {1:x8} {2:x} {3:x} {4:x} {5}\n", car.Name, key, car.Offset[i], car.Packed[i], car.Size[i], car.Place[i]);
+                    for (int i = 0; i < from.Offset.Length; i++)
+                        sb.AppendFormat("{0} {1:x8} {2:x} {3:x} {4:x} {5}\n", car.Name, key, from.Offset[i], from.Packed[i], from.Size[i], from.Place[i]);
             }
-            WriteMasks();
+            WriteMasks(masks, active, free);
             string file = Path.Combine(CacheDir, "list.txt"), tmp = file + ".tmp";
             File.WriteAllText(tmp, sb.ToString(), new UTF8Encoding(false));
             if (File.Exists(file)) File.Delete(file);
@@ -657,11 +711,9 @@ namespace ManualVI
         // places needs a mask: a texture as large as the picture, whose place in the game's files is lent by the
         // picture of another car's "Mystery Paint Job" - a car without a livery of the user's, taken from the
         // end of the list. (That one item of that other car then shows the mask instead of its own picture.)
-        static void WriteMasks()
+        static List<LiveryCar> Free(List<LiveryCar> active) { return Cars.Where(c => c.Picture != 0 && c.Small && c.Donor == null && !active.Exists(a => PictureOf(a) == PictureOf(c))).Reverse().ToList(); }
+        static void WriteMasks(StringBuilder sb, List<LiveryCar> active, List<LiveryCar> free)
         {
-            var sb = new StringBuilder();
-            var active = Active();
-            var free = Cars.Where(c => c.Picture != 0 && c.Small && c.Donor == null && !active.Exists(a => PictureOf(a) == PictureOf(c))).Reverse().ToList();
             foreach (var car in active)
             {
                 if (car.Look == 0 || free.Count == 0) continue;

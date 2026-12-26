@@ -379,11 +379,14 @@ namespace Czft
                 uint car = BitConverter.ToUInt32(newShort, 0);
                 foreach (uint h in main.OwnNames(car).Concat(lights.OwnNames(car)))
                     if (!renamed.ContainsKey(h)) renamed[h] = Gta5.Joaat(name + "_" + h.ToString("x8"));
+                // (the look of its own livery too: with the game car's, all the cars made on one game car would share one picture)
+                uint look = ManualVI.Liveries.LookOf(donor); if (look != 0 && !renamed.ContainsKey(look)) renamed[look] = Gta5.Joaat(name + "_" + look.ToString("x8"));
                 if (renamed.Count == 0) throw new Failure(Two.T("سجل سيارة اللعبة ", "The record of the game car ") + donor + Two.T(" مو مثل المعروف (ما فيه أسماء): ما تنفع كأساس لسيارة جديدة", " is not as expected (no names): it cannot be the base of a new car"));
                 for (int r = 0; r < Records.Length; r++)
                 {
                     var rec = new CarRecord(data[r]); rec.Rename(renamed); rec.SettleMaps();
                     byte[] wide = r == 0 ? CarRecord.StylesWithBodyBumpers(CarRecord.WithLights(data[r], CarRecord.MissingLights(data[r], Lamps.Plan == null || Lamps.Plan.Model == null ? null : Lamps.Plan.Model.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key)))) : data[r];
+                    if (r == 0 && LampSeam.Brake) wide = CarRecord.BrakeOnLid(wide, Record(game, dataDir, SharedLights, true, "lights"), name);
                     if (wide.Length != data[r].Length) CarRecord.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), wide);
                     else Zft.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), data[r], rsc[r]);
                 }
@@ -397,6 +400,7 @@ namespace Czft
                 v => { RpfEntry e = v.Find(donor + "/" + Records[0]); return e != null && e.Rsc != null ? e : null; }, Records[0]);
         }
 
+        const ulong SharedLights = 0xf7117741e5cb4d2e;        // the light sets all cars share
         // A record of the vehicle records archive by its name hash.
         static byte[] Record(string game, string dataDir, ulong name, bool resource, string what)
         {
@@ -501,6 +505,50 @@ namespace Czft
             return res;
         }
 
+        // Another mod with cars of its own (Vehicle Workshop, Meerab cars...) has its own copy of the game's one record of all cars and
+        // of its handling table, and only one copy of each is in the game. So beside our own tables we keep ones made of that mod's
+        // file with our cars added (with-merged.zmt, with-vehiclehandling.zmt); with.txt marks the files they were made of.
+        // The mod (addon.rs) takes them only when the other mod's are there, and the same as marked.
+        const string WithNote = "with.txt";
+        static string OtherRecord(string modsDir)
+        {
+            string dir = Path.Combine(modsDir, "stream");
+            if (!Directory.Exists(dir)) return null;
+            return Directory.GetFiles(dir, "lights_and_vehicleinfo.zmt", SearchOption.AllDirectories).OrderBy(f => f.ToLowerInvariant(), StringComparer.Ordinal).FirstOrDefault();
+        }
+        static string OtherHandling(string modsDir)
+        {
+            string f = Path.Combine(modsDir, "platform", "data", "vehiclehandling.zmt");
+            return File.Exists(f) ? f : null;
+        }
+
+        static readonly Dictionary<string, string> marks = new Dictionary<string, string>();
+        static string Mark(byte[] d)
+        {
+            ulong h = 0xcbf29ce484222325UL;
+            for (int i = 0; i + 8 <= d.Length; i += 8) { h = unchecked((h ^ BitConverter.ToUInt64(d, i)) * 0x100000001b3UL); h = h << 23 | h >> 41; }
+            return d.Length + "|" + h.ToString("x16");
+        }
+        static string Mark(string file)
+        {
+            var i = new FileInfo(file);
+            string key = file + "|" + i.Length + "|" + i.LastWriteTimeUtc.Ticks, mark;
+            lock (marks) if (marks.TryGetValue(key, out mark)) return mark;
+            mark = Mark(File.ReadAllBytes(file));
+            lock (marks) marks[key] = mark;
+            return mark;
+        }
+
+        // What with.txt must say for the other mods' files there now.
+        static List<string> With(string modsDir)
+        {
+            var res = new List<string>();
+            string r = OtherRecord(modsDir), h = OtherHandling(modsDir);
+            if (r != null) res.Add("merged=" + Mark(r));
+            if (h != null) res.Add("vehiclehandling=" + Mark(h));
+            return res;
+        }
+
         public static Trouble Check(string modsDir)
         {
             string root = Path.Combine(modsDir, "CarsVIMod", "cars", Folder);
@@ -526,6 +574,10 @@ namespace Czft
                     t.Tables = cars.Any(c => !Holds(list, BitConverter.GetBytes(Gta5.Joaat(c.Name))))
                         || File.GetLastWriteTimeUtc(Path.Combine(root, "merged.zmt")) < File.GetLastWriteTimeUtc(Path.Combine(root, "vehiclelist.zmt")).AddSeconds(-2);
                 }
+                // another mod's cars came, changed or went since the tables were made
+                string note = Path.Combine(root, WithNote);
+                try { if (!t.Tables) t.Tables = !With(modsDir).SequenceEqual(File.Exists(note) ? File.ReadAllLines(note).Where(l => l != "" && l[0] != '#') : new string[0]); }
+                catch (IOException) { }
             }
             return t.Tables || t.Broken.Count > 0 ? t : null;
         }
@@ -603,6 +655,28 @@ namespace Czft
             return res.OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
         }
 
+        // A handling table, and a record of all cars, with the new cars added.
+        static byte[] HandlingWith(byte[] from, List<NewCarInfo> cars)
+        {
+            var table = new Psin(from);
+            foreach (var c in cars)
+            {
+                table.AddHandling(Gta5.Joaat(c.Donor), Gta5.Joaat(c.Name));
+                string motor;
+                if (c.Made.TryGetValue("motor", out motor) && motor != "" && motor != c.Donor && table.HasHandling(Gta5.Joaat(motor)))
+                    table.EngineOf(Gta5.Joaat(c.Name), Gta5.Joaat(motor));
+            }
+            return table.Build();
+        }
+        static byte[] RecordWith(byte[] from, List<NewCarInfo> cars)
+        {
+            var all = new CarRecord(from);
+            foreach (var c in cars)
+                foreach (string record in new[] { "vehicleinfo", "lights" })
+                    all.Add(new CarRecord(CarRecord.ReadLoose(Path.Combine(c.Dir, record + ".zmt"))));
+            return all.Build();
+        }
+
         // The tables, the list and the one record for the new cars now in a mods folder, from the game's own; none
         // left when no car is.
         public static void Tables(string game, string dataDir, string modsDir)
@@ -610,18 +684,11 @@ namespace Czft
             string root = Path.Combine(modsDir, "CarsVIMod", "cars", Folder);
             var cars = List(modsDir);
             var want = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-            byte[] merged = null;
+            byte[] merged = null, beside = null;
+            var with = new List<string>();
             if (cars.Count > 0)
             {
-                var table = new Psin(Handling(game, dataDir));
-                foreach (var c in cars)
-                {
-                    table.AddHandling(Gta5.Joaat(c.Donor), Gta5.Joaat(c.Name));
-                    string motor;
-                    if (c.Made.TryGetValue("motor", out motor) && motor != "" && motor != c.Donor && table.HasHandling(Gta5.Joaat(motor)))
-                        table.EngineOf(Gta5.Joaat(c.Name), Gta5.Joaat(motor));
-                }
-                want["vehiclehandling.zmt"] = table.Build();
+                want["vehiclehandling.zmt"] = HandlingWith(Handling(game, dataDir), cars);
                 foreach (var g in cars.GroupBy(c => c.Group))
                 {
                     var map = new Psin(GroupMap(game, dataDir, g.Key));
@@ -636,11 +703,13 @@ namespace Czft
                 var list = new Psin(Record(game, dataDir, CarList, false, Two.T("قائمة سيارات اللعبة", "the game's car list")));
                 foreach (var c in cars) ListCar(list, c.Name);
                 want["vehiclelist.zmt"] = list.Build();
-                var all = new CarRecord(Record(game, dataDir, AllCars, true, Two.T("سجل سيارات اللعبة", "the game's car record")));
-                foreach (var c in cars)
-                    foreach (string record in new[] { "vehicleinfo", "lights" })
-                        all.Add(new CarRecord(CarRecord.ReadLoose(Path.Combine(c.Dir, record + ".zmt"))));
-                merged = all.Build();
+                merged = RecordWith(Record(game, dataDir, AllCars, true, Two.T("سجل سيارات اللعبة", "the game's car record")), cars);
+                // the same two on top of another mod's (one that cannot be read is left out: the new cars then stay out of the game
+                // while that mod's is in it, and nothing else changes)
+                string r = OtherRecord(modsDir), h = OtherHandling(modsDir);
+                if (h != null) try { want["with-vehiclehandling.zmt"] = HandlingWith(File.ReadAllBytes(h), cars); } catch (Exception e) { with.Add("# vehiclehandling: " + e.Message); }
+                if (r != null) try { beside = RecordWith(CarRecord.ReadLoose(r), cars); } catch (Exception e) { with.Add("# merged: " + e.Message); }
+                with.InsertRange(0, With(modsDir));
             }
             if (!Directory.Exists(root)) return;
             // All of them written first, and only then put in place together: the game must never read half a table, nor
@@ -651,6 +720,13 @@ namespace Czft
                 CarRecord.WriteLoose(Path.Combine(root, "merged.zmt.tmp"), merged);
                 want["merged.zmt"] = null;
             }
+            if (beside != null)
+            {
+                CarRecord.WriteLoose(Path.Combine(root, "with-merged.zmt.tmp"), beside);
+                want["with-merged.zmt"] = null;
+            }
+            string note = Path.Combine(root, WithNote);
+            if (File.Exists(note)) File.Delete(note);
             string names = Path.Combine(root, TableNames);
             if (File.Exists(names)) File.Delete(names);
             foreach (string k in want.Keys)
@@ -661,6 +737,7 @@ namespace Czft
             }
             foreach (string f in Directory.GetFiles(root, "*.zmt"))
                 if (!want.ContainsKey(Path.GetFileName(f))) File.Delete(f);
+            if (with.Count > 0) File.WriteAllLines(note, with.ToArray(), new UTF8Encoding(false));
             if (cars.Count > 0) File.WriteAllLines(names, cars.Select(c => c.Name).ToArray(), new UTF8Encoding(false));
             if (cars.Count == 0 && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
         }

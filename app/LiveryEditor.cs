@@ -396,7 +396,7 @@ namespace ManualVI
             ProLayout();
 
             LoadGuide();
-            if (car.Model != null && File.Exists(Liveries.PngOf(car)) && !File.Exists(Liveries.OwnMarkOf(car)))
+            if (car.Model != null && !car.Own && File.Exists(Liveries.PngOf(car)) && !File.Exists(Liveries.OwnMarkOf(car)))
             {
                 // A Czft car's livery saved on the game's sheet, before its own sheet came: carried over as the background.
                 try
@@ -415,6 +415,9 @@ namespace ManualVI
             }
             Say(L("في القراج: تجميل ← إبداعات ويلي ← «My Livery» (تلبيستي). التغيير يبان بعد تشغيل اللعبة من جديد.",
                   "In the garage: Cosmetics > Willie's Creations > \"My Livery\". A change shows after the game is started again."));
+            if (car.Donor != null && !car.Own)
+                Say(L("هالسيارة مركّبة بطريقة قديمة: أعد تركيبها من «سياراتي» عشان تنضبط التلبيسة والملصقات عليها.",
+                      "This car was installed the old way: install it again from \"My cars\" so liveries and stickers fit it."));
             SetPaint(gamePaint);
             Sync();
             noModelText = L("جاري تحميل مجسم السيارة...", "Loading the car's body...");
@@ -1901,9 +1904,12 @@ namespace ManualVI
             int side_ = glassBmp == null ? 0 : glassFront ? 1 : 2;
             if (side_ != 0 && side_ != glassSeen)
             {
-                scene.Yaw = glassFront ? (ar ? 338 : 22) : (ar ? 202 : 158); scene.Pitch = 12; scene.Zoom = 1; scene.PanX = scene.PanY = 0; scene.Aim();
+                scene.Yaw = glassFront ? (ar ? 350 : 10) : (ar ? 190 : 170); scene.Pitch = 13; scene.Zoom = 2.1; scene.PanX = 0; scene.PanY = 0.42; scene.Aim();
                 if (!on) Say(L("ما لقيت هالزجاج في مجسم السيارة، فالملصق يبان في الجنب بس.", "This glass was not found on the car's model: the sticker shows at the side only."));
             }
+            if (on && side_ != 0 && scene.StickerMetres > 0)
+                Say(string.Format(L("مقاس الملصق على زجاج هالسيارة في اللعبة: {0} × {1} سم، والمعاينة بنفس المقاس والمكان.", "The sticker on this car's glass in the game: {0} x {1} cm. The view shows the same size and place."),
+                    Math.Round(scene.StickerMetres * 100), Math.Round(scene.StickerMetres * 25)));
             glassSeen = side_;
         }
     }

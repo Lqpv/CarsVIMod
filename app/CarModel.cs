@@ -25,6 +25,12 @@ namespace ManualVI
         // each triangle whether it is an inner face, whether it is torn on the game's sheet, and whether it may be.
         public float[] G;
         public bool[] Inner, Rip, Doubt;
+        // What it is made of, on a car made from its own files (T is then its place on the car's picture sheet when it shows one).
+        public const int Plain = 0, Bare = 1, Pictured = 2, Leather = 3, Seat = 4, Thread = 5, Chrome = 6, Metal = 7, Black = 8, Red = 9, Amber = 10, Clear = 11, Mirror = 12;
+        public int Shade;
+        // Glass: the window stickers' own place of each point (2 numbers; the game's own coordinates), and the pane: 1 the
+        // windscreen's outer side, 2 the rear window's, 0 any other.
+        public float[] S; public byte[] Pane;
     }
 
     class CarMesh
@@ -35,6 +41,10 @@ namespace ManualVI
         // A model of Czft's: its places on the sheet were taken from the game car's surface, corner by corner,
         // so some triangles are torn between two pieces of the sheet.
         public bool Laid;
+        // A car whose file holds its own livery sheet (OwnSheet.cs): the places on the sheet are read from the file, as the
+        // game reads them. Pictures: the car's picture sheet, blue-green-red-alpha, a square of this side.
+        public bool Own;
+        public int[] Pictures; public int PictureSide;
 
         // The car's body from the game's files; null and the reason when it cannot be read.
         public static CarMesh Load(LiveryCar car, string game, out string error)
@@ -53,6 +63,11 @@ namespace ManualVI
                         Buffer.BlockCopy(file, 16, body, 0, body.Length);
                         if (size > 0 && size <= body.Length)
                         {
+                            if (car.Own)
+                            {
+                                var file2 = Fragment.Read(body, size, Finishes(Path.Combine(Path.GetDirectoryName(car.Model), "car.txt")));
+                                if (file2.Parts.Count > 0) { file2.Own = true; CarPlan.Hide(file2); file2.ReadPictures(car.Model); return file2; }
+                            }
                             var own = Fragment.Read(body, size);
                             if (own.Parts.Count > 0) { own.Tidy(); own.Laid = true; CarPlan.Unfold(own); return own; }
                         }
@@ -73,6 +88,49 @@ namespace ManualVI
                 return mesh;
             }
             catch (Exception ex) { error = ex.Message; return null; }
+        }
+
+        // What the car's numbered parts are finished in (car.txt, "looks=45:Chrome,5e:Black"): the shade of each number.
+        static Dictionary<int, int> Finishes(string txt)
+        {
+            var res = new Dictionary<int, int>();
+            try
+            {
+                foreach (string raw in File.ReadAllLines(txt, Encoding.UTF8))
+                {
+                    if (!raw.StartsWith("looks=")) continue;
+                    foreach (string one in raw.Substring(6).Split(','))
+                    {
+                        var two = one.Split(':'); int n;
+                        if (two.Length != 2 || !int.TryParse(two[0].Trim(), System.Globalization.NumberStyles.HexNumber, null, out n)) continue;
+                        string l = two[1].Trim();
+                        res[n] = l == "Chrome" ? CarPart.Chrome : l == "Metal" ? CarPart.Metal : l == "Black" ? CarPart.Black : CarPart.Bare;
+                    }
+                }
+            }
+            catch { }
+            return res;
+        }
+
+        // The car's own pictures (<car>.ctex beside the model): the 1024 step of the sheet, as the game keeps it.
+        void ReadPictures(string model)
+        {
+            try
+            {
+                string f = model.Substring(0, model.Length - "_hi.zft".Length) + ".ctex";
+                if (!File.Exists(f)) return;
+                byte[] d = File.ReadAllBytes(f);
+                if (d.Length < 16 || BitConverter.ToInt32(d, 0) != 0x58545A43) return;
+                int count = BitConverter.ToInt32(d, 8), at = 12; if (count != 1) return;
+                int len = BitConverter.ToInt32(d, at + 8), size = BitConverter.ToInt32(d, at + 12);
+                foreach (int skip in new[] { d.Length - Liveries.TexSize })
+                {
+                    if (skip < 16 || size != Liveries.TexSize && len != Liveries.TexSize) return;
+                    var tex = new byte[Liveries.TexSize]; Buffer.BlockCopy(d, skip, tex, 0, tex.Length);
+                    Pictures = Liveries.Pixels(tex, out PictureSide);
+                }
+            }
+            catch { Pictures = null; }
         }
 
         public int LooseTriangles;
@@ -245,6 +303,7 @@ namespace ManualVI
             var at = new List<int>();
             var hidden = new List<bool>();
             var places = new Dictionary<long, int>();
+            bool byPlace = mesh.Laid || mesh.Own;
             foreach (var part in mesh.Parts)
             {
                 if (part.Kind != CarPart.Body || part.Loose) continue;
@@ -257,7 +316,7 @@ namespace ManualVI
                     float on = (ub - ua) * (vc - va) - (uc - ua) * (vb - va);
                     if (on > -1e-9f && on < 1e-9f) continue;
                     // (An inner face stays in the count, unseen: the side it shares with an outer face is no edge.)
-                    hidden.Add(mesh.Laid && part.Inner != null && part.Inner[t / 3]);
+                    hidden.Add(part.Inner != null && part.Inner[t / 3]);
                     float x1 = P[b * 3] - P[a * 3], y1 = P[b * 3 + 1] - P[a * 3 + 1], z1 = P[b * 3 + 2] - P[a * 3 + 2];
                     float x2 = P[c * 3] - P[a * 3], y2 = P[c * 3 + 1] - P[a * 3 + 1], z2 = P[c * 3 + 2] - P[a * 3 + 2];
                     float nx = y1 * z2 - z1 * y2, ny = z1 * x2 - x1 * z2, nz = x1 * y2 - y1 * x2;
@@ -266,7 +325,7 @@ namespace ManualVI
                     // (Turned the way the sheet sees it: a mirrored piece of the sheet has its corners the other way round.)
                     float turn = on < 0 ? -1 : 1;
                     uv.AddRange(new[] { ua, va, ub, vb, uc, vc });
-                    if (mesh.Laid) foreach (int v in new[] { a, b, c }) at.Add(Place(places, P[v * 3], P[v * 3 + 1], P[v * 3 + 2]));
+                    if (byPlace) foreach (int v in new[] { a, b, c }) at.Add(Place(places, P[v * 3], P[v * 3 + 1], P[v * 3 + 2]));
                     face.AddRange(new[] { nx / len, ny / len, nz / len, len / 2 * turn, (P[a * 3] + P[b * 3] + P[c * 3]) / 3, (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 });
                 }
             }
@@ -280,7 +339,7 @@ namespace ManualVI
                 for (int e = 0; e < 3; e++)
                 {
                     float u0 = uv[t * 6 + e * 2], v0 = uv[t * 6 + e * 2 + 1], u1 = uv[t * 6 + (e + 1) % 3 * 2], v1 = uv[t * 6 + (e + 1) % 3 * 2 + 1];
-                    long p0 = mesh.Laid ? at[t * 3 + e] : Spot(u0, v0), p1 = mesh.Laid ? at[t * 3 + (e + 1) % 3] : Spot(u1, v1);
+                    long p0 = byPlace ? at[t * 3 + e] : Spot(u0, v0), p1 = byPlace ? at[t * 3 + (e + 1) % 3] : Spot(u1, v1);
                     if (p0 == p1) continue;
                     long key = p0 < p1 ? p0 << 28 | p1 : p1 << 28 | p0;
                     Side s;
@@ -290,7 +349,7 @@ namespace ManualVI
                     if (s.Hidden) { s.Hidden = false; s.Tri = t; s.U0 = u0; s.V0 = v0; s.U1 = u1; s.V1 = v1; continue; }
                     int o = s.Tri;
                     if (face[t * 7] * face[o * 7] + face[t * 7 + 1] * face[o * 7 + 1] + face[t * 7 + 2] * face[o * 7 + 2] < Fold) s.Folded = true;
-                    if (mesh.Laid)
+                    if (byPlace)
                     {
                         // Neighbours on the car that sit apart on the sheet: the side is an edge of both pieces.
                         float near = 0.004f;
@@ -441,6 +500,18 @@ namespace ManualVI
                 }
             }
             return res;
+        }
+
+        // Marks the inner faces of a car with its own sheet: what more of the body lies over is left out of the plan.
+        public static void Hide(CarMesh mesh)
+        {
+            float sign; bool[] covered = Cover(mesh, out sign); int seq = 0;
+            foreach (var part in mesh.Parts)
+            {
+                if (part.Kind != CarPart.Body || part.Loose) continue;
+                part.Inner = new bool[part.I.Length / 3];
+                for (int t = 0; t < part.Inner.Length; t++, seq++) part.Inner[t] = seq < covered.Length && covered[seq];
+            }
         }
 
         // Where a ray meets a triangle (its distance; -1: it does not).
@@ -978,7 +1049,8 @@ namespace ManualVI
 
         static void Need(bool ok, string what) { if (!ok) throw new InvalidDataException("model: " + what); }
 
-        public static CarMesh Read(byte[] data, int virt)
+        // own: a car made from its own files, with the finishes of its numbered parts; null: a game car's file.
+        public static CarMesh Read(byte[] data, int virt, Dictionary<int, int> own = null)
         {
             var r = new Res { D = data, Virt = virt };
             var mesh = new CarMesh();
@@ -992,6 +1064,7 @@ namespace ManualVI
             var trim = new Builder(CarPart.Trim);
             var glass = new Builder(CarPart.Glass);
             var lamp = new Builder(CarPart.Lamp);
+            var shades = new Dictionary<int, Builder>();
             for (int i = 0; i < models; i++)
             {
                 int m = r.Ptr(mp + i * 8);
@@ -1003,10 +1076,11 @@ namespace ManualVI
                     if (g < 0) continue;
                     uint hash = 0;
                     if (sp >= 0 && sh >= 0) { int s = r.Ptr(sp + r.U16(sh + k * 2) * 8); if (s >= 0) hash = r.U32(s); }
-                    try { Geometry(r, g, hash, body, trim, glass, lamp); } catch (InvalidDataException) { }
+                    if (hash == Wiped) continue;     // (the film the wipers clear lies over the windscreen: rain and dirt show on it, and nothing here)
+                    try { Geometry(r, g, hash, body, trim, glass, lamp, own, shades); } catch (InvalidDataException) { }
                 }
             }
-            foreach (var b in new[] { body, trim, glass, lamp }) b.Finish(mesh);
+            foreach (var b in new[] { body, trim, glass, lamp }.Concat(shades.Values)) b.Finish(mesh);
             foreach (var p in mesh.Parts)
                 for (int i = 0; i < p.P.Length; i++)
                 {
@@ -1021,11 +1095,13 @@ namespace ManualVI
         // Points gathered for one kind of surface; split into pieces of at most 60,000 points.
         class Builder
         {
-            readonly int kind;
+            readonly int kind, shade;
+            readonly List<float> st = new List<float>(); readonly List<byte> pane = new List<byte>();
             List<float> p = new List<float>(), n = new List<float>(), t = new List<float>();
             List<int> ix = new List<int>();
             readonly List<CarPart> done = new List<CarPart>();
-            public Builder(int kind) { this.kind = kind; }
+            public Builder(int kind, int shade = 0) { this.kind = kind; this.shade = shade; }
+            public void Sticker(float u, float v, byte at) { st.Add(u); st.Add(v); pane.Add(at); }
 
             public int Count { get { return p.Count / 3; } }
             public int Add(float x, float y, float z, float nx, float ny, float nz, float u, float v)
@@ -1036,15 +1112,15 @@ namespace ManualVI
             public void Tri(int a, int b, int c) { ix.Add(a); ix.Add(b); ix.Add(c); }
             public void Cut()
             {
-                if (ix.Count > 0) done.Add(new CarPart { Kind = kind, P = p.ToArray(), N = n.ToArray(), T = t.ToArray(), I = ix.ToArray() });
-                p = new List<float>(); n = new List<float>(); t = new List<float>(); ix = new List<int>();
+                if (ix.Count > 0) done.Add(new CarPart { Kind = kind, Shade = shade, S = st.Count > 0 ? st.ToArray() : null, Pane = pane.Count > 0 ? pane.ToArray() : null, P = p.ToArray(), N = n.ToArray(), T = t.ToArray(), I = ix.ToArray() });
+                p = new List<float>(); n = new List<float>(); t = new List<float>(); ix = new List<int>(); st.Clear(); pane.Clear();
             }
             public void Finish(CarMesh m) { Cut(); m.Parts.AddRange(done); }
         }
 
         static readonly int[][] Axes = { new[] { 2, 1, 0 }, new[] { 2, 0, 1 }, new[] { 0, 1, 2 } };
 
-        static void Geometry(Res r, int o, uint hash, Builder body, Builder trim, Builder glass, Builder lamp)
+        static void Geometry(Res r, int o, uint hash, Builder body, Builder trim, Builder glass, Builder lamp, Dictionary<int, int> own, Dictionary<int, Builder> shades)
         {
             byte[] d = r.D;
             int vb = r.Ptr(o + 8);
@@ -1118,6 +1194,19 @@ namespace ManualVI
                 else Buffer.BlockCopy(d, vdata + off[30], uv, 0, count * 8);
             }
 
+            float[] stick = null, pic = null;
+            if (hash == Glass && fmt[31] != 0 && size[31] == 4)
+            {
+                stick = new float[count * 2];
+                for (int i = 0; i < count * 2; i++) stick[i] = BitConverter.ToInt16(d, vdata + off[31] + i * 2) / 8192f;
+            }
+            if (own != null && fmt[28] != 0 && size[28] == 4 && (hash == Pictured || hash == LampInner))
+            {
+                pic = new float[count * 2];
+                for (int i = 0; i < count * 2; i++) pic[i] = BitConverter.ToInt16(d, vdata + off[28] + i * 2) / 8192f;
+            }
+            bool words = fmt[24] != 0 && size[24] == 4, words2 = fmt[25] != 0 && size[25] == 4;
+
             // Triangles: meshlets of up to 128 points, each triangle three 7-bit numbers into its meshlet's list.
             int ml = r.Ptr(o + 0x40), mlBuf = ml >= 0 ? r.Ptr(ml) : -1, md = mlBuf >= 0 ? r.Ptr(mlBuf + 0x18) : -1;
             Need(md >= 0, "no triangles");
@@ -1135,6 +1224,7 @@ namespace ManualVI
             var inPlain = new Dictionary<int, int>();
             if (body.Count + count > 60000) body.Cut();
             if (plain.Count + count > 60000) plain.Cut();
+            var parts = new Dictionary<int, Dictionary<int, int>>();     // (an own car's: the points taken so far, by shade)
             var v = new int[3];
             for (int i = 0; i < ntri; i++)
             {
@@ -1153,6 +1243,18 @@ namespace ManualVI
                 bool wears = mayWear && Wears(uv, v[0], v[1], v[2]);
                 var into = wears ? body : plain;
                 var seen = wears ? inBody : inPlain;
+                if (own != null && !wears && plain != glass)
+                {
+                    int shade = Shade(hash, words ? r.U32(vdata + off[24] + v[0] * 4) : 0, words2 ? r.U32(vdata + off[25] + v[0] * 4) : 0, own);
+                    int key = shade * 4 + (plain == lamp ? 1 : 0);
+                    if (!parts.TryGetValue(key, out seen))
+                    {
+                        if (!shades.TryGetValue(key, out into)) shades[key] = into = new Builder(plain == lamp ? CarPart.Lamp : CarPart.Trim, shade);
+                        if (into.Count + count > 60000) into.Cut();
+                        parts[key] = seen = new Dictionary<int, int>();
+                    }
+                    into = shades[key];
+                }
                 for (int c = 0; c < 3; c++)
                 {
                     int have;
@@ -1161,13 +1263,38 @@ namespace ManualVI
                         int q = v[c];
                         have = into.Add(px[q * 3], px[q * 3 + 1], px[q * 3 + 2],
                             nx != null ? nx[q * 3] : 0, nx != null ? nx[q * 3 + 1] : 0, nx != null ? nx[q * 3 + 2] : 1,
-                            wears ? uv[q * 2] : 0, wears ? uv[q * 2 + 1] : 0);
+                            wears ? uv[q * 2] : pic != null ? pic[q * 2] : 13 / 8192f, wears ? uv[q * 2 + 1] : pic != null ? pic[q * 2 + 1] : 8169 / 8192f);
+                        if (into == glass)
+                        {
+                            // (The glass's number tells the pane, and its next word's last byte the side: OwnSheet.cs.)
+                            uint a = words ? r.U32(vdata + off[24] + q * 4) & 255 : 0, side = words2 ? r.U32(vdata + off[25] + q * 4) >> 24 : 1;
+                            byte at = stick == null || side != 0 ? (byte)0 : a == 0x5d || a == 0x5e ? (byte)1 : a == 0x61 || a == 0x62 ? (byte)2 : (byte)0;
+                            glass.Sticker(stick != null ? stick[q * 2] : 0, stick != null ? stick[q * 2 + 1] : 0, at);
+                        }
                         seen[q] = have;
                     }
                     v[c] = have;
                 }
                 into.Tri(v[0], v[1], v[2]);
             }
+        }
+
+        const uint Pictured = 0x412da645, Stitch = 0x469ebe36, Wiped = 0xbd71bdbf;
+
+        // What a face that wears no livery is made of (ScratchCar.Fill writes these words).
+        static int Shade(uint hash, uint a, uint b, Dictionary<int, int> finish)
+        {
+            if (hash == Pictured || hash == LampInner) return CarPart.Pictured;
+            if (hash == Stitch) return CarPart.Thread;
+            if (hash == Lens) { uint c = b & 255; return c == 0x0e ? CarPart.Red : c == 0x0a ? CarPart.Amber : CarPart.Clear; }
+            if (hash == Glow) return CarPart.Clear;
+            if (b == 0x3f808000) return (a >> 24) == 0x2a || (a >> 24) == 0x37 ? CarPart.Black : CarPart.Leather;
+            int n = (int)(a >> 24), l;
+            if (n == 0x22) return CarPart.Mirror;
+            if (finish.TryGetValue(n, out l)) return l;
+            if (n == 0x46 || n == 0x48) return finish.TryGetValue(n - 1, out l) ? l : CarPart.Bare;
+            if (n >= 0x4b && n <= 0x4d && finish.TryGetValue(0x4a, out l)) return l;
+            return n == 0x5e || n == 0x39 ? CarPart.Black : n == 0x5f || n == 0x78 || n == 0x0c || n == 0x11 ? CarPart.Chrome : CarPart.Bare;
         }
 
         // A triangle wears the livery when its three corners lie on the sheet and span some of it.

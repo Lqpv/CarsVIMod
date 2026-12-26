@@ -65,6 +65,19 @@ namespace CarsVI
 
         public static string Dll { get { return Path.Combine(Package ?? Path.Combine(AppDir, "package"), DllName); } }
 
+        // The version written beside the mod in a mods folder ("?": none).
+        static string InstalledIn(string own)
+        {
+            try { foreach (string l in File.ReadAllLines(Path.Combine(own, "installed.txt"))) if (l.StartsWith("Version:")) return l.Substring(8).Trim(); } catch { }
+            return "?";
+        }
+
+        static bool Older(string a, string b)
+        {
+            System.Version x, y;
+            return System.Version.TryParse(a, out x) && System.Version.TryParse(b, out y) && x < y;
+        }
+
         // The whole mod into a mods folder (when it is not the same one already), and what the two older mods
         // left there out of the way: their cars move to the new place, their files go.
         public static void Put(string mods)
@@ -77,6 +90,8 @@ namespace CarsVI
             if (Directory.Exists(oldCars) && !Directory.Exists(cars)) Directory.Move(oldCars, cars);
             Directory.CreateDirectory(cars);
             bool same = File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(dll));
+            // (An older copy of the program never puts its older mod over a newer one.)
+            if (!same && File.Exists(target) && Older(VersionOf(package), InstalledIn(own))) return;
             if (!same) File.Copy(dll, target, true);
             string from = Path.Combine(package, Folder);
             if (Directory.Exists(from))

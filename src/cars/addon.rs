@@ -67,6 +67,8 @@ struct Found {
     maps: HashMap<u64, (u8, CString)>,
     /// The handling table's path without its extension.
     handling: CString,
+    /// The one record of all cars for the case that another mod's record is the one in the game: that mod's, with our cars added.
+    beside: Option<CString>,
 }
 
 static FOUND: OnceLock<Option<Found>> = OnceLock::new();
@@ -191,6 +193,81 @@ pub fn unknown(car: &str) -> Why {
 static LIST_GIVEN: AtomicBool = AtomicBool::new(false);
 static MERGED_GIVEN: AtomicBool = AtomicBool::new(false);
 
+/// Another mod's file as the program marks it in `with.txt`: its size and a sum of its bytes.
+fn mark(file: &Path) -> Option<String> {
+    let d = std::fs::read(file).ok().filter(|d| !d.is_empty())?;
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for w in d.chunks_exact(8) {
+        h = (h ^ u64::from_le_bytes(w.try_into().unwrap())).wrapping_mul(0x100_0000_01b3).rotate_left(23);
+    }
+    Some(format!("{}|{h:016x}", d.len()))
+}
+
+/// Another mod's record of all cars: the first `lights_and_vehicleinfo.zmt` under `mods\stream` (NewCar.cs, `OtherRecord`, the same).
+fn other_record(mods: &Path) -> Option<std::path::PathBuf> {
+    fn walk(dir: &Path, all: &mut Vec<std::path::PathBuf>) {
+        for path in std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.path()) {
+            if path.is_dir() {
+                walk(&path, all);
+            } else if path.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.eq_ignore_ascii_case("lights_and_vehicleinfo.zmt")) {
+                all.push(path);
+            }
+        }
+    }
+    let mut all = Vec::new();
+    walk(&mods.join("stream"), &mut all);
+    all.into_iter().min_by_key(|p| p.to_string_lossy().to_ascii_lowercase())
+}
+
+/// The table made of another mod's file and our cars (`with-<name>.zmt`), if it was made of that file as it is now.
+fn made_with(dir: &Path, name: &str, other: Option<&Path>, cars: &[u64], short: bool) -> Option<std::path::PathBuf> {
+    let other = other.filter(|o| o.is_file())?;
+    let notes = std::fs::read_to_string(dir.join("with.txt")).unwrap_or_default();
+    let note = notes.trim_start_matches('\u{feff}').lines().find_map(|l| l.trim().strip_prefix(name)?.strip_prefix('='));
+    let ours = dir.join(format!("with-{name}.zmt"));
+    let fresh = note.is_some() && note.map(str::to_string) == mark(other) && held(&std::fs::read(&ours).unwrap_or_default(), cars, short).into_iter().all(|h| h);
+    log(&format!("new cars: another mod has its own {}: {}", other.display(), if fresh { "ours holds both" } else { "ours was not made with it (open the program: it mends it)" }));
+    fresh.then_some(ours)
+}
+
+static BESIDE: AtomicU64 = AtomicU64::new(u64::MAX);
+static STALE: AtomicBool = AtomicBool::new(false);
+
+/// The loose streamer's own file `name` is being registered: another mod's record of all cars is changed for the one that holds
+/// its cars and ours. `Some` is the streamer's index to register instead.
+///
+/// # Safety
+/// This build's image at `b`, its loose streamer `raw` alive; on the game's registration.
+pub unsafe fn beside(b: u64, raw: u64, index: u32, name32: u32, name: u64) -> Option<u32> {
+    if name != MERGED || !ON.load(Relaxed) {
+        return None;
+    }
+    let Some(path) = FOUND.get()?.as_ref()?.beside.as_ref() else {
+        STALE.store(true, Relaxed);
+        return None;
+    };
+    let mut at = BESIDE.load(Relaxed);
+    if at == u64::from(index) {
+        return None;
+    }
+    if at == u64::MAX {
+        // SAFETY: the streamer's own way to add a file by its path; it takes its own lock.
+        at = u64::from(unsafe {
+            let add: unsafe extern "C" fn(u64, *const u8, u8, u8) -> u32 = std::mem::transmute((b + RAW_ADD) as usize);
+            add(raw, path.as_ptr().cast(), 1, 0xFF) & 0xFFFF
+        });
+        // SAFETY: as above.
+        if at == 0xFFFF || !unsafe { name_swap(b, at as u32, name32, name) } {
+            log("new cars: the record that holds both mods' cars could not be given");
+            return None;
+        }
+        BESIDE.store(at, Relaxed);
+        log(&format!("new cars: beside another mod's cars: {} (index {at})", path.to_string_lossy()));
+    }
+    MERGED_GIVEN.store(true, Relaxed);
+    Some(at as u32)
+}
+
 /// The changed copy of the entry `name` was given to the game.
 pub fn given(name: u64) {
     if name == LIST {
@@ -297,7 +374,7 @@ fn read(dir: &Path) -> Option<Found> {
             }
         }
     }
-    let mut found = Found { cars: Vec::new(), files: Vec::new(), maps: HashMap::new(), handling: CString::default() };
+    let mut found = Found { cars: Vec::new(), files: Vec::new(), maps: HashMap::new(), handling: CString::default(), beside: None };
     let mut used = Vec::new();
     let mut whole = true;
     // Cars the tables were made with (the program writes their names) whose folder is gone.
@@ -345,7 +422,15 @@ fn read(dir: &Path) -> Option<Found> {
             }
         }
     }
-    match c_path(&dir.join("vehiclehandling")) {
+    // Another mod with cars of its own has its own record of all cars and handling table: ours are then the ones made of both.
+    // (the handling table of both does no harm when that mod is off: rows no car asks for)
+    let mods = dir.ancestors().nth(3).unwrap_or(dir);
+    let given = |all: &[u64]| -> Vec<u64> { all.iter().copied().filter(|n| found.cars.iter().any(|c| c.to_str().is_ok_and(|c| name64(c) == *n || u64::from(joaat(c)) == *n))).collect() };
+    let (long, short) = (given(&long), given(&short));
+    let beside = made_with(dir, "merged", other_record(mods).as_deref(), &long, false).and_then(|p| c_path(&p));
+    let handling = made_with(dir, "vehiclehandling", Some(&mods.join("platform").join("data").join("vehiclehandling.zmt")), &short, true);
+    found.beside = beside;
+    match c_path(&handling.map_or_else(|| dir.join("vehiclehandling"), |p| p.with_extension(""))) {
         Some(c) => found.handling = c,
         None => {
             all_off(PATH, "vehiclehandling");
@@ -366,6 +451,15 @@ pub fn map_for(name: u64, ty: u8) -> Option<&'static CString> {
         return None;
     }
     let found = FOUND.get()?.as_ref()?;
+    // The game registers its one record of all cars before its list of cars. The list is here and our record was never
+    // asked for: another mod's stands in its place, without the new cars. A listed car with no record stops the game, so
+    // then no new car is given at all.
+    if name == LIST && !MERGED_GIVEN.load(Relaxed) {
+        ON.store(false, Relaxed);
+        all_off(if STALE.load(Relaxed) { TABLES } else { OTHER }, "");
+        log("new cars: another mod's record of all cars stands in the place of ours (a \"stream\" folder's lights_and_vehicleinfo.zmt?): no new car is given to the game");
+        return None;
+    }
     found.maps.get(&name).filter(|m| m.0 == ty).map(|m| &m.1)
 }
 
@@ -446,6 +540,9 @@ unsafe extern "C" fn on_request(regs: *mut Regs) {
         return;
     }
     let Some(Some(found)) = FOUND.get() else { return };
+    if !any() {
+        return;
+    }
     // SAFETY: the game's own globals and routines of this build, each pointer checked before it is used;
     // called on the game's thread, as the game itself calls them here.
     unsafe {
@@ -496,6 +593,9 @@ unsafe extern "C" fn on_request(regs: *mut Regs) {
 /// The handling table is about to be loaded: from the copy that has the new cars' rows.
 unsafe extern "C" fn on_table(regs: *mut Regs) {
     let Some(Some(found)) = FOUND.get() else { return };
+    if !any() {
+        return;
+    }
     // SAFETY: the trampoline's saved registers; the path is ours and lives as long as the process.
     unsafe { (*regs).rcx = found.handling.as_ptr() as u64 };
     log(&format!("new cars: the handling table is read from {}.zmt", found.handling.to_string_lossy()));

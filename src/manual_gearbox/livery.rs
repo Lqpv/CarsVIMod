@@ -22,6 +22,10 @@
 //! `car look <look key> <stock mask's hash> <lent texture's hash>` and
 //! `car piece <file offset> <compressed bytes> <unpacked bytes> <place in the texture>`
 //!
+//! A car added beside the game's cars has a look of its own, and its picture too is a lent texture's
+//! (`car pic <look key> <stock picture's hash> <lent texture's hash>`): so two cars made on one game car each
+//! wear their own.
+//!
 //! The lent texture is another full-colour picture of the game's (2048x2048 BC1, the same four pieces): its
 //! reads are answered with the mask made from the picture's alpha, and the car's look record is pointed at it
 //! ([`patch`]). The picture's own colours are spread under its clear pixels first, so that its small mips
@@ -60,9 +64,15 @@ struct Car {
 /// only while it has that one) and the lent texture's hash.
 struct Look {
     key: u32,
+    /// Where in the record the hash stands: the mask's or the picture's.
+    field: u64,
     stock: u64,
     lent: u64,
 }
+
+/// A look record's mask and picture (the textures' hashes).
+const MASK_AT: u64 = 0x10;
+const PICTURE_AT: u64 = 0x20;
 
 /// The mask's green and blue, as in the game's stock mask (255, 128, 8): the picture's layer.
 const MASK_GREEN: u8 = 128;
@@ -176,13 +186,19 @@ pub(crate) fn refresh() {
         };
         // A piece is a whole stretch of the texture (the small mips, or one of the three big ones).
         let cut = |tex: &'static [u8], place: i64, size: u64| usize::try_from(place).ok().and_then(|from| tex.get(from..from.checked_add(size as usize)?));
+        // (A car with a look of its own: its picture's place is lent, and its game car keeps its own livery.)
+        let lent_picture = mask_lines
+            .iter()
+            .find(|w| w[0] == name && w[1] == "pic")
+            .and_then(|w| Some(Look { key: hex(w[2])? as u32, field: PICTURE_AT, stock: hex(w[3])?, lent: hex(w[4])? }));
+        let own_key = lines.iter().find(|w| w[0] == name).and_then(|w| hex(w[1])).unwrap_or(0) as u32;
         for w in lines.iter().filter(|w| w[0] == name) {
             let (Some(key), Some(offset), Some(compressed), Some(size), Ok(place)) = (hex(w[1]), hex(w[2]), hex(w[3]), hex(w[4]), w[5].parse::<i64>()) else {
                 continue;
             };
             let Some(bytes) = cut(tex, place, size) else { continue };
             pieces.push(Piece { offset, compressed: compressed as u32, bytes });
-            if !mods.contains(&(key as u32)) {
+            if !mods.contains(&(key as u32)) && (lent_picture.is_none() || !mods.contains(&own_key)) {
                 mods.push(key as u32);
             }
         }
@@ -192,6 +208,7 @@ pub(crate) fn refresh() {
         if own.len() == 2 {
             pairs.push((own[0], own[1]));
         }
+        looks.extend(lent_picture);
         let (Some(mask), Some((key, stock, lent))) = (mask, look) else { continue };
         let before = pieces.len();
         for w in mask_lines.iter().filter(|w| w[0] == name && w[1] == "piece" && w.len() >= 6) {
@@ -203,7 +220,7 @@ pub(crate) fn refresh() {
         }
         // (A mask with a piece missing would leave the lent picture half shown: then the look stays as it is.)
         if pieces.len() - before == 4 {
-            looks.push(Look { key, stock, lent });
+            looks.push(Look { key, field: MASK_AT, stock, lent });
         } else {
             pieces.truncate(before);
             tracing::warn!(car = name, "liveries: the mask's pieces are not four; the picture covers the car");
@@ -323,9 +340,10 @@ unsafe extern "C" fn on_mask(regs: *mut super::hook::Regs) {
     let Some(at) = super::peek::<u64>(entry + 0x10).filter(|&p| super::pointer_ok(p)) else { return };
     let Some(key) = super::peek::<u32>(at + 8) else { return };
     let Ok(looks) = LOOKS.lock() else { return };
-    let Some(l) = looks.iter().find(|l| l.key == key) else { return };
-    if super::peek::<u64>(at + 0x10) == Some(l.stock) && write(at + 0x10, l.lent) {
-        tracing::info!(look = format_args!("{key:08x}"), at = format_args!("{at:#x}"), "liveries: the look takes its mask as it is put on");
+    for l in looks.iter().filter(|l| l.key == key) {
+        if super::peek::<u64>(at + l.field) == Some(l.stock) && write(at + l.field, l.lent) {
+            tracing::info!(look = format_args!("{key:08x}"), field = l.field, at = format_args!("{at:#x}"), "liveries: the look takes its picture as it is put on");
+        }
     }
 }
 
@@ -339,8 +357,8 @@ pub(crate) fn patch() {
     let Ok(looks) = LOOKS.lock() else { return };
     for l in looks.iter() {
         let Some(at) = record(l.key) else { continue };
-        if super::peek::<u64>(at + 0x10) == Some(l.stock) && write(at + 0x10, l.lent) {
-            tracing::info!(look = format_args!("{:08x}", l.key), at = format_args!("{at:#x}"), "liveries: the look takes its mask");
+        if super::peek::<u64>(at + l.field) == Some(l.stock) && write(at + l.field, l.lent) {
+            tracing::info!(look = format_args!("{:08x}", l.key), field = l.field, at = format_args!("{at:#x}"), "liveries: the look takes its picture");
         }
     }
 }
@@ -407,7 +425,7 @@ pub(crate) fn test_patch(on: bool) {
     let Ok(looks) = LOOKS.lock() else { return };
     for l in looks.iter() {
         let by_map = record(l.key);
-        let mask = by_map.and_then(|at| super::peek::<u64>(at + 0x10));
+        let mask = by_map.and_then(|at| super::peek::<u64>(at + l.field));
         let started = std::time::Instant::now();
         let stock = scan(u64::from(l.key), l.stock).map(|a| a - 8);
         let lent = scan(u64::from(l.key), l.lent).map(|a| a - 8);
@@ -443,10 +461,51 @@ const MEMBERS: u32 = 0x4A8_4790;
 /// The added car in the garage: (its own livery item, its game car's).
 static IN_GARAGE: Mutex<Option<(u32, u32)>> = Mutex::new(None);
 
+/// Natives whose third argument is a mod item of the vehicle in the first two: add, remove, installed, parts.
+const OF_VEHICLE: [u32; 4] = [0x4A7_E390, 0x4A8_CF40, 0x4A8_9070, 0x4BF_3E50];
+/// The native that has an item's files ready: the item is its only argument.
+const PRELOAD: u32 = 0x4A8_C600;
+/// The native that tells the item a vehicle has in a slot.
+const IN_SLOT: u32 = 0x4A8_2780;
+
+/// Before a native call of the garage's script: the shop's catalogue knows only the game car's livery item, so
+/// what it puts on an added car (or takes off, or asks after) is that car's own item instead. Without this the
+/// added car wore the game car's picture.
+pub(crate) fn native_pre(handler: u32, args: u64, argc: u32) {
+    let at = if OF_VEHICLE.contains(&handler) && argc >= 3 {
+        args + 16
+    } else if handler == PRELOAD && argc >= 1 {
+        args
+    } else {
+        return;
+    };
+    if args == 0 {
+        return;
+    }
+    let Some((own, game)) = IN_GARAGE.lock().ok().and_then(|g| *g) else { return };
+    if own != game && peek::<u32>(at) == Some(game) {
+        // SAFETY: the script's own argument of this call, a key for a key.
+        unsafe { (at as *mut u32).write_unaligned(own) };
+        if handler == OF_VEHICLE[0] {
+            tracing::info!(own = format_args!("{own:08x}"), "liveries: the garage puts the added car's own livery on");
+        }
+    }
+}
+
 /// After a native call of the garage's script. The menu shows only the items its row names, and an added
 /// car's own livery item is not one of them: while that car is in the garage its item stands in the row's
 /// list where its game car's item is, and any other time the game car's item is back.
 pub(crate) fn native_post(handler: u32, ret: u64, retc: u32) {
+    if handler == IN_SLOT && ret != 0 && retc > 0 {
+        // (Told as the catalogue knows it, so that the item reads as the one on the car.)
+        if let Some((own, game)) = IN_GARAGE.lock().ok().and_then(|g| *g) {
+            if peek::<u32>(ret) == Some(own) {
+                // SAFETY: the native's answer slot, right after the call.
+                unsafe { (ret as *mut u32).write_unaligned(game) };
+            }
+        }
+        return;
+    }
     if handler != MEMBERS || ret == 0 || retc < 2 {
         return;
     }

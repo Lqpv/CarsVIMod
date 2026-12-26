@@ -47,23 +47,23 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.4.0", UpdatesDate = "2026-12-26";
+        public const string UpdatesVersion = "1.5.0", UpdatesDate = "2026-12-27";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "تلبيسة الجيش", "تغطي البدي كامل على أي سيارة تركّبها، مو الأبواب والكبوت بس." },
-                new[] { "خياط الداخلية", "الكراسي والدركسون وبطانة الأبواب صار لها خياط يتغير لونه من القراج." },
-                new[] { "حواف نظيفة", "راحت البقع الغامقة اللي كانت تطلع على أطراف الأبواب والكبوت." },
-                new[] { "الزجاج", "يصحح ترتيب زجاج النوافذ للكسر، ونزوله داخل الباب." },
-                new[] { "الأنوار", "الإشارات الجانبية تنور، والنور الأبيض السادة صار فيه عاكس ولمبة وزجاج." },
-                new[] { "دليل المصمم", "قسم جديد لتجهيز الموديلات الجاهزة، وجدول وش يحتاج كل خيار في القراج." } } },
+                new[] { "مع مودات السيارات الثانية", "سياراتك وسيارات المودات الثانية تشتغل سوا، بدون الكراش اللي كان يصير لما ترسبن سيارة منها." },
+                new[] { "التلبيسات", "تركب صح على السيارات اللي تضيفها، والمعاينة تطابق اللعبة، والمحفوظ ما يضيع." },
+                new[] { "ملصقات الزجاج", "المعاينة بالقياس الحقيقي، وتشتغل على الزجاج الخلفي المقسوم." },
+                new[] { "لمبات باب الشنطة", "تتحرك مع الباب لما ينفتح، والباب اللي يفتح على الجنب يفتح صح." },
+                new[] { "الداخلية", "البرنامج يعتمد أسماء المصمم للدركسون والكراسي والقير بدل ما يخمنها." },
+                new[] { "تقرير المشاكل", "يجمع سجل آخر كراش وسجلات المودات الثانية." } } },
             { "en", new[] {
-                new[] { "Army wrap", "Covers the whole body of any car you install, not just the doors and bonnet." },
-                new[] { "Cabin stitching", "Seats, steering wheel and door cards now have stitching the garage can colour." },
-                new[] { "Clean edges", "The dark blots along door and bonnet edges are gone." },
-                new[] { "Windows", "Puts the window glass in the right order for breaking, and lowers it inside the door." },
-                new[] { "Lamps", "Side repeaters light up, and plain white headlights get a mirror, bulb and glass." },
-                new[] { "Designer's guide", "A new part on preparing ready-made models, and what each garage option needs." } } },
+                new[] { "Beside other car mods", "Your cars and another mod's cars work together, without the crash when one of theirs was spawned." },
+                new[] { "Liveries", "Sit right on the cars you add, the preview matches the game, and saved ones are not lost." },
+                new[] { "Window stickers", "Previewed at their real size, and they work on a split rear window." },
+                new[] { "Boot lamps", "Move with the lid when it opens, and a side-hinged rear door opens the right way." },
+                new[] { "Cabin", "The designer's names for the steering wheel, seats and shifter are used, not guessed." },
+                new[] { "Problem report", "Collects the last crash record and other mods' logs." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -254,7 +254,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.4.0";
+        public const string AppVersion = "1.5.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;

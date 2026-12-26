@@ -78,6 +78,14 @@ namespace Czft
             return p;
         }
 
+        // the seat a designer's own name says: 0 the driver's, 1 the passenger's, 2 the seats behind, 3 none of them, or -1 (told by its place).
+        // (By place alone the front of a second row that stands close behind went with the front seat.)
+        static int Named(string name)
+        {
+            string n = (name ?? "").ToLowerInvariant();
+            return n.StartsWith("seat_base_lf") || n.StartsWith("seat_dside_f") ? 0 : n.StartsWith("seat_base_rf") || n.StartsWith("seat_pside_f") ? 1 : n.StartsWith("seat_rear") || n.StartsWith("seat_third") ? 2 : n.StartsWith("cabin_") ? 3 : -1;
+        }
+
         static bool Cabin(Piece p)
         {
             string r = p.Rigid ?? "";
@@ -226,11 +234,11 @@ namespace Czft
             foreach (Piece p in pieces.ToList())
             {
                 if (!Cabin(p) || p.Role == "decal" && !soft.Contains(look(p))) { if (soft.Contains(look(p)) && (p.Rigid ?? "").Contains("door") && p.Role == "trim") { p.Role = "doorinner"; cabin += p.Tris; } continue; }
-                bool leather = soft.Contains(look(p)); tall = leather ? top : 0.98; int n = p.Tris; var where = new int[n]; var count = new int[4];
+                bool leather = soft.Contains(look(p)); tall = leather ? top : 0.98; int named = Named(p.Name); int n = p.Tris; var where = new int[n]; var count = new int[4];
                 for (int t = 0; t < n; t++)
                 {
                     double x = 0, y = 0, z = 0; for (int c = 0; c < 3; c++) { int v = p.T[t * 3 + c] * 3; x += p.P[v] / 3; y += p.P[v + 1] / 3; z += p.P[v + 2] / 3; }
-                    where[t] = room(x, y, z); count[where[t] < 0 ? 3 : where[t]]++;
+                    where[t] = named == 3 ? -1 : named >= 0 ? named : room(x, y, z); count[where[t] < 0 ? 3 : where[t]]++;
                 }
                 if (!leather && count[0] + count[1] == 0) continue;
                 // (a plain colour the whole car shares is upholstery only where the seats are)

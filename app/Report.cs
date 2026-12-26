@@ -106,16 +106,30 @@ namespace CarsVI
                     // another mod's own record of all the game's cars
                     string stream = Path.Combine(mods, "stream");
                     if (Directory.Exists(stream))
-                        foreach (string f in Directory.GetFiles(stream, "lights_and_vehicleinfo*", SearchOption.AllDirectories)) s.AppendLine("OTHER CAR RECORD: " + f.Substring(mods.Length + 1));
+                        foreach (string f in Directory.GetFiles(stream, "lights_and_vehicleinfo*", SearchOption.AllDirectories)) s.AppendLine("OTHER CAR RECORD: " + f.Substring(mods.Length + 1) + "  " + Size(f) + "  " + File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm"));
+                    string workshop = Path.Combine(stream, "vehicles");
+                    if (Directory.Exists(workshop))
+                        foreach (string d in Directory.GetDirectories(workshop).Take(60)) s.AppendLine("  other mod's car: " + Path.GetFileName(d));
                 }
                 catch (Exception e) { s.AppendLine("(" + e.Message + ")"); }
                 string logs = Path.Combine(Path.GetDirectoryName(mods), "logs");
-                foreach (string f in new[] { "carsvimod-cars.log", "carsvimod-crash.txt", "manual6-menu.txt", "manual6.log" })
+                foreach (string f in new[] { "carsvimod-cars.log", "carsvimod-crash.txt", "carsvimod-crash.prev.txt", "manual6-menu.txt", "manual6.log" })
                     if (File.Exists(Path.Combine(logs, f)))
                     {
                         head(f + "  " + File.GetLastWriteTime(Path.Combine(logs, f)).ToString("yyyy-MM-dd HH:mm"));
                         s.AppendLine(Text(Path.Combine(logs, f)));
                     }
+                // what other mods wrote about a crash, and the streaming mods' own logs
+                try
+                {
+                    var theirs = Directory.GetFiles(mods, "*crash*.txt").Concat(new[] { Path.Combine(mods, "ViceHook.log"), Path.Combine(Path.GetDirectoryName(mods), "vise.log"), Path.Combine(logs, "vise.log") });
+                    foreach (string f in theirs.Where(File.Exists).Take(8))
+                    {
+                        head("another mod's " + Path.GetFileName(f) + "  " + File.GetLastWriteTime(f).ToString("yyyy-MM-dd HH:mm"));
+                        s.AppendLine(Text(f));
+                    }
+                }
+                catch (Exception e) { s.AppendLine("(" + e.Message + ")"); }
             }
             foreach (string f in new[] { "menu.ini", "gauge.ini", "install.log" })
                 if (File.Exists(Path.Combine(dataDir, f))) { head(f); s.AppendLine(Text(Path.Combine(dataDir, f))); }

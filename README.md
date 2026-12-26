@@ -50,7 +50,7 @@
     الخانة فوق، لفّها بالماوس، وأضف صورك ونصوصك وأشكال جاهزة من عمود الأدوات، ورتّبها من لوحة الطبقات. فيه رجوع وتقديم
     (Ctrl+Z و Ctrl+Y) والتصميم ينحفظ بعناصره. في اللعبة: الكراج ← Cosmetics ← Willie's Creations ← My Livery.
   - **ملصقات**: ملصق للزجاج الأمامي ولين 6 للخلفي، صورة أو نص (عربي أو إنجليزي). والسيارة مفتوحة يطلع الملصق على زجاجها
-    في المعاينة (مكانه فيها تقريبي). في اللعبة: الكراج ← Cosmetics ← Decals ← Front Window Custom أو Rear Window Custom.
+    في المعاينة بقياسه في اللعبة. في اللعبة: الكراج ← Cosmetics ← Decals ← Front Window Custom أو Rear Window Custom.
   - **تركيب**: تحوّل ملف موتر إلى سيارة في اللعبة بثلاث خطوات (تحت).
   - **سياراتي**: السيارات اللي ركّبتها، تعدّلها أو تحذفها، وزر يعيد تركيب القديمة كلها مرة وحدة.
   - **المعرض**: سيارات مجرّبة بصورها وملاحظاتها من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom). تختار السيارة،
@@ -268,7 +268,7 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
     them in the layers panel. Undo and redo (Ctrl+Z, Ctrl+Y); the design is saved with its items. In the game: garage,
     Cosmetics, Willie's Creations, My Livery.
   - **Stickers**: one sticker for the windscreen and up to 6 for the rear window, a picture or text (Arabic or English).
-    With a car open the sticker shows on its glass in the preview (its place there is approximate). In the game: garage,
+    With a car open the sticker shows on its glass in the preview at the size it has in the game. In the game: garage,
     Cosmetics, Decals, Front Window Custom or Rear Window Custom.
   - **Install**: turns a car model file into a car in the game in three steps (below).
   - **My cars**: the cars you installed, to edit or remove, and a button that installs all the older ones again.
