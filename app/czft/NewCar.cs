@@ -1,4 +1,4 @@
-﻿// NewCar.cs: a converted car as a car of its own, beside the game's cars (nothing of the game's is replaced).
+// NewCar.cs: a converted car as a car of its own, beside the game's cars (nothing of the game's is replaced).
 //
 // The game knows a car by these things, and a new one needs all of them at once:
 //   1. its five records (vehicleinfo, lights, hullinfo, handlinginfo, vehicleinfostr), named <car>/<record>. They
@@ -371,6 +371,8 @@ namespace Czft
                 // with the game car's names it would find the game car's, and no two cars share one in the game.
                 var main = new CarRecord(data[0]); var lights = new CarRecord(data[1]);
                 main.NoBodyParts();   // the game car's bumpers, roofs and the like would sit on top of the new body
+                GarageFit.Apply(main);  // its garage parts hang where this car's shape has them
+                CarRecord.BumpersAsBody(data[4]); CarRecord.OwnTables(data[4], name);  // its bumpers in the body's paint
                 Lamps.MoveLights(main);  // the light of its lamps comes from the model's lamps
                 var renamed = new Dictionary<uint, uint>();
                 uint car = BitConverter.ToUInt32(newShort, 0);
@@ -379,10 +381,19 @@ namespace Czft
                 if (renamed.Count == 0) throw new Failure("سجل سيارة اللعبة " + donor + " مو مثل المعروف (ما فيه أسماء): ما تنفع كأساس لسيارة جديدة");
                 for (int r = 0; r < Records.Length; r++)
                 {
-                    new CarRecord(data[r]).Rename(renamed);
-                    Zft.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), data[r], rsc[r]);
+                    var rec = new CarRecord(data[r]); rec.Rename(renamed); rec.SettleMaps();
+                    byte[] wide = r == 0 ? CarRecord.StylesWithBodyBumpers(CarRecord.WithLights(data[r], CarRecord.MissingLights(data[r], Lamps.Plan == null || Lamps.Plan.Model == null ? null : Lamps.Plan.Model.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key)))) : data[r];
+                    if (wide.Length != data[r].Length) CarRecord.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), wide);
+                    else Zft.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), data[r], rsc[r]);
                 }
             }
+        }
+
+        // The game car's main record as the game has it.
+        public static byte[] MainRecord(string game, string dataDir, string donor)
+        {
+            return ReadGame(game, dataDir, "packs.rpf", a => { RpfEntry ve = a.Entries.FirstOrDefault(x => x.Name == RecordsArchive); return ve == null ? null : a.Nested(ve); },
+                v => { RpfEntry e = v.Find(donor + "/" + Records[0]); return e != null && e.Rsc != null ? e : null; }, Records[0]);
         }
 
         // A record of the vehicle records archive by its name hash.
@@ -452,6 +463,100 @@ namespace Czft
 
         static bool Same(byte[] d, int at, byte[] v) { for (int i = 0; i < v.Length; i++) if (d[at + i] != v[i]) return false; return true; }
 
+        // A folder of this program's own beside the cars while it works on one: the mod takes no such name for a car.
+        const string Aside = "~";
+
+        // Every file a new car needs is in its folder.
+        static bool WholeCar(string dir)
+        {
+            string name = Path.GetFileName(dir).ToLowerInvariant();
+            if (name.StartsWith(Aside)) return false;
+            var need = Suffixes.Select(s => name + s + ".zft").Concat(Records.Select(r => r + ".zmt")).Concat(new[] { "car.txt" });
+            return need.All(f => { var i = new FileInfo(Path.Combine(dir, f)); return i.Exists && i.Length > 0; });
+        }
+
+        // The tables' own list of the cars they were made with, written after them (the mod looks at it too).
+        const string TableNames = "tables.txt";
+
+        // What is wrong with the new cars of a mods folder: `broken` cars whose files are not all there, and whether the tables
+        // are not those of the cars that are. Null when all is well.
+        public class Trouble { public List<string> Broken = new List<string>(); public bool Tables; }
+        public static Trouble Check(string modsDir)
+        {
+            string root = Path.Combine(modsDir, "CarsVIMod", "cars", Folder);
+            if (!Directory.Exists(root)) return null;
+            var t = new Trouble();
+            var cars = List(modsDir);
+            foreach (string dir in Directory.GetDirectories(root))
+            {
+                string name = Path.GetFileName(dir).ToLowerInvariant();
+                if (!name.StartsWith(Aside) && !cars.Any(c => c.Name == name)) t.Broken.Add(name);
+            }
+            var tables = new[] { "vehiclehandling", "vehiclelist", "merged" }.Concat(cars.Select(c => c.Group)).Distinct().Select(n => new FileInfo(Path.Combine(root, n + ".zmt"))).ToList();
+            string names = Path.Combine(root, TableNames);
+            if (cars.Count > 0)
+            {
+                if (tables.Any(f => !f.Exists || f.Length == 0)) t.Tables = true;
+                else if (File.Exists(names)) t.Tables = !cars.Select(c => c.Name).SequenceEqual(File.ReadAllLines(names).Select(l => l.Trim()).Where(l => l != "").OrderBy(l => l, StringComparer.Ordinal));
+                else
+                {
+                    // tables of an earlier version of this program: the list of cars by the short names in it, and the one record, the last
+                    // to be written, not older than the list
+                    byte[] list = File.ReadAllBytes(Path.Combine(root, "vehiclelist.zmt"));
+                    t.Tables = cars.Any(c => !Holds(list, BitConverter.GetBytes(Gta5.Joaat(c.Name))))
+                        || File.GetLastWriteTimeUtc(Path.Combine(root, "merged.zmt")) < File.GetLastWriteTimeUtc(Path.Combine(root, "vehiclelist.zmt")).AddSeconds(-2);
+                }
+            }
+            return t.Tables || t.Broken.Count > 0 ? t : null;
+        }
+
+        static bool Holds(byte[] d, byte[] v)
+        {
+            for (int i = 0; i + v.Length <= d.Length; i += v.Length) if (Same(d, i, v)) return true;
+            return false;
+        }
+
+        // Puts the new cars right: folders that are not whole go to the Recycle Bin, and the tables are made anew. The names of the
+        // cars taken out (to be installed again).
+        public static List<string> Mend(string game, string dataDir, List<string> modsDirs)
+        {
+            var gone = new List<string>();
+            foreach (string mods in modsDirs)
+            {
+                string root = Path.Combine(mods, "CarsVIMod", "cars", Folder);
+                if (!Directory.Exists(root)) continue;
+                Sweep(root);
+                Trouble t = Check(mods);
+                if (t != null)
+                    foreach (string name in t.Broken)
+                    {
+                        Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(Path.Combine(root, name), Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                        if (!gone.Contains(name)) gone.Add(name);
+                    }
+                Tables(game, dataDir, mods);
+            }
+            return gone;
+        }
+
+        // What an earlier run that was cut short left beside the cars (this program's own working folders).
+        static void Sweep(string root)
+        {
+            if (!Directory.Exists(root)) return;
+            foreach (string dir in Directory.GetDirectories(root, Aside + "*")) try { Directory.Delete(dir, true); } catch { }
+            foreach (string f in Directory.GetFiles(root, "*.zmt.tmp")) try { File.Delete(f); } catch { }
+        }
+
+        // A car's folder out of the way, whole or not at all (with a file of it in use the folder stays as it is). Its new path.
+        static string MoveAside(string dir)
+        {
+            string to = Path.Combine(Path.GetDirectoryName(dir), Aside + "old-" + Path.GetFileName(dir));
+            if (Directory.Exists(to)) Directory.Delete(to, true);
+            try { Directory.Move(dir, to); }
+            catch (IOException) { throw new Failure("ملفات السيارة " + Path.GetFileName(dir) + " مستخدمة الحين: سكّر اللعبة وجرّب مرة ثانية"); }
+            catch (UnauthorizedAccessException) { throw new Failure("ملفات السيارة " + Path.GetFileName(dir) + " مستخدمة الحين: سكّر اللعبة وجرّب مرة ثانية"); }
+            return to;
+        }
+
         public static List<NewCarInfo> List(string modsDir)
         {
             var res = new List<NewCarInfo>();
@@ -460,7 +565,8 @@ namespace Czft
             foreach (string dir in Directory.GetDirectories(root))
             {
                 string info = Path.Combine(dir, "car.txt");
-                if (!File.Exists(info)) continue;
+                // (one that is not whole goes in no table: the game would stop over it)
+                if (!WholeCar(dir)) continue;
                 var c = new NewCarInfo { Name = Path.GetFileName(dir).ToLowerInvariant(), Dir = dir };
                 foreach (string line in File.ReadAllLines(info, Encoding.UTF8))
                 {
@@ -517,24 +623,25 @@ namespace Czft
                 merged = all.Build();
             }
             if (!Directory.Exists(root)) return;
-            foreach (var w in want.ToList())
-            {
-                // whole or not at all: the game must never read half a table
-                string to = Path.Combine(root, w.Key), tmp = to + ".tmp";
-                File.WriteAllBytes(tmp, w.Value);
-                if (File.Exists(to)) File.Delete(to);
-                File.Move(tmp, to);
-            }
+            // All of them written first, and only then put in place together: the game must never read half a table, nor
+            // tables of two different days.
+            foreach (var w in want) File.WriteAllBytes(Path.Combine(root, w.Key + ".tmp"), w.Value);
             if (merged != null)
             {
-                string to = Path.Combine(root, "merged.zmt"), tmp = to + ".tmp";
-                CarRecord.WriteLoose(tmp, merged);
-                if (File.Exists(to)) File.Delete(to);
-                File.Move(tmp, to);
+                CarRecord.WriteLoose(Path.Combine(root, "merged.zmt.tmp"), merged);
                 want["merged.zmt"] = null;
+            }
+            string names = Path.Combine(root, TableNames);
+            if (File.Exists(names)) File.Delete(names);
+            foreach (string k in want.Keys)
+            {
+                string to = Path.Combine(root, k);
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(to + ".tmp", to);
             }
             foreach (string f in Directory.GetFiles(root, "*.zmt"))
                 if (!want.ContainsKey(Path.GetFileName(f))) File.Delete(f);
+            if (cars.Count > 0) File.WriteAllLines(names, cars.Select(c => c.Name).ToArray(), new UTF8Encoding(false));
             if (cars.Count == 0 && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
         }
 
@@ -574,10 +681,12 @@ namespace Czft
             string first = null;
             foreach (string mods in modsDirs)
             {
-                string dir = Path.Combine(mods, "CarsVIMod", "cars", Folder, name);
-                if ((dir + "\\" + name + "_hi.zft").Length > 230 || dir.Any(c => c > 126))
-                    throw new Failure("مسار مجلد المودات طويل أو فيه حروف غير إنجليزية، واللعبة ما تقرأ منه سيارة جديدة:\r\n" + dir);
-                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                string home = Path.Combine(mods, "CarsVIMod", "cars", Folder, name);
+                if ((home + "\\" + name + "_hi.zft").Length > 230 || home.Any(c => c > 126))
+                    throw new Failure("مسار مجلد المودات طويل أو فيه حروف غير إنجليزية، واللعبة ما تقرأ منه سيارة جديدة:\r\n" + home);
+                // Made whole in a folder of its own first, then put in its place at once: an install cut short leaves no half car.
+                Sweep(Path.GetDirectoryName(home));
+                string dir = Path.Combine(Path.GetDirectoryName(home), Aside + name);
                 Directory.CreateDirectory(dir);
                 foreach (string s in Suffixes) File.WriteAllBytes(Path.Combine(dir, name + s + ".zft"), Named(File.ReadAllBytes(models[s]), donor.Name, name));
                 if (pictures != null) File.Copy(pictures, Path.Combine(dir, name + ".ctex"), true);
@@ -589,7 +698,17 @@ namespace Czft
                 else if (File.Exists(Path.Combine(dir, LedFile))) File.Delete(Path.Combine(dir, LedFile));
                 File.WriteAllText(Path.Combine(dir, "car.txt"), "group=" + donor.Group + "\r\ndonor=" + donor.Name + "\r\ntitle=" + (title ?? "").Replace("\r", " ").Replace("\n", " ") + "\r\n"
                     + (string.IsNullOrEmpty(Motor) ? "" : "motor=" + Motor + "\r\n") + (string.IsNullOrEmpty(Sound) ? "" : "sound=" + Sound + "\r\n"), new UTF8Encoding(false));
-                Tables(game, dataDir, mods);
+                string old = Directory.Exists(home) ? MoveAside(home) : null;
+                Directory.Move(dir, home);
+                dir = home;
+                try { Tables(game, dataDir, mods); }
+                catch
+                {
+                    // (the tables are still those of before: so are the cars)
+                    try { Directory.Delete(home, true); if (old != null) Directory.Move(old, home); } catch { }
+                    throw;
+                }
+                if (old != null) try { Directory.Delete(old, true); } catch { }
                 log("new car " + name + " (from " + donor.Name + ", " + donor.Group + ") in " + dir);
                 if (first == null) first = dir;
             }
@@ -600,12 +719,24 @@ namespace Czft
         {
             foreach (string mods in modsDirs)
             {
-                foreach (string name in names)
+                var moved = new Dictionary<string, string>();
+                try
                 {
-                    string dir = Path.Combine(mods, "CarsVIMod", "cars", Folder, name);
-                    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+                    foreach (string name in names)
+                    {
+                        string dir = Path.Combine(mods, "CarsVIMod", "cars", Folder, name);
+                        if (Directory.Exists(dir)) moved[dir] = MoveAside(dir);
+                    }
+                    Tables(game, dataDir, mods);
                 }
-                Tables(game, dataDir, mods);
+                catch
+                {
+                    foreach (var m in moved) try { Directory.Move(m.Value, m.Key); } catch { }
+                    throw;
+                }
+                foreach (var m in moved) try { Directory.Delete(m.Value, true); } catch { }
+                string root = Path.Combine(mods, "CarsVIMod", "cars", Folder);
+                if (Directory.Exists(root) && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
             }
         }
     }

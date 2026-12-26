@@ -199,16 +199,13 @@ namespace CarsVI
                     case "list":
                         for (int i = 0; i < 3; i++) { g.FillEllipse(b, 3.4f, 5.4f + i * 6, 2.4f, 2.4f); g.DrawLine(pen, 9, 6.6f + i * 6, 20.5f, 6.6f + i * 6); }
                         break;
-                    case "gear":
+                    case "settings":
                         g.DrawEllipse(pen, 6.5f, 6.5f, 11, 11);
                         g.DrawEllipse(pen, 10, 10, 4, 4);
                         for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; g.DrawLine(pen, 12 + (float)Math.Cos(a) * 6.6f, 12 + (float)Math.Sin(a) * 6.6f, 12 + (float)Math.Cos(a) * 9.4f, 12 + (float)Math.Sin(a) * 9.4f); }
                         break;
-                    case "help":
-                        g.DrawEllipse(pen, 3, 3, 18, 18);
-                        g.DrawArc(pen, 9, 6.6f, 6, 5.6f, 180, 255);
-                        g.DrawLine(pen, 12, 12.4f, 12, 14);
-                        g.FillEllipse(b, 10.9f, 16, 2.2f, 2.2f);
+                    case "guide":
+                        g.DrawLines(pen, new[] { new PointF(12, 6.6f), new PointF(8.6f, 4.8f), new PointF(3, 4.8f), new PointF(3, 18), new PointF(8.6f, 18), new PointF(12, 19.8f), new PointF(15.4f, 18), new PointF(21, 18), new PointF(21, 4.8f), new PointF(15.4f, 4.8f), new PointF(12, 6.6f), new PointF(12, 19.8f) });
                         break;
                     case "picture":
                         g.DrawRectangle(pen, 3, 5, 18, 14);

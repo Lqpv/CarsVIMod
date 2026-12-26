@@ -33,6 +33,16 @@ namespace Czft
             return p;
         }
 
+        // Its light and shade in the red of a tail lamp.
+        public void Redden()
+        {
+            for (int i = 0; i < W * H; i++)
+            {
+                double v = Math.Max(D[i * 4], Math.Max(D[i * 4 + 1], D[i * 4 + 2])); v = 60 + v * 0.62;
+                D[i * 4] = (byte)Math.Min(255, v); D[i * 4 + 1] = (byte)(v * 0.07); D[i * 4 + 2] = (byte)(v * 0.05);
+            }
+        }
+
         public void Save(string path)
         {
             using (var w = new BinaryWriter(new FileStream(path, FileMode.Create, FileAccess.Write)))
@@ -261,7 +271,7 @@ namespace Czft
                 foreach (int k in order)
                 {
                     Rect r = sheet.rects[k]; Pic pic = pics[k];
-                    if (r.Flat) { r.W = r.H = 8; continue; }
+                    if (r.Flat) { r.W = r.H = 32; continue; }       // (8 was lost in the far sizes of the sheet: a small amber lamp turned white some metres off)
                     double s = Math.Min(1, density / r.Density);
                     r.W = Math.Max(4, Math.Min(S - 2 * Pad, (int)Math.Ceiling(pic.W * (r.U1 - r.U0) * s)));
                     r.H = Math.Max(4, Math.Min(S - 2 * Pad, (int)Math.Ceiling(pic.H * (r.V1 - r.V0) * s)));

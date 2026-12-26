@@ -15,8 +15,8 @@ namespace Czft
     partial class App
     {
         // The sections, in the order the work goes.
-        const int SecModel = 0, SecCar = 1, SecSize = 2, SecPlate = 3, SecHit = 4, SecParts = 5, SecTags = 6, SecLamps = 7, SecCheck = 8;
-        static readonly string[] SecNames = { "الموتر", "سيارة اللعبة", "المقاس والاتجاه", "لوحة الأرقام", "التصادم", "قطع سيارة اللعبة", "أجزاء الموتر", "الأنوار", "الفحص" };
+        const int SecModel = 0, SecCar = 1, SecSize = 2, SecPlate = 3, SecHit = 4, SecTags = 5, SecLamps = 6, SecCheck = 7;
+        static readonly string[] SecNames = { "الموتر", "سيارة اللعبة", "المقاس والاتجاه", "لوحة الأرقام", "التصادم", "أجزاء الموتر", "الأنوار", "الفحص" };
         int sec;
         bool moreOpen;                           // the optional sections (size, plate, collision, parts, lamps, check) are listed
 
@@ -41,14 +41,13 @@ namespace Czft
             if (to != SecModel && model == null) return;
             if (to > SecCar && scene == null) return;
             sec = to;
-            if (sec > SecCar) moreOpen = true;
-            tools = sec == SecPlate || sec == SecHit || sec == SecParts;
+            if (sec > SecCar && sec != SecCheck) moreOpen = true;
             if (scene != null)
             {
                 if (sec == SecHit && hitMode == 0 && scene.Hit.Count > 0) { hitMode = 1; scene.HitMode = 1; }
-                scene.Edit = sec == SecParts;
                 scene.Show = sec == SecTags ? tagPick : null; scene.Lit = sec == SecLamps ? lit : null;
                 if (sec == SecPlate) LookAtPlate();
+                MarkNote();
                 viewDirty = true; viewFine = true;
             }
             Invalidate();
@@ -66,7 +65,7 @@ namespace Czft
         void SceneReady(Scene was)
         {
             if (was != null) { scene.Zoom = was.Zoom; scene.PanX = was.PanX; scene.PanY = was.PanY; }
-            scene.Paint = Paints[paint]; scene.Plain = plain; scene.Edit = sec == SecParts;
+            scene.Paint = Paints[paint]; scene.Plain = plain;
             scene.Show = sec == SecTags ? tagPick : null; scene.Lit = sec == SecLamps ? lit : null;
             try
             {
@@ -151,10 +150,9 @@ namespace Czft
                 case SecSize: return scene == null ? "-" : sizePct + "%" + (flip ? " · مقلوب" : "") + (engineDrop != 0 ? " · المكينة" : "");
                 case SecPlate: if (plateBy.Any(v => v != 0)) c = Amber; return scene == null ? "-" : plateBy.Any(v => v != 0) ? "معدّلة" : "مكانها الأصلي";
                 case SecHit: if (hitBy.Any(v => v != 0)) c = Amber; return scene == null ? "-" : hitBy.Any(v => v != 0) ? "معدّل" : "محسوب";
-                case SecParts: if (drops.Count > 0) c = Amber; return scene == null ? "-" : drops.Count > 0 ? "محذوف " + drops.Count : scene.Kept.Count == 0 ? "ما بقى شي" : "كلها باقية";
                 case SecTags: if (tagSaid.Count > 0) c = Amber; return scene == null ? "-" : tagSaid.Count > 0 ? "معدّلة" : pieceTags.Any(t => t != "") ? "تلقائي" : "ما انعرفت";
                 case SecLamps: if (lampAs.Count > 0) c = Amber; return scene == null ? "-" : lampGroups.Count == 0 ? "من الملف" : lampAs.Count > 0 ? "معدّلة" : "تلقائي";
-                default: if (grade != "") c = LevelColour(grade); return grade == "good" ? "تمام" : grade == "warn" ? "فيه ملاحظات" : grade == "bad" ? "ما تناسب" : "-";
+                default: if (grade != "") c = LevelColour(grade); return grade == "good" ? "تمام" : grade == "warn" ? "فيه ملاحظات" : grade == "bad" ? "فيه مشكلة" : "-";
             }
         }
 
@@ -189,8 +187,8 @@ namespace Czft
                 Txt(g, "3", F(11.5f, true), ready || busy ? Color.White : A(110, 255, 255, 255), n, 1, false, true);
                 Txt(g, "ركّب", F(14, false), ready || busy ? Color.White : A(110, 255, 255, 255), new RectangleF(r.X + 8, r.Y, r.Width - 44, 30));
             }
-            NavSwitch(g, "install", 202, "ركّبها في اللعبة", install, () => { if (!busy) { install = !install; if (!install) asNew = false; SaveSettings(); } });
-            NavSwitch(g, "asnew", 232, "سيارة جديدة", asNew, () => { if (!busy) { asNew = !asNew; if (asNew) install = true; SaveSettings(); } });
+            NavSwitch(g, "install", 202, "ركّبها في اللعبة", install, () => { if (!busy) { install = !install; if (!install) asNew = false; UseCheck(); SaveSettings(); } });
+            NavSwitch(g, "asnew", 232, "سيارة جديدة", asNew, () => { if (!busy) { asNew = !asNew; if (asNew) install = true; UseCheck(); SaveSettings(); } });
             Txt(g, !install ? "تنحفظ ملفاتها بس" : asNew ? "ما تبدّل سيارة اللعبة" : archive ? "بدل سيارة اللعبة · داخل ملف اللعبة" : "بدل سيارة اللعبة", F(10.5f, false), A(140, 255, 255, 255), M(NavX + 10, 262, NavW - 20, 18), 1);
 
             // a new car: the game cars its engine and its sound come from, chosen here before the build
@@ -234,7 +232,15 @@ namespace Czft
                 AddHot("open", or, () => { try { Process.Start("explorer.exe", "/select,\"" + lastFile + "\""); } catch { } });
             }
 
-            DrawMore(g, BarY + 30);
+            // the check of the model, always in sight: it is read before the car is installed
+            {
+                var r = M(NavX + 8, BarY + 24, NavW - 16, 38); bool on = sec == SecCheck, can = scene != null; string id = "sec" + SecCheck; Color sc; string st = SecState(SecCheck, out sc);
+                if (on) Grad(g, r, 10, A(235, 98, 98, 104), A(235, 66, 66, 72), 0f); else Fill(g, r, 10, A(can && Hov(id) ? 46 : 26, 255, 255, 255));
+                Txt(g, SecNames[SecCheck], F(13, on), can ? Color.White : A(110, 255, 255, 255), new RectangleF(r.X + 34, r.Y + 1, r.Width - 44, 20));
+                Txt(g, st, F(10.5f, false), can ? sc : A(110, 255, 255, 255), new RectangleF(r.X + 34, r.Y + 19, r.Width - 44, 17));
+                if (can && grade != "") { Dot(g, new RectangleF(r.X + 14, r.Y + 14, 10, 10), LevelColour(grade)); AddHot(id, r, () => SetSec(SecCheck)); }
+            }
+            DrawMore(g, BarY + 68);
         }
 
         // The optional sections under one heading: shut, the heading tells what in them wants a look.
@@ -242,25 +248,24 @@ namespace Czft
         {
             Fill(g, M(NavX + 14, y, NavW - 28, 1), 0, A(26, 255, 255, 255));
             y += 8;
-            bool can = scene != null, inside = sec > SecCar;
+            bool can = scene != null, inside = sec > SecCar && sec != SecCheck;
             var h = M(NavX + 8, y, NavW - 16, 44);
             if (!moreOpen && inside) Grad(g, h, 10, A(235, 98, 98, 104), A(235, 66, 66, 72), 0f);
             else if (can && Hov("more")) Fill(g, h, 10, A(28, 255, 255, 255));
 
-            // what the sections say: the check's grade first, then how many were changed by hand
+            // what the sections say: how many were changed by hand
             int changed = 0;
             for (int i = SecPlate; i < SecCheck; i++) { Color c; SecState(i, out c); if (c == Amber) changed++; }
             if (can && (sizePct != 100 || flip || engineDrop != 0)) changed++;
-            bool trouble = can && (grade == "warn" || grade == "bad");
-            string sub = !can ? "بعد ما تختار السيارة" : trouble ? "الفحص: " + (grade == "bad" ? "ما تناسب" : "فيه ملاحظات") : changed > 0 ? "معدّل: " + changed : "اختياري";
-            Color subC = !can ? A(110, 255, 255, 255) : trouble ? LevelColour(grade) : changed > 0 ? Amber : A(150, 255, 255, 255);
+            string sub = !can ? "بعد ما تختار السيارة" : changed > 0 ? "معدّل: " + changed : "اختياري";
+            Color subC = !can ? A(110, 255, 255, 255) : changed > 0 ? Amber : A(150, 255, 255, 255);
 
             // the mark: shut it points on, open it points down
             float ax = h.X + 16, ay = h.Y + 22;
             PointF[] mark = moreOpen ? new[] { new PointF(ax - 5, ay - 3), new PointF(ax + 5, ay - 3), new PointF(ax, ay + 4) }
                 : new[] { new PointF(ax + 3, ay - 5), new PointF(ax + 3, ay + 5), new PointF(ax - 4, ay) };
             using (var b = new SolidBrush(can ? A(210, 255, 255, 255) : A(90, 255, 255, 255))) g.FillPolygon(b, mark);
-            if (!moreOpen && (trouble || changed > 0)) Dot(g, new RectangleF(h.X + 30, h.Y + 18, 8, 8), subC);
+            if (!moreOpen && changed > 0) Dot(g, new RectangleF(h.X + 30, h.Y + 18, 8, 8), subC);
 
             Txt(g, "تعديلات إضافية", F(13.5f, false), can ? Color.White : A(110, 255, 255, 255), new RectangleF(h.X + 44, h.Y + 3, h.Width - 52, 22));
             Txt(g, moreOpen ? "اختياري" : sub, F(10.5f, false), moreOpen ? A(150, 255, 255, 255) : !moreOpen && inside ? A(235, 255, 255, 255) : subC, new RectangleF(h.X + 44, h.Y + 22, h.Width - 52, 18));
@@ -268,19 +273,19 @@ namespace Czft
             if (!moreOpen || !can) return;
 
             y += 48;
-            for (int i = SecSize; i < SecNames.Length; i++)
+            for (int i = SecSize; i < SecCheck; i++)
             {
-                var r = M(NavX + 8, y, NavW - 16, 36);
+                var r = M(NavX + 8, y, NavW - 16, 33);
                 string id = "sec" + i;
                 bool on = sec == i;
                 if (on) Grad(g, r, 9, A(235, 98, 98, 104), A(235, 66, 66, 72), 0f);
                 else if (Hov(id)) Fill(g, r, 9, A(28, 255, 255, 255));
                 Color sc; string st = SecState(i, out sc);
                 Txt(g, SecNames[i], F(12.5f, on), Color.White, new RectangleF(r.X + 8, r.Y + 1, r.Width - 22, 19));
-                Txt(g, st, F(10, false), on ? A(230, 255, 255, 255) : sc, new RectangleF(r.X + 8, r.Y + 18, r.Width - 22, 16));
+                Txt(g, st, F(10, false), on ? A(230, 255, 255, 255) : sc, new RectangleF(r.X + 8, r.Y + 17, r.Width - 22, 15));
                 int to = i;
                 AddHot(id, r, () => SetSec(to));
-                y += 38;
+                y += 34;
             }
         }
 
@@ -353,12 +358,10 @@ namespace Czft
                 Chip(g, "look" + i, M(ViewX + 8 + i * 58, y, 54, 26), names[i], Looks(yaw, pitch), () => { Look(yaw, pitch); scene.PanX = scene.PanY = 0; });
             }
             Chip(g, "frame", M(ViewX + 302, y, 60, 26), "وسّط", false, ResetView);
-            string[] showNames = { "الموتر على السيارة", "سيارة اللعبة كاملة", "اللي بقى منها" };
-            Chip(g, "nomodel", M(ViewX + 376, y, 140, 26), showNames[show], show != 0, () =>
+            if (scene.Stock.Count > 0) Chip(g, "nomodel", M(ViewX + 376, y, 140, 26), whole ? "سيارة اللعبة" : "الموتر", whole, () =>
             {
-                show = (show + 1) % 3; noModel = show == 2;
-                scene.NoModel = noModel; scene.Whole = show == 1; viewDirty = true; viewFine = true;
-                Say(show == 1 ? "سيارة اللعبة بكل قطعها قبل ما يركب عليها الموتر" : show == 2 ? "هذا اللي يبقى من سيارة اللعبة تحت الموتر: احذف منه من قسم «قطع سيارة اللعبة»" : "");
+                whole = !whole; scene.Whole = whole; viewDirty = true; viewFine = true;
+                Say(whole ? "سيارة اللعبة نفسها، عشان تقارن مقاسها بالموتر" : "");
             });
             if (scene.Hit.Count > 0)
             {
@@ -373,7 +376,6 @@ namespace Czft
             Txt(g, status, F(13, false), A(225, 255, 255, 255), M(ViewX + 8, y + 34, ViewW - 16, 24), 1);
             Txt(g, sec == SecPlate ? "اسحب اللوحة أو أسهمها · الأسهم في الكيبورد تحركها سنتي سنتي"
                 : sec == SecHit ? "اسحب النقط الخضراء تكبّر التصادم أو تصغّره"
-                : sec == SecParts ? "اضغط قطعة من سيارة اللعبة تنحذف، واضغطها مرة ثانية ترجع"
                 : sec == SecTags ? "الأخضر هو الجزء المختار · اضغط قطعة تنضاف له، واضغطها مرة ثانية ترجع للهيكل"
                 : "الزر اليسار يلف · الزر اليمين يحرّك · العجلة تقرّب · ضغطتين توسّط", F(11, false), A(130, 255, 255, 255), M(ViewX + 8, y + 60, ViewW - 16, 20), 1);
         }
@@ -543,7 +545,6 @@ namespace Czft
                 case SecSize: PropSize(g); break;
                 case SecPlate: PropPlate(g); break;
                 case SecHit: PropHit(g); break;
-                case SecParts: PropParts(g); break;
                 case SecTags: PropTags(g); break;
                 case SecLamps: PropLamps(g); break;
                 default: PropCheck(g); break;
@@ -609,7 +610,7 @@ namespace Czft
                 string info = level == "good" ? "تناسب" : level == "warn" ? why : "ما تناسب: " + why;
                 Txt(g, info, F(11.5f, false), k == selected ? Color.White : level == "good" ? A(200, 90, 220, 120) : level == "warn" ? A(215, 255, 190, 70) : A(215, 244, 96, 96), M(PX + 144, r.Y, PW - 150, r.Height), 2);
                 int pick = k;
-                AddHot(id, r, () => { if (!busy && pick != selected) { selected = pick; engineDrop = 0; plateBy = new int[6]; plateStick = new[] { true, true }; hitBy = new int[4]; drops.Clear(); dropPage = 0; Prep(); } });
+                AddHot(id, r, () => { if (!busy && pick != selected) { selected = pick; engineDrop = 0; plateBy = new int[6]; plateStick = new[] { true, true }; hitBy = new int[4]; Prep(); } });
             }
             if (shown.Count > CarRows)
             {
@@ -639,7 +640,7 @@ namespace Czft
             py += 4;
             PropSwitch(g, "flip", "اقلب الأمام والخلف", flip, () => { if (!busy) { flip = !flip; if (work != null && selected >= 0) Prep(); } });
             Note(g, "إذا طلع الموتر ووجهه لورا في المعاينة.", 20);
-            if (scene != null && scene.Bay != null)
+            if (scene != null && scene.Bay != null && !(install && asNew))
             {
                 py += 8;
                 Stepper(g, "eng", "ارتفاع المكينة", engineDrop == 0 ? "محسوب" : (engineDrop > 0 ? "−" : "+") + Math.Abs(engineDrop) + " سم", engineDrop != 0, 5, by => EngineBy(-by));
@@ -778,30 +779,25 @@ namespace Czft
             Note(g, "أو اسحب النقط الخضراء في الصورة. إذا السيارة تدخل في الجدار قبل ما تصدم كبّر، وإذا تصدم قبل ما توصله صغّر.", 54);
         }
 
-        void PropParts(Graphics g)
+        static readonly Dictionary<string, string> FixNames = new Dictionary<string, string> { { "lamp", "هذي لمبة" }, { "glass", "هذا زجاج" }, { "out", "شيلها" }, { "hard", "قطعة عادية" }, { "body", "مع الهيكل" },
+            { "flip", "اقلب الموتر" }, { "lamps", "افتح الأنوار" }, { "tags", "افتح أجزاء الموتر" }, { "plate", "حرّك اللوحة" }, { "size", "عدّل الحجم" } };
+
+        // A note is pressed: its pieces are marked, and the picture turns to where they are seen.
+        void PickNote(int i)
         {
-            Head(g, "قطع سيارة اللعبة", "اللي يبقى من سيارة اللعبة تحت الموتر (المكينة، الشاصي...). احذف اللي يبان من برا.");
-            if (scene.Kept.Count == 0) { Note(g, "ما بقى من سيارة اللعبة قطع تنحذف."); return; }
-            var kinds = scene.Kept.Select(k => k.Contains(":") ? k.Substring(0, k.IndexOf(':')) : k).Distinct().ToList();
-            float cw = PW / 2 - 4;
-            for (int i = 0; i < kinds.Count && i < 16; i++)
+            notePick = notePick == i ? -1 : i; MarkNote();
+            if (scene != null && notePick >= 0)
             {
-                string kind = kinds[i], label;
-                var mine = scene.Kept.Where(k => k == kind || k.StartsWith(kind + ":")).Distinct().ToList();
-                int outNow = mine.Count(drops.Contains);
-                if (!PartNames.TryGetValue(kind, out label)) label = kind;
-                label += outNow == 0 ? "" : outNow < mine.Count ? "  " + outNow + "/" + mine.Count : "  ✕";
-                Chip(g, "kind" + i, M(PX + (i % 2) * (cw + 8), py + (i / 2) * 32, cw, 26), label, outNow == mine.Count, () =>
+                double[] look = notes[i].ContainsKey("look") ? Nums(notes[i]["look"]) : new double[0]; int[] of = Pieces(notes[i]);
+                if (look.Length != 2 && of.Length > 0 && scene.Marks != null)
                 {
-                    if (scene == null || busy) return;
-                    if (outNow == mine.Count) foreach (string k in mine) drops.Remove(k); else foreach (string k in mine) drops.Add(k);
-                    scene.Hide(drops); viewDirty = true; viewFine = true; lastFile = null;
-                    Say(drops.Count == 0 ? "كل قطع سيارة اللعبة باقية" : "المحذوف ما ينرسم ولا ينكتب في السيارة: اضغط «حوّل» وبيركب كذا");
-                });
+                    // (from the side the pieces are on)
+                    double x = 0, y = 0, z = 0; int n = 0; foreach (int k in of) { int at = scene.ModelFrom + k; if (at < 0 || at >= scene.Solids.Count) continue; double[] P = scene.Solids[at].P; for (int v = 0; v + 2 < P.Length; v += 3) { x += P[v]; y += P[v + 1]; z += P[v + 2]; n++; } }
+                    if (n > 0) look = new[] { Math.Atan2(y / n - (scene.Lo[1] + scene.Hi[1]) / 2, Math.Abs(x / n) < 0.15 ? 0.6 : 3 * x / n) * 180 / Math.PI, z / n > scene.Hi[2] - 0.3 ? 35 : 12 };
+                }
+                if (look.Length == 2) { scene.Yaw = look[0]; scene.Pitch = look[1]; scene.PanX = scene.PanY = 0; }
             }
-            py += ((Math.Min(kinds.Count, 16) + 1) / 2) * 32 + 8;
-            if (drops.Count > 0) { Chip(g, "dropreset", M(PX, py, 130, 26), "رجّع كل القطع", false, () => { drops.Clear(); scene.Hide(drops); viewDirty = true; viewFine = true; lastFile = null; }); py += 34; }
-            Note(g, "الزر يحذف النوع كله. وتقدر تضغط قطعة وحدة في الصورة: تصير حمراء وتنحذف، وضغطة ثانية ترجعها. «اللي بقى منها» تحت الصورة يوريك القطع لحالها.", 72);
+            viewDirty = true; viewFine = true; Invalidate();
         }
 
         void PropCheck(Graphics g)
@@ -812,14 +808,23 @@ namespace Czft
             Dot(g, M(PX + 2, py + 8, 12, 12), vc);
             Txt(g, verdict, F(15, true), vc, M(PX + 22, py, PW - 22, 28));
             py += 38;
-            foreach (var n in notes)
+            if (notes.Any(n => Pieces(n).Length > 0)) Note(g, "اضغط الملاحظة: قطعتها تتلون أحمر في الصورة ويطلع لك حلها.", 22);
+            for (int i = 0; i < notes.Count; i++)
             {
                 if (py > BodyY + BodyH - 60) break;
-                Dot(g, M(PX + 4, py + 7, 7, 7), LevelColour(n[0]));
-                float h = n[1].Length > 44 ? (n[1].Length > 88 ? 58 : 40) : 22;
-                Txt(g, n[1], F(12, false), A(n[0] == "good" ? 170 : 235, 255, 255, 255), M(PX + 20, py, PW - 20, h), 0, true);
+                var n = notes[i]; int at = i; string text = (string)n["text"], level = (string)n["level"]; bool on = notePick == i;
+                var fixes = n.ContainsKey("fixes") ? ((System.Collections.ArrayList)n["fixes"]).Cast<string>().ToList() : new List<string>(); bool live = fixes.Count > 0 || Pieces(n).Length > 0;
+                float h = text.Length > 44 ? (text.Length > 88 ? 58 : 40) : 22; string id = "note" + i;
+                if (live) { if (on || Hov(id)) Fill(g, M(PX - 4, py - 3, PW + 8, h + 6), 8, A(on ? 40 : 22, 255, 255, 255)); AddHot(id, M(PX - 4, py - 3, PW + 8, h + 6), () => PickNote(at)); }
+                Dot(g, M(PX + 4, py + 7, 7, 7), LevelColour(level));
+                Txt(g, text, F(12, false), A(level == "good" ? 170 : 235, 255, 255, 255), M(PX + 20, py, PW - 20, h), 0, true);
                 py += h + 6;
+                if (!on || fixes.Count == 0) continue;
+                float w = (PW - 20) / fixes.Count;
+                for (int k = 0; k < fixes.Count; k++) { string fix = fixes[k], name; if (!FixNames.TryGetValue(fix, out name)) name = fix; Chip(g, "fix" + i + "_" + k, M(PX + 20 + k * w, py, w - 4, 26), name, false, () => FixNote(fix)); }
+                py += 34;
             }
+            if (tagSaid.Count > 0 && py < BodyY + BodyH - 36) Chip(g, "fixreset", M(PX, py + 4, 170, 26), "رجّع كل اللي عدّلته", false, () => { if (!busy) { tagSaid.Clear(); SaveTags(); Prep(); } });
         }
 
         // ---- Mouse and keys ------------------------------------------------------------------------------------------
@@ -935,12 +940,6 @@ namespace Czft
                     for (int i = 0; i < pieceNames.Count; i++) if (pieceNames[i] == name) pieceTags[i] = to;
                     scene.Tags = pieceTags.ToArray(); tagDirty = true;
                 }
-            }
-            if (sec == SecParts && scene != null && Math.Abs(e.X - downAt.X) < 4 && Math.Abs(e.Y - downAt.Y) < 4)
-            {
-                // a click, not a turn: the piece of the game car under it goes out, or comes back
-                int k = scene.Pick(e.X - viewRect.X * scale, e.Y - viewRect.Y * scale);
-                if (k >= 0 && k < scene.Kept.Count) DropPart(scene.Kept[k]);
             }
             viewDirty = true; viewFine = true;         // the sharp picture, once the turning stops
             Invalidate();

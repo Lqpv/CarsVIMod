@@ -282,6 +282,7 @@ namespace Czft
 
         // All a place gives a vertex: the livery's coordinates, the three other sets and the two numbers, each where
         // both the part and the game car's surface there have it.
+        public bool HasNumber(int number) { for (int k = 0; k < look.Length; k += 2) if (!double.IsNaN(look[k]) && (int)((uint)look[k] >> 24) == number) return true; return false; }
         static void PutAll(Part q, int v, double[] pl, int o)
         {
             Put(q, v, pl[o], pl[o + 1]);
@@ -343,7 +344,12 @@ namespace Czft
             {
                 bool ra = roof(T[t]), rb = roof(T[t + 1]), rc = roof(T[t + 2]);
                 if (ra == rb && rb == rc) continue;
-                bool side = (ra ? 1 : 0) + (rb ? 1 : 0) + (rc ? 1 : 0) >= 2;
+                // (by which way it faces: of the two triangles between a pair of the roof's rows one has two corners on
+                // the roof and the other one, so by their count the edge became a saw)
+                double[] P = q.Points; int A = T[t] * 3, B = T[t + 1] * 3, C = T[t + 2] * 3;
+                double ux = P[B] - P[A], uy = P[B + 1] - P[A + 1], uz = P[B + 2] - P[A + 2], wx = P[C] - P[A], wy = P[C + 1] - P[A + 1], wz = P[C + 2] - P[A + 2];
+                double nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, big = Math.Sqrt(nx * nx + ny * ny + nz * nz);
+                bool side = big < 1e-12 ? (ra ? 1 : 0) + (rb ? 1 : 0) + (rc ? 1 : 0) >= 2 : Math.Abs(nz) > 0.8 * big;
                 int like = ra == side ? T[t] : rb == side ? T[t + 1] : T[t + 2];
                 for (int e = 0; e < 3; e++)
                 {
@@ -378,10 +384,10 @@ namespace Czft
         // covered from edge to edge instead of all landing on the nearest edge.
         public int InsetSeen; public static bool KeepInset = Environment.GetEnvironmentVariable("CZFT_INSET") != null;
         public int Missed, OnPanel; public double Far;      // panel vertices that found none of their panel, and that did
-        public int Lay(Part q, int from, int count, int only = -1, double[] fit = null)
+        public int Lay(Part q, int from, int count, int only = -1, double[] fit = null, double[] normals = null, bool zone = false)
         {
             double[] P = q.Points;
-            double[] N = Normals.OfFaces(P, q.Tris);
+            double[] N = normals ?? Normals.OfFaces(P, q.Tris);
             if (fit != null)
             {
                 P = (double[])P.Clone();
@@ -402,6 +408,8 @@ namespace Czft
                 // (a panel of the model with none of the game car's panel in reach: any place rather than none)
                 if (hit[i] < 0 && only >= 0) { Missed++; hit[i] = Find(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[v * 3], N[v * 3 + 1], N[v * 3 + 2], null, 0, pl); }
                 else if (only >= 0) { OnPanel++; Far += Math.Sqrt(Math.Pow(pl[2] - q.Points[v * 3], 2) + 0) * 0; }
+                // (the panel's own garage zone, from the same panel of the game car)
+                if (zone && only >= 0 && hit[i] >= 0 && HasLook(q, 25) && !double.IsNaN(pl[8]) && (int)((uint)pl[8] >> 24) == only && !double.IsNaN(pl[9])) Buffer.BlockCopy(BitConverter.GetBytes((uint)pl[9]), 0, q.Raw[25], v * 4, 4);
                 place[i * 2] = pl[0]; place[i * 2 + 1] = pl[1];
                 if (hit[i] >= 0) PutAll(q, v, pl, 0);
             }

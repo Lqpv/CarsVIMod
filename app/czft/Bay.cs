@@ -61,10 +61,6 @@ namespace Czft
         // the game car's body as well (the windscreen's frame and wipers, a bumper, the grille, the bonnet's
         // lining): those would show beside the model's own, so their triangles are left out. Null: none are.
         static readonly Regex Body = new Regex(@"^(bodyshell|bumper_.*|bonnet.*|boot.*|wing_.*|door_[dp]side_[fr]|quarter.*|roof.*|grill.*|windscreen.*|window_.*|wiper.*|mirror.*|headlight.*|taillight.*|indicator.*)$", RegexOptions.IgnoreCase);
-        // What the user took out by hand: names of groups of the game car's pieces (Group below).
-        public static HashSet<string> Dropped = new HashSet<string>();
-        // A car of its own: nothing of the game car's kept pieces stays (--own).
-        public static bool All;
         // The game car whose engine the user chose (a car of its own): its file of the same distance, so the engine
         // under the bonnet is that car's and not the base car's. Null: the base car's engine stays.
         public static Stock Motor;
@@ -75,125 +71,8 @@ namespace Czft
         // The engine itself by its bones' names (not the soft bones Group counts in, which some cars have all along the frame).
         public static bool Motor_(string bone) { return bone != null && (bone.StartsWith("engine") || bone.StartsWith("radiator")); }
 
-        // Pieces go by the bone they hang on; the four wheels' and the two sides' copies of a thing are one group.
-        static readonly Regex SideEnd = new Regex(@"_(lf|rf|lr|rr|lm|rm|l|r|dside_[fr]|pside_[fr])$", RegexOptions.IgnoreCase);
-        public static string Group(string bone)
-        {
-            string n = SideEnd.Replace(bone ?? "", "").ToLowerInvariant();
-            // the usual machinery goes by what it is, whatever the car calls its pieces
-            if (Regex.IsMatch(n, @"^(engine|deform_skinbone|radiator)")) return "engine";
-            if (n.StartsWith("exhaust")) return "exhaust";
-            if (n == "chassis" || n == "frame") return "chassis";
-            if (Regex.IsMatch(n, @"^(shock|link|strut|spacer_sus|steer_|sus|spring|arb|damper|truck_shock|leaf|coil|wishbone)")) return "suspension";
-            if (Regex.IsMatch(n, @"^(axle|hub|spacer_wheel|spacer_driveshaft|wheel_turn|brakedisc|caliper|diff|driveshaft|drive_shaft|prop|transmission|gearbox)")) return "axles";
-            if (n.StartsWith("skidplate")) return "skid";
-            if (n.StartsWith("fuel_tank")) return "tank";
-            if (Regex.IsMatch(n, @"^(interior|steeringcolumn|steeringwheel|gas|brake|clutch|doorcard|seat|dash|handbrake|gear)")) return "cabin";
-            return n;
-        }
-
-        // A group is cut into its separate pieces (triangles that touch), so the user can take out one pillar and
-        // keep the floor: the large ones are numbered "group:1", "group:2".., the crumbs are "group:0". `next`
-        // carries the numbers on from part to part. One name for each triangle of `tris`.
-        public static string[] PieceKeys(Part sp, int[] tris, int[] bb, List<Bone> bones, Dictionary<string, int> next)
-        {
-            int n = tris.Length / 3;
-            var group = new string[n];
-            var root = new int[n];
-            for (int t = 0; t < n; t++)
-            {
-                int b = bb == null ? -1 : TriBone(bb, tris, t * 3);
-                group[t] = b >= 0 && b < bones.Count ? Group(bones[b].Name) : "other";
-                root[t] = t;
-            }
-            Func<int, int> find = null;
-            find = a => { while (root[a] != a) { root[a] = root[root[a]]; a = root[a]; } return a; };
-            var at = new Dictionary<string, int>();                 // a place and a group -> a triangle there
-            for (int t = 0; t < n; t++)
-                for (int k = 0; k < 3; k++)
-                {
-                    int v = tris[t * 3 + k] * 3;
-                    string place = group[t] + "|" + Math.Round(sp.Points[v] * 500) + "," + Math.Round(sp.Points[v + 1] * 500) + "," + Math.Round(sp.Points[v + 2] * 500);
-                    int other;
-                    if (at.TryGetValue(place, out other)) root[find(t)] = find(other); else at[place] = t;
-                }
-            var size = new Dictionary<int, int>();
-            for (int t = 0; t < n; t++) { int r = find(t), c; size.TryGetValue(r, out c); size[r] = c + 1; }
-            var name = new Dictionary<int, string>();
-            foreach (var g in group.Distinct().ToList())
-            {
-                int from; next.TryGetValue(g, out from);
-                var big = size.Where(e => group[e.Key] == g && e.Value >= 24).OrderByDescending(e => e.Value).ThenBy(e => e.Key).Take(40).ToList();
-                foreach (var e in big) name[e.Key] = g + ":" + (++from);
-                next[g] = from;
-            }
-            var keys = new string[n];
-            for (int t = 0; t < n; t++) { string k; keys[t] = name.TryGetValue(find(t), out k) ? k : group[t] + ":0"; }
-            return keys;
-        }
-
-        // The pieces as the last picture had them (pieces.bin in the work folder): every point of each, so a
-        // triangle of any of the car's three files finds the piece it belongs to by where it is.
-        static Dictionary<string, Dictionary<long, string>> pieceAt;
-        static long CellOf(double x, double y, double z) { return ((long)Math.Floor(x / 0.05) + 4096) << 40 | ((long)Math.Floor(y / 0.05) + 4096) << 20 | ((long)Math.Floor(z / 0.05) + 4096); }
-
-        public static void SavePieces(string path, Dictionary<string, List<double>> points)
-        {
-            using (var w = new BinaryWriter(new FileStream(path, FileMode.Create, FileAccess.Write)))
-            {
-                w.Write(points.Count);
-                foreach (var kv in points)
-                {
-                    w.Write(kv.Key);
-                    var cells = new HashSet<long>();
-                    for (int i = 0; i + 2 < kv.Value.Count; i += 3) cells.Add(CellOf(kv.Value[i], kv.Value[i + 1], kv.Value[i + 2]));
-                    w.Write(cells.Count);
-                    foreach (long c in cells) w.Write(c);
-                }
-            }
-        }
-
-        public static void LoadPieces(string path)
-        {
-            pieceAt = null;
-            if (!Dropped.Any(d => d.Contains(":")) || !File.Exists(path)) return;
-            pieceAt = new Dictionary<string, Dictionary<long, string>>();
-            using (var r = new BinaryReader(new FileStream(path, FileMode.Open, FileAccess.Read)))
-            {
-                int n = r.ReadInt32();
-                for (int i = 0; i < n; i++)
-                {
-                    string key = r.ReadString(); int cells = r.ReadInt32();
-                    string g = key.Substring(0, key.IndexOf(':'));
-                    Dictionary<long, string> map;
-                    if (!pieceAt.TryGetValue(g, out map)) pieceAt[g] = map = new Dictionary<long, string>();
-                    // a cell two pieces share goes to the one taken out last of all: a kept piece keeps its triangles
-                    for (int c = 0; c < cells; c++) { long cell = r.ReadInt64(); string was; if (!map.TryGetValue(cell, out was) || Dropped.Contains(was)) map[cell] = key; }
-                }
-            }
-        }
-
-        // Is this triangle of the group in a piece the user took out?
-        static bool PieceGone(string g, double[] P, int a, int b, int c)
-        {
-            Dictionary<long, string> map;
-            if (pieceAt == null || !pieceAt.TryGetValue(g, out map)) return false;
-            foreach (int v in new[] { a, b, c })
-                for (int reach = 0; reach <= 2; reach++)
-                {
-                    string found = null; bool kept = false;
-                    for (int dx = -reach; dx <= reach; dx++) for (int dy = -reach; dy <= reach; dy++) for (int dz = -reach; dz <= reach; dz++)
-                    {
-                        if (Math.Max(Math.Abs(dx), Math.Max(Math.Abs(dy), Math.Abs(dz))) != reach) continue;
-                        string key;
-                        if (!map.TryGetValue(CellOf(P[v * 3] + dx * 0.05, P[v * 3 + 1] + dy * 0.05, P[v * 3 + 2] + dz * 0.05), out key)) continue;
-                        if (Dropped.Contains(key)) found = key; else kept = true;
-                    }
-                    if (kept) return false;
-                    if (found != null) return true;
-                }
-            return false;
-        }
+        // The engine and the soft hoses about it.
+        static bool Room(string bone) { return bone != null && Regex.IsMatch(bone, @"^(engine|deform_skinbone|radiator)", RegexOptions.IgnoreCase); }
 
         // the bone most of a triangle's corners hang on (its first corner's when all three differ)
         public static int TriBone(int[] bb, int[] tris, int t)
@@ -207,41 +86,16 @@ namespace Czft
             if (p.Count == 0 || p.Tris == null) return null;
             int[] bb = p.BonesAny();
             if (bb == null) return null;
-            var body = new bool[bones.Count];
-            for (int b = 0; b < bones.Count; b++) body[b] = Body.IsMatch(bones[b].Name);
-            var res = new List<int>(p.Tris.Length);
-            for (int t = 0; t + 2 < p.Tris.Length; t += 3)
+            // nothing of the game car stays but its engine under the bonnet
+            var res = new List<int>();
+            for (int t = 0; !Swapped && t + 2 < p.Tris.Length; t += 3)
             {
-                int n = 0;
-                for (int k = 0; k < 3; k++) { int b = bb[p.Tris[t + k]]; if (b >= 0 && b < body.Length && body[b]) n++; }
-                if (n >= 2) continue;
+                int n = 0, b = TriBone(bb, p.Tris, t);
+                for (int k = 0; k < 3; k++) { int v = bb[p.Tris[t + k]]; if (v >= 0 && v < bones.Count && Body.IsMatch(bones[v].Name)) n++; }
+                if (n >= 2 || b < 0 || b >= bones.Count || !Room(bones[b].Name)) continue;
                 res.Add(p.Tris[t]); res.Add(p.Tris[t + 1]); res.Add(p.Tris[t + 2]);
             }
-            int[] left = res.Count == p.Tris.Length || res.Count == 0 ? p.Tris : res.ToArray();
-            if (All)
-            {
-                // a car of its own keeps one thing of the game car: the engine under the bonnet
-                var eng = new List<int>();
-                for (int t = 0; t + 2 < left.Length; t += 3)
-                {
-                    int b = TriBone(bb, left, t);
-                    if (!Swapped && b >= 0 && b < bones.Count && Group(bones[b].Name) == "engine") { eng.Add(left[t]); eng.Add(left[t + 1]); eng.Add(left[t + 2]); }
-                }
-                return eng.ToArray();
-            }
-            if (Dropped.Count > 0)
-            {
-                var kept = new List<int>(left.Length);
-                for (int t = 0; t + 2 < left.Length; t += 3)
-                {
-                    int b = TriBone(bb, left, t);
-                    string g = b >= 0 && b < bones.Count ? Group(bones[b].Name) : "other";
-                    if (Dropped.Contains(g) || PieceGone(g, p.Points, left[t], left[t + 1], left[t + 2])) continue;
-                    kept.Add(left[t]); kept.Add(left[t + 1]); kept.Add(left[t + 2]);
-                }
-                left = kept.ToArray();
-            }
-            return left.Length == p.Tris.Length ? null : left;
+            return res.ToArray();
         }
 
         // Null when the model brings no bonnet of its own, or the game car has none.

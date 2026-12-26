@@ -18,13 +18,13 @@
 //! A car needs all of it at once: its files handed to the game's streamer under the car's own names, its
 //! side records asked of the vehicle store, a row in its archive's asset map and a row in the handling table.
 //! With a piece missing the game stops (a car listed in a map with no files, a car spawned with no handling
-//! row), so it is all or nothing: one incomplete car or one hook that does not take, and no new car and no
-//! changed map is given to the game.
+//! row). So a car that is not whole and that no table names is left out alone; with one the tables name, or a
+//! hook that does not take, no new car and no changed map is given to the game. Why is kept for the menu.
 
 use std::collections::HashMap;
 use std::ffi::CString;
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
 use crate::cars::hook::{self, Regs};
@@ -139,12 +139,122 @@ pub fn load(dir: &Path) -> bool {
     FOUND.get_or_init(|| read(dir)).is_some()
 }
 
+/// Why no new car is given to the game, or a single one is not: a word the menu shows as a sentence (Menu.cs, `carsaid`),
+/// and the car (or file) it is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Why {
+    pub word: &'static str,
+    pub about: String,
+}
+
+/// Files of a car are not there.
+const MISSING: &str = "missing";
+/// The tables beside the cars are not there, or are older than the cars.
+const TABLES: &str = "tables";
+/// A path the game's buffers do not hold.
+const PATH: &str = "path";
+/// Another mod changed the same place of the game before this one.
+const OTHER: &str = "othermod";
+
+static ALL_OFF: Mutex<Option<Why>> = Mutex::new(None);
+static ONE_OFF: Mutex<Vec<(u64, Why)>> = Mutex::new(Vec::new());
+
+fn all_off(word: &'static str, about: &str) {
+    let mut off = ALL_OFF.lock().unwrap_or_else(|e| e.into_inner());
+    if off.is_none() {
+        *off = Some(Why { word, about: about.to_string() });
+    }
+}
+
+fn one_off(car: &str, word: &'static str) {
+    ONE_OFF.lock().unwrap_or_else(|e| e.into_inner()).push((name64(car), Why { word, about: car.to_string() }));
+}
+
+/// What keeps the new car of that name from coming, or `None`.
+pub fn problem(name: u64) -> Option<Why> {
+    if let Some((_, why)) = ONE_OFF.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|o| o.0 == name) {
+        return Some(why.clone());
+    }
+    if any() {
+        return None;
+    }
+    Some(ALL_OFF.lock().unwrap_or_else(|e| e.into_inner()).clone().unwrap_or(Why { word: TABLES, about: String::new() }))
+}
+
+/// The game knows no model of a new car that was given to it: what is likely behind it.
+pub fn unknown(car: &str) -> Why {
+    // The game took its list of cars or its one record of all cars from somewhere else than our copies.
+    let ours = LIST_GIVEN.load(Relaxed) && MERGED_GIVEN.load(Relaxed);
+    Why { word: if ours { TABLES } else { OTHER }, about: car.to_string() }
+}
+
+static LIST_GIVEN: AtomicBool = AtomicBool::new(false);
+static MERGED_GIVEN: AtomicBool = AtomicBool::new(false);
+
+/// The changed copy of the entry `name` was given to the game.
+pub fn given(name: u64) {
+    if name == LIST {
+        LIST_GIVEN.store(true, Relaxed);
+    } else if name == MERGED {
+        MERGED_GIVEN.store(true, Relaxed);
+    }
+}
+
+/// One car's folder as it was found.
+struct Folder {
+    car: String,
+    group: String,
+    files: Vec<File>,
+    /// What is wrong with it.
+    wrong: Option<&'static str>,
+}
+
+fn folder(path: &Path, car: String) -> Folder {
+    let info = std::fs::read_to_string(path.join("car.txt")).unwrap_or_default();
+    let group = info.trim_start_matches('\u{feff}').lines().find_map(|l| l.trim().strip_prefix("group=")).map(|g| g.trim().to_ascii_lowercase()).unwrap_or_default();
+    let mut wrong = None;
+    if group.is_empty() {
+        log(&format!("new cars: {car} has no car.txt with its group"));
+        wrong = Some(MISSING);
+    }
+    let mut files = Vec::new();
+    let mut take = |file: std::path::PathBuf, name32: u32, name64: u64| match c_path(&file) {
+        _ if !std::fs::metadata(&file).is_ok_and(|m| m.is_file() && m.len() > 0) => {
+            log(&format!("new cars: {car} lacks {}", file.display()));
+            wrong = Some(MISSING);
+        }
+        None => {
+            log(&format!("new cars: the path is too long or not plain English letters: {}", file.display()));
+            wrong = wrong.or(Some(PATH));
+        }
+        Some(path) => files.push(File { path, name32, name64 }),
+    };
+    for suffix in MODELS {
+        take(path.join(format!("{car}{suffix}.zft")), 0, 0);
+    }
+    for record in RECORDS {
+        let name = format!("{car}/{record}");
+        take(path.join(format!("{record}.zmt")), joaat(&name), name64(&name));
+    }
+    Folder { car, group, files, wrong }
+}
+
+/// The names a table holds, of those looked for: 8-byte ones, or 4-byte ones (`short`), each on its own boundary.
+fn held(table: &[u8], names: &[u64], short: bool) -> Vec<bool> {
+    let mut has = vec![false; names.len()];
+    let step = if short { 4 } else { 8 };
+    for piece in table.chunks_exact(step) {
+        let v = if short { u64::from(u32::from_le_bytes(piece.try_into().unwrap())) } else { u64::from_le_bytes(piece.try_into().unwrap()) };
+        if let Some(i) = names.iter().position(|n| *n == v) {
+            has[i] = true;
+        }
+    }
+    has
+}
+
 fn read(dir: &Path) -> Option<Found> {
-    let list = std::fs::read_dir(dir).ok()?;
-    let mut found = Found { cars: Vec::new(), files: Vec::new(), maps: HashMap::new(), handling: CString::default() };
-    let mut groups = Vec::new();
-    let mut whole = true;
-    for entry in list.flatten() {
+    let mut folders = Vec::new();
+    for entry in std::fs::read_dir(dir).ok()?.flatten() {
         let path = entry.path();
         if !path.is_dir() {
             continue;
@@ -154,81 +264,96 @@ fn read(dir: &Path) -> Option<Found> {
             log(&format!("new cars: the folder {} is not a car's name: left alone", path.display()));
             continue;
         }
-        let info = std::fs::read_to_string(path.join("car.txt")).unwrap_or_default();
-        let group = info.lines().find_map(|l| l.trim().strip_prefix("group=")).map(|g| g.trim().to_ascii_lowercase());
-        let Some(group) = group.filter(|g| !g.is_empty()) else {
-            log(&format!("new cars: {car} has no car.txt with its group"));
-            whole = false;
-            continue;
-        };
-        let mut files = Vec::new();
-        for suffix in MODELS {
-            let file = path.join(format!("{car}{suffix}.zft"));
-            match c_path(&file).filter(|_| file.is_file()) {
-                Some(c) => files.push(File { path: c, name32: 0, name64: 0 }),
-                None => {
-                    log(&format!("new cars: {car} lacks {} (or its path is too long or not plain English letters)", file.display()));
-                    whole = false;
-                }
-            }
+        folders.push(folder(&path, car));
+    }
+    if folders.is_empty() {
+        return None;
+    }
+    // Which cars each table knows. A car no table knows can be left out alone; one that some table names and that is
+    // not whole cannot (the game stops over a listed car with no files), so then no new car is given.
+    let long: Vec<u64> = folders.iter().map(|f| name64(&f.car)).collect();
+    let short: Vec<u64> = folders.iter().map(|f| u64::from(joaat(&f.car))).collect();
+    let mut in_any = vec![false; folders.len()];
+    let mut in_all = vec![true; folders.len()];
+    for (file, is_short) in [("vehiclelist.zmt", true), ("vehiclehandling.zmt", true), ("merged.zmt", false)] {
+        let table = std::fs::read(dir.join(file)).unwrap_or_default();
+        if table.is_empty() {
+            log(&format!("new cars: {} is not there", dir.join(file).display()));
         }
-        for record in RECORDS {
-            let file = path.join(format!("{record}.zmt"));
-            let name = format!("{car}/{record}");
-            match c_path(&file).filter(|_| file.is_file()) {
-                Some(c) => files.push(File { path: c, name32: joaat(&name), name64: name64(&name) }),
-                None => {
-                    log(&format!("new cars: {car} lacks {}", file.display()));
-                    whole = false;
-                }
-            }
-        }
-        let Ok(name) = CString::new(car.clone()) else { continue };
-        log(&format!("new car: {car} (in {group})"));
-        found.cars.push(name);
-        found.files.extend(files);
-        if !groups.contains(&group) {
-            groups.push(group);
+        for (i, has) in held(&table, if is_short { &short } else { &long }, is_short).into_iter().enumerate() {
+            in_any[i] |= has;
+            in_all[i] &= has;
         }
     }
-    if found.cars.is_empty() && whole {
+    let mut groups: Vec<String> = folders.iter().map(|f| f.group.clone()).filter(|g| !g.is_empty()).collect();
+    groups.sort();
+    groups.dedup();
+    for group in &groups {
+        let table = std::fs::read(dir.join(format!("{group}.zmt"))).unwrap_or_default();
+        for (i, has) in held(&table, &long, false).into_iter().enumerate() {
+            in_any[i] |= has;
+            if folders[i].group == *group {
+                in_all[i] &= has;
+            }
+        }
+    }
+    let mut found = Found { cars: Vec::new(), files: Vec::new(), maps: HashMap::new(), handling: CString::default() };
+    let mut used = Vec::new();
+    let mut whole = true;
+    // Cars the tables were made with (the program writes their names) whose folder is gone.
+    for name in std::fs::read_to_string(dir.join("tables.txt")).unwrap_or_default().lines().map(str::trim).filter(|n| !n.is_empty()) {
+        if !folders.iter().any(|f| f.car == name) {
+            log(&format!("new cars: the tables name {name}, whose folder is gone"));
+            all_off(TABLES, name);
+            whole = false;
+        }
+    }
+    for (i, f) in folders.into_iter().enumerate() {
+        let wrong = f.wrong.or((!in_all[i]).then_some(TABLES));
+        if let Some(word) = wrong {
+            if in_any[i] {
+                log(&format!("new cars: {} is not whole ({word}) and the tables name it", f.car));
+                all_off(word, &f.car);
+                whole = false;
+            } else {
+                log(&format!("new cars: {} is left out ({word}): install it again with the program", f.car));
+                one_off(&f.car, word);
+            }
+            continue;
+        }
+        let Ok(name) = CString::new(f.car.clone()) else { continue };
+        log(&format!("new car: {} (in {})", f.car, f.group));
+        found.cars.push(name);
+        found.files.extend(f.files);
+        if !used.contains(&f.group) {
+            used.push(f.group);
+        }
+    }
+    if whole && found.cars.is_empty() {
         return None;
     }
     let zmt = EXTENSIONS.iter().position(|e| *e == "zmt").unwrap_or(11) as u8;
-    for group in &groups {
-        let file = dir.join(format!("{group}.zmt"));
-        match c_path(&file).filter(|_| file.is_file()) {
-            Some(c) => {
-                found.maps.insert(name64(group), (zmt, c));
-            }
-            None => {
-                log(&format!("new cars: the asset map {} is not there", file.display()));
-                whole = false;
-            }
-        }
-    }
-    for (file, entry) in [("vehiclelist.zmt", LIST), ("merged.zmt", MERGED)] {
-        let path = dir.join(file);
-        match c_path(&path).filter(|_| path.is_file()) {
+    let maps = used.iter().map(|g| (format!("{g}.zmt"), name64(g))).chain([("vehiclelist.zmt".to_string(), LIST), ("merged.zmt".to_string(), MERGED)]);
+    for (file, entry) in maps {
+        match c_path(&dir.join(&file)) {
             Some(c) => {
                 found.maps.insert(entry, (zmt, c));
             }
             None => {
-                log(&format!("new cars: {} is not there", path.display()));
+                all_off(PATH, &file);
                 whole = false;
             }
         }
     }
-    let table = dir.join("vehiclehandling.zmt");
-    match c_path(&dir.join("vehiclehandling")).filter(|_| table.is_file()) {
+    match c_path(&dir.join("vehiclehandling")) {
         Some(c) => found.handling = c,
         None => {
-            log(&format!("new cars: the handling table {} is not there", table.display()));
+            all_off(PATH, "vehiclehandling");
             whole = false;
         }
     }
     if !whole {
-        log("new cars: something is missing, so no new car is given to the game (install the cars again from Czft)");
+        log("new cars: something is missing, so no new car is given to the game (open the program: it mends them)");
         return None;
     }
     log(&format!("new cars: {} ready", found.cars.len()));
@@ -259,7 +384,8 @@ pub unsafe fn install(base: usize, size: usize) {
     // SAFETY: inside the mapped image.
     let known = unsafe { crate::cars::bytes_are(base, size, REQUEST, &REQUEST_HEAD) && crate::cars::bytes_are(base, size, TABLE, &TABLE_HEAD) };
     if !known {
-        log("new cars: the game's code is not where it is known: no new car is given to the game");
+        all_off(OTHER, "");
+        log("new cars: the game's code is not where it is known (another mod changed it?): no new car is given to the game");
         return;
     }
     // SAFETY: the game's mapped code, its first bytes checked; no game code has run yet.
@@ -269,7 +395,10 @@ pub unsafe fn install(base: usize, size: usize) {
             ON.store(true, Relaxed);
             log("new cars: hooked");
         }
-        Err(e) => log(&format!("new cars: the hook failed ({e}): no new car is given to the game")),
+        Err(e) => {
+            all_off(OTHER, "");
+            log(&format!("new cars: the hook failed ({e}): no new car is given to the game"));
+        }
     }
 }
 
@@ -307,7 +436,13 @@ unsafe extern "C" fn on_request(regs: *mut Regs) {
     if !pointer_ok(store) || unsafe { *(store as *const u64) } != b + VEHICLES {
         return;
     }
-    if DONE.swap(true, Relaxed) {
+    // SAFETY: the game's own global: the loose streamer, a live object once it is there.
+    let raw_there = unsafe {
+        let raw = *((b + RAW) as *const u64);
+        pointer_ok(raw) && *(raw as *const u64) == b + RAW_METHODS
+    };
+    // (not there yet: tried again at the store's next request)
+    if !raw_there || DONE.swap(true, Relaxed) {
         return;
     }
     let Some(Some(found)) = FOUND.get() else { return };
@@ -315,10 +450,6 @@ unsafe extern "C" fn on_request(regs: *mut Regs) {
     // called on the game's thread, as the game itself calls them here.
     unsafe {
         let raw = *((b + RAW) as *const u64);
-        if !pointer_ok(raw) || *(raw as *const u64) != b + RAW_METHODS {
-            log("new cars: the game's loose-file streamer is not there: nothing registered");
-            return;
-        }
         let add: unsafe extern "C" fn(u64, *const u8, u8, u8) -> u32 = std::mem::transmute((b + RAW_ADD) as usize);
         let register: unsafe extern "C" fn(*mut u32, u32) = std::mem::transmute(b as usize + REGISTER);
         let mut names = HashMap::new();
@@ -327,6 +458,9 @@ unsafe extern "C" fn on_request(regs: *mut Regs) {
             let index = add(raw, file.path.as_ptr().cast(), 1, 0xFF) & 0xFFFF;
             if index == 0xFFFF {
                 log(&format!("new cars: the game could not open {}", file.path.to_string_lossy()));
+                if let Some(car) = Path::new(&*file.path.to_string_lossy()).parent().and_then(Path::file_name).and_then(|n| n.to_str()) {
+                    one_off(car, MISSING);
+                }
                 continue;
             }
             names.insert(index, (file.name32, file.name64));
@@ -376,5 +510,48 @@ mod tests {
         assert_eq!(joaat("rancher"), 0x52db_01e0);
         assert_eq!(joaat("Rancher"), 0x52db_01e0);
         assert_eq!(joaat("vehiclehandling"), 0x06d3_d6cf);
+    }
+
+    /// Writes a folder of new cars: each car's files, and tables naming `listed`.
+    fn cars_in(name: &str, cars: &[&str], listed: &[&str]) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("carsvimod-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for car in cars {
+            let d = dir.join(car);
+            std::fs::create_dir_all(&d).unwrap();
+            for f in MODELS.iter().map(|m| format!("{car}{m}.zft")).chain(RECORDS.iter().map(|r| format!("{r}.zmt"))) {
+                std::fs::write(d.join(f), "x").unwrap();
+            }
+            std::fs::write(d.join("car.txt"), "group=suv\r\n").unwrap();
+        }
+        let shorts: Vec<u8> = listed.iter().flat_map(|c| joaat(c).to_le_bytes()).collect();
+        let longs: Vec<u8> = listed.iter().flat_map(|c| name64(c).to_le_bytes()).chain([0; 8]).collect();
+        for (f, b) in [("vehiclelist", &shorts), ("vehiclehandling", &shorts), ("merged", &longs), ("suv", &longs)] {
+            std::fs::write(dir.join(format!("{f}.zmt")), b).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn a_broken_leftover_does_not_take_the_others_with_it() {
+        let names = |d: &Path| read(d).map(|f| f.cars.iter().map(|c| c.to_string_lossy().into_owned()).collect::<Vec<_>>());
+        let d = cars_in("whole", &["land__"], &["land__"]);
+        assert_eq!(names(&d), Some(vec!["land__".to_string()]));
+        // an install that was cut short: a folder with no car.txt, in no table
+        std::fs::create_dir_all(d.join("half__")).unwrap();
+        assert_eq!(names(&d), Some(vec!["land__".to_string()]));
+        assert_eq!(problem(name64("half__")).map(|w| w.word), Some(MISSING));
+        // a whole car the tables were not made with
+        let e = cars_in("late", &["land__", "late__"], &["land__"]);
+        assert_eq!(names(&e), Some(vec!["land__".to_string()]));
+        assert_eq!(problem(name64("late__")).map(|w| w.word), Some(TABLES));
+        // a car the tables name that lost a file: none may go in
+        std::fs::remove_file(e.join("land__").join("land___hi.zft")).unwrap();
+        assert_eq!(names(&e), None);
+        // a car the tables were made with whose folder is gone
+        std::fs::write(d.join("tables.txt"), "land__\r\ngone__\r\n").unwrap();
+        assert_eq!(names(&d), None);
+        let _ = std::fs::remove_dir_all(&d);
+        let _ = std::fs::remove_dir_all(&e);
     }
 }

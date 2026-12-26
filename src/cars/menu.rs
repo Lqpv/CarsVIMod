@@ -13,12 +13,10 @@
 //! A model that is not in memory yet the routine loads at once, which the game does not allow in the
 //! middle of its scripts (it stops itself). So the model is asked for first, the quiet way, and the routine
 //! is called only when the game says the model is there.
-//!
-//! `mods\CarsVIMod\cars\menu.txt`: `seat=off` leaves the player where they stand.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering::Relaxed};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use crate::cars::hook::{self, Regs};
 use crate::cars::log;
@@ -45,7 +43,9 @@ const LOADED_HEAD: [u8; 8] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE];
 const DROP: usize = 0x52D_56F0;
 const DROP_HEAD: [u8; 8] = [0x56, 0x48, 0x83, 0xEC, 0x20, 0x0F, 0xB7, 0x01];
 /// How long a model may take to load.
-const PATIENCE: std::time::Duration = std::time::Duration::from_secs(12);
+const PATIENCE: std::time::Duration = std::time::Duration::from_secs(40);
+/// How long the game's scripts may take to come round to a car asked for.
+const TURN_PATIENCE: std::time::Duration = std::time::Duration::from_secs(8);
 /// The handle of the last car made so (the next one takes it away); its low 17 bits all set = none.
 const LAST: usize = 0x6A9_3230;
 const NONE: u32 = 0x1_FFFF;
@@ -64,20 +64,58 @@ const INTO_HEAD: [u8; 8] = [0x56, 0x48, 0x83, 0xEC, 0x40, 0x83, 0x79, 0x10];
 /// How long the game may take to make the car before the player is left outside it.
 const SEAT_PATIENCE: std::time::Duration = std::time::Duration::from_secs(6);
 
-const VK_F4: i32 = 0x73;
-
 struct Car {
-    title: Vec<u16>,
+    title: String,
+    /// Its name in the game, and that name's hash.
+    car: String,
     name: u64,
+    /// One of `new\`: a car of its own.
+    new: bool,
 }
 
 static CARS: OnceLock<Vec<Car>> = OnceLock::new();
 static BASE: AtomicUsize = AtomicUsize::new(0);
 /// The model asked for, until the game's turn takes it.
 static WANT: AtomicU64 = AtomicU64::new(0);
-static KEY: AtomicUsize = AtomicUsize::new(VK_F4 as usize);
-/// What the last line says: 0 the keys, 1 made, 2 not now (no world yet, or the model did not load), 3 loading.
-static SAID: AtomicUsize = AtomicUsize::new(0);
+/// Where the last car asked for stands, for the menu.
+static SAID: Mutex<Said> = Mutex::new(Said { word: "", about: String::new(), title: String::new(), since: None });
+
+/// `word`: "" nothing asked; "loading"; "made"; else why it did not come, as Menu.cs words it (`carsaid`):
+/// "world", "slow", "noturn", "notmade", "nohook", or one of addon.rs's.
+#[derive(Clone)]
+pub struct Said {
+    pub word: &'static str,
+    /// The car or file the reason is about.
+    pub about: String,
+    pub title: String,
+    since: Option<std::time::Instant>,
+}
+
+fn say(word: &'static str, about: &str) {
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    said.word = word;
+    said.about = about.to_string();
+}
+
+/// Where the last car asked for stands now.
+pub fn said() -> Said {
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    // Still not taken: the game's scripts are not running (a loading screen, or a menu of the game's).
+    if said.word == "loading" && WANT.load(Relaxed) != 0 && said.since.is_some_and(|t| t.elapsed() > TURN_PATIENCE) {
+        WANT.store(0, Relaxed);
+        said.word = "noturn";
+        log("car list: the game's scripts did not take the car asked for");
+    }
+    said.clone()
+}
+
+/// The menu was opened: what was said of an earlier car is old.
+pub fn hush() {
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if said.word != "loading" {
+        said.word = "";
+    }
+}
 /// The model being loaded (its name), 0 = none; the rest of that state is the game's turn's own.
 static LOADING: AtomicU64 = AtomicU64::new(0);
 
@@ -94,7 +132,7 @@ static mut TURN_STATE: Turn = Turn { request: 0, since: None, looked: None, seat
 static SEATING: AtomicBool = AtomicBool::new(false);
 /// This turn is our own call of the hooked routine.
 static INSIDE: AtomicBool = AtomicBool::new(false);
-/// `seat=off` in menu.txt: the car is left before the player, as the game's cheats do.
+/// Off when the game's seat routines are not where they are known: the car is left before the player.
 static SEAT: AtomicBool = AtomicBool::new(true);
 
 /// The game's context of a script routine's call.
@@ -135,10 +173,12 @@ unsafe fn seat(base: usize, since: std::time::Instant) -> bool {
         if car == 0 {
             if since.elapsed() > SEAT_PATIENCE {
                 log("car list: the car did not show up in time: the player stays outside");
+                say("notmade", "");
                 return true;
             }
             return false;
         }
+        say("made", "");
         let mut name = [0u64; 2];
         let script_name: unsafe extern "C" fn(usize, *mut [u64; 2], u32) = std::mem::transmute(base + SCRIPT_NAME);
         script_name(car, &mut name, 2);
@@ -158,10 +198,6 @@ unsafe fn seat(base: usize, since: std::time::Instant) -> bool {
         log("car list: the player was put in the driver's seat");
         true
     }
-}
-
-fn wide(text: &str) -> Vec<u16> {
-    text.encode_utf16().collect()
 }
 
 /// The installed cars of `dir` (`mods\carloader`), the new ones first, each group by name.
@@ -187,12 +223,13 @@ fn cars(dir: &Path) -> Vec<Car> {
     }
     new.sort();
     swapped.sort();
-    new.into_iter().chain(swapped).map(|(title, car)| Car { title: wide(&title), name: crate::cars::name64(&car) }).collect()
+    let car = |new: bool| move |(title, car): (String, String)| Car { title, name: crate::cars::name64(&car), car, new };
+    new.into_iter().map(car(true)).chain(swapped.into_iter().map(car(false))).collect()
 }
 
 /// The installed cars' titles, in the list's order (for the mod's menu).
 pub fn titles() -> Vec<String> {
-    CARS.get().map(|c| c.iter().map(|car| String::from_utf16_lossy(&car.title)).collect()).unwrap_or_default()
+    CARS.get().map(|c| c.iter().map(|car| car.title.clone()).collect()).unwrap_or_default()
 }
 
 /// True once the game's turn is hooked: a car asked for will come.
@@ -202,34 +239,41 @@ pub fn ready() -> bool {
 
 /// Asks for the car of that place in the list; it is made before the player on one of the game's next turns.
 pub fn spawn(index: usize) {
-    if let Some(car) = CARS.get().and_then(|c| c.get(index)) {
-        log(&format!("car list: {} asked for from the menu", String::from_utf16_lossy(&car.title)));
-        WANT.store(car.name, Relaxed);
+    let Some(car) = CARS.get().and_then(|c| c.get(index)) else { return };
+    // The same car pressed again while it loads: it goes on loading.
+    let same = LOADING.load(Relaxed) == car.name || WANT.load(Relaxed) == car.name;
+    if same && said().word == "loading" {
+        return;
     }
+    log(&format!("car list: {} ({}) asked for from the menu", car.title, car.car));
+    let why = if !ready() {
+        Some(("nohook", String::new()))
+    } else if car.new {
+        crate::cars::addon::problem(car.name).map(|w| (w.word, w.about))
+    } else {
+        None
+    };
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    said.title = car.title.clone();
+    said.since = Some(std::time::Instant::now());
+    if let Some((word, about)) = why {
+        log(&format!("car list: it cannot come: {word} {about}"));
+        said.word = word;
+        said.about = about;
+        return;
+    }
+    said.word = "loading";
+    said.about.clear();
+    WANT.store(car.name, Relaxed);
 }
 
-/// Reads the cars and the settings; false when there is nothing to list or the list is turned off.
+/// Reads the cars and the settings; false when there is nothing to list.
 pub fn load(dir: &Path) -> bool {
-    let settings = std::fs::read_to_string(dir.join("menu.txt")).unwrap_or_default();
-    for line in settings.lines().map(str::trim) {
-        if line.eq_ignore_ascii_case("off") {
-            log("car list: turned off (menu.txt)");
-            return false;
-        }
-        if line.eq_ignore_ascii_case("seat=off") {
-            SEAT.store(false, Relaxed);
-        }
-        if let Some(key) = line.strip_prefix("key=").and_then(|k| usize::from_str_radix(k.trim().trim_start_matches("0x"), 16).ok()) {
-            if (1..0xFF).contains(&key) {
-                KEY.store(key, Relaxed);
-            }
-        }
-    }
     let found = cars(dir);
     if found.is_empty() {
         return false;
     }
-    log(&format!("car list: {} cars, key {:#x}", found.len(), KEY.load(Relaxed)));
+    log(&format!("car list: {} cars", found.len()));
     CARS.set(found).is_ok()
 }
 
@@ -294,7 +338,7 @@ unsafe extern "C" fn on_turn(_regs: *mut Regs) {
                 drop_request(state);
             }
             if std::ptr::read_unaligned((base + PLAYER) as *const u64) == 0 {
-                SAID.store(2, Relaxed);
+                say("world", "");
                 log("car list: the player is not in the world yet");
                 return;
             }
@@ -302,8 +346,17 @@ unsafe extern "C" fn on_turn(_regs: *mut Regs) {
             let lookup: unsafe extern "C" fn(u64, *mut u32, u8) -> u64 = std::mem::transmute(base + MODEL);
             lookup(asked, &mut model, 0);
             if !model & NO_MODEL == 0 {
-                SAID.store(2, Relaxed);
-                log(&format!("car list: the game knows no model {asked:#018x}"));
+                let car = CARS.get().and_then(|c| c.iter().find(|c| c.name == asked));
+                // (a game car the game does not know: nothing of the new cars' tables)
+                let (word, about) = match car.filter(|c| c.new) {
+                    Some(c) => {
+                        let why = crate::cars::addon::unknown(&c.car);
+                        (why.word, why.about)
+                    }
+                    None => ("notmade", String::new()),
+                };
+                say(word, &about);
+                log(&format!("car list: the game knows no model {asked:#018x} ({about}): {word}"));
                 return;
             }
             let ask: unsafe extern "C" fn(*mut u16, *const u32, usize, *const u32, u8, u8, u8, *const [u64; 2]) = std::mem::transmute(base + ASK);
@@ -312,7 +365,6 @@ unsafe extern "C" fn on_turn(_regs: *mut Regs) {
             state.since = Some(std::time::Instant::now());
             state.looked = None;
             LOADING.store(asked, Relaxed);
-            SAID.store(3, Relaxed);
             log(&format!("car list: asked the game to load {asked:#018x} (model {model:#x})"));
         }
         if let Some(asked) = state.seat {
@@ -338,7 +390,7 @@ unsafe extern "C" fn on_turn(_regs: *mut Regs) {
         if loaded(&mut state.request) & 1 == 0 {
             if since.elapsed() > PATIENCE {
                 drop_request(state);
-                SAID.store(2, Relaxed);
+                say("slow", "");
                 log(&format!("car list: {name:#018x} did not load in time"));
             }
             return;
@@ -355,8 +407,9 @@ unsafe extern "C" fn on_turn(_regs: *mut Regs) {
         if SEAT.load(Relaxed) {
             state.seat = Some(std::time::Instant::now());
             SEATING.store(true, Relaxed);
+        } else {
+            say("made", "");
         }
-        SAID.store(1, Relaxed);
     }
 }
 

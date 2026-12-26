@@ -295,6 +295,6 @@ foreach ($Mods in $ModsDirs) {
 Say ""
 Say "  Done. CarsVIMod is installed." Green
 Say "  Pad: B+X = manual on/off, B = up, X = down, LB = clutch." Gray
-Say "  Gear gauge: shown while driving; style and place in the in-game menu (R1 + Left or Home) or on the Gauge page of CarsVIMod.exe. Your cars: the first row of that menu." Gray
+Say "  Gear gauge: shown while driving; style and place in the in-game menu (R1 + Right or Home) or on the Gauge page of CarsVIMod.exe. Your cars: the first row of that menu." Gray
 Say "  Log: logs\manual6.log beside the mods folder. MANUAL6=0 turns the gearbox part off, CARSVIMOD_CARS=0 the cars, MANUAL6_OVERLAY=0 the display." Gray
 exit 0

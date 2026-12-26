@@ -1,4 +1,4 @@
-﻿// Engine.cs: the converter itself. Czft.exe runs it as a second copy of its own (Czft.exe --engine ...), so a long
+// Engine.cs: the converter itself. Czft.exe runs it as a second copy of its own (Czft.exe --engine ...), so a long
 // conversion never freezes the window.
 //
 //   --engine probe <model file>                    -> work folder, the model's measures, cars ranked
@@ -97,12 +97,7 @@ namespace Czft
                         if (double.TryParse(w[a], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v)) PlateExtra[a] = Math.Max(-1.5, Math.Min(1.5, v / 100));
                     }
                 }
-                // --drop <a,b,...>: groups of the game car's kept pieces the user took out (Bay.Group)
-                int dx = Array.IndexOf(argv, "--drop");
-                if (dx >= 0 && dx + 1 < argv.Length) Bay.Dropped = new HashSet<string>(argv[dx + 1].ToLowerInvariant().Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries));
-                // --own: nothing of the game car's kept pieces stays. --motor <car>, --sound <car>: the game car whose
-                // engine with gearbox, and whose sound, a new car takes.
-                Bay.All = argv.Contains("--own");
+                // --motor <car>, --sound <car>: the game car whose engine with gearbox, and whose sound, a new car takes.
                 int mx = Array.IndexOf(argv, "--motor"), sx = Array.IndexOf(argv, "--sound");
                 NewCars.Motor = mx >= 0 && mx + 1 < argv.Length ? argv[mx + 1].ToLowerInvariant() : null;
                 NewCars.Sound = sx >= 0 && sx + 1 < argv.Length ? argv[sx + 1].ToLowerInvariant() : null;
@@ -178,10 +173,21 @@ namespace Czft
                 {
                     // unnew <the runner's folder> <car>...: takes new cars out and writes the two tables again
                     var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true);
+                    UntilClosed(argv[1]);
                     Say(30, "أحذف السيارة وأرتب جداول اللعبة");
                     NewCars.Remove(Game(), Data, mods, argv.Skip(2).Select(a => a.ToLowerInvariant()).ToList());
                     Say(100, "خلص");
                     Result(new Dictionary<string, object> { { "removed", argv.Skip(2).ToArray() } });
+                }
+                else if (cmd == "mend" && argv.Length > 1)
+                {
+                    // mend <the runner's folder>: puts the new cars right (NewCars.Mend)
+                    var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true);
+                    UntilClosed(argv[1]);
+                    Say(30, "أصلّح السيارات وأرتب جداول اللعبة");
+                    var gone = NewCars.Mend(Game(), Data, mods);
+                    Say(100, "خلص");
+                    Result(new Dictionary<string, object> { { "removed", gone.ToArray() } });
                 }
                 else if (cmd == "parts" && argv.Length > 1)
                 {
@@ -337,6 +343,18 @@ namespace Czft
             catch { return ""; }
         }
 
+        // The game notes the sizes of its cars' files as it starts: a file changed under it later is read into a place made for the
+        // old one, and the game stops as the car comes out. So nothing is written while a runner of that folder is up. The window
+        // asks before it starts, but a car takes a minute or two to make, time enough to start the game.
+        static void UntilClosed(string runner)
+        {
+            for (int i = 0; Runners.Running(runner); i++)
+            {
+                if (i >= 1800) throw new Failure("السيارة جاهزة وما تركّبت لأن اللعبة شغّالة: سكّر اللعبة وركّبها مرة ثانية");
+                Say(97, "اللعبة شغّالة: سكّرها وبكمل التركيب لحالي");
+                System.Threading.Thread.Sleep(2000);
+            }
+        }
         static void Say(int pct, string msg) { stdout.WriteLine("@P " + pct + " " + OneLine(msg)); }
         static void Result(object v) { stdout.WriteLine("@R " + Js().Serialize(v)); }
 
@@ -494,7 +512,7 @@ namespace Czft
         const string Interior = @"^(interior|steering.*|dash.*|gas|brake|clutch|shifter.*|sunvisor.*|mirror_mount|handbrake|gear.*)$";
         static readonly Dictionary<string, int> Caps = new Dictionary<string, int> {
             { "paint", 50000 }, { "paintdoor", 45000 }, { "trim", 45000 }, { "interior", 45000 }, { "seats", 25000 }, { "doorinner", 30000 },
-            { "glass", 8000 }, { "lens", 12000 }, { "lightinner", 8000 }, { "emissive", 3000 }, { "decal", 6000 } };
+            { "glass", 8000 }, { "lens", 12000 }, { "lightinner", 18000 }, { "emissive", 8000 }, { "decal", 6000 } };
 
         static int Count(PartInfo p, string rx) { return p.BoneCount.Where(b => Regex.IsMatch(b.Key, rx)).Sum(b => b.Value); }
         static double Share(PartInfo p, string rx)
@@ -573,7 +591,7 @@ namespace Czft
         // ---- Steps -----------------------------------------------------------------------------------------------
         // The model's units to metres: the factor that puts its wheelbase where a car's is.
         // The user's own word on the model's size (--size, in hundredths): some models are drawn bigger than the car.
-        static double Size = 1.0;
+        internal static double Size = 1.0;
 
         static string Over;
         static readonly Dictionary<string, string> Made = new Dictionary<string, string>();
@@ -590,22 +608,24 @@ namespace Czft
             if (job.ContainsKey("detail") && Num(job["detail"]) < 0.995) sb.Append("detail=" + ((int)Math.Round(Num(job["detail"]) * 100)).ToString() + "\r\n");
             if (job.ContainsKey("lamps") && job["lamps"].ToString() != "") sb.Append("lamps=" + job["lamps"] + "\r\n");
             foreach (var kv in Made) sb.Append(kv.Key + "=" + kv.Value + "\r\n");
-            if (Bay.All) sb.Append("own=1\r\n");
             return sb.ToString();
         }
 
-        static double RealScale(double wb)
+        static double RealScale(Measures m)
         {
+            double wb = m.Wheelbase, r = m.Radius;
             foreach (double f in new[] { 1, 0.01, 100, 0.0254, 0.3048, 0.1, 10, 0.001, 1000 })
-                if (wb * f >= 1.8 && wb * f <= 4.8) return f;
-            return 1;
+                if (wb * f >= 1.8 && wb * f <= 4.8 && !(r > 0 && (r * f < 0.22 || r * f > 0.75))) return f;
+            // (drawn to no unit at all: a car's wheel is about a third of a metre from its middle to the road)
+            if (r > 0 && wb > 0) { double f = 0.33 / r; return Math.Max(2.1, Math.Min(4.0, wb * f)) / wb; }
+            return wb > 0 && (wb < 1.8 || wb > 4.8) ? 2.7 / wb : 1;
         }
 
         static CarModel Open(string source, out Measures m)
         {
             CarModel model = CarModel.Load(source, Say);
             if (model.Pieces.Count == 0) throw new Failure("ما في الملف أي مجسم");
-            m = Roles.Study(model);
+            m = Roles.Study(model); if (Environment.GetEnvironmentVariable("CZFT_LIST") != null) foreach (var q in model.Pieces) { double[] lk; bool got = model.LookOf(q, out lk); Console.Error.WriteLine("LIST " + q.Bone + " " + q.Role + " " + q.Tris + " " + q.Name + (got ? " look " + string.Join(" ", lk.Select(v => v.ToString("0.00"))) : "")); }
             return model;
         }
 
@@ -644,7 +664,7 @@ namespace Czft
                 roles[p.Role] = (roles.ContainsKey(p.Role) ? (int)roles[p.Role] : 0) + p.Tris;
                 triangles += p.Tris;
             }
-            double f = RealScale(m.Wheelbase);
+            double f = model.Kind == "gta5" ? 1.0 : RealScale(m);
             double wb = m.Wheelbase * f * Size, track = m.Track * f * Size;
             int doors = Math.Max(0, m.Doors);
             var cars = Cars();
@@ -708,7 +728,7 @@ namespace Czft
             if (stockAxles != null)
             {
                 // the model's own size; its axles as near the game car's as the cabin allows
-                s = (model.Kind == "gta5" ? 1.0 : RealScale(m.Wheelbase)) * Size;
+                s = (model.Kind == "gta5" ? 1.0 : RealScale(m)) * Size;
                 double wb = m.Wheelbase * s, between = (stockAxles[0] + stockAxles[1]) / 2;
                 frontY = between + wb / 2;
                 Bone seat = Zft.Bones(stock.Res, stock.Drawable).FirstOrDefault(b => b.Name == "seat_dside_f");
@@ -770,7 +790,15 @@ namespace Czft
             // A model's lamps keep the game car's light material (the one that glows) while they fit its light part.
             // The lamps of the model's extras (light bars, spot lamps), and whatever is over that part's room, are
             // drawn as trim with the model's own pictures instead of being crushed into that one part.
-            if (model.Kind != "gta5") NameLamps(pieces, model, quiet);
+            // (a file that names its lamps by their bones is believed; what glows on no lamp's bone, and a lamp piece
+            // that runs round the car's corner to the side, is still told by its place and colour)
+            Action<string> heard = line => { if (!quiet) Console.Error.WriteLine(line); };
+            Straighten.Strays(pieces, frontY, rearY, heard); Straighten.Sheets(pieces, model, heard);
+            Straighten.Panes(pieces, heard);
+            NameLamps(pieces, model, quiet, model.Kind == "gta5");
+            Straighten.Twins(pieces, model, heard);
+            Straighten.Tailgate(pieces, rearY, heard);
+            SelfCheck.Said(work, pieces, model, heard);
             foreach (string tv in (Environment.GetEnvironmentVariable("CZFT_LAMPTEST") ?? "").Split(';'))
             {
                 int eq = tv.IndexOf('='); if (eq <= 0) continue;
@@ -778,15 +806,42 @@ namespace Czft
                 if (val != "lens" && val != "trim") continue;
                 foreach (var p in pieces.Where(q => (q.Name ?? "").Contains(tv.Substring(0, eq)))) p.Role = val;
             }
+            foreach (string end in new[] { "plate_f", "plate_r" })
+            {
+                if (plates.ContainsKey(end) || !Zft.Bones(stock.Res, stock.Drawable).Any(b => b.Name == end)) continue;
+                double[] pc = PanelCut.Plate(pieces, model, end == "plate_f", end == "plate_f" ? frontY : rearY); if (pc == null) continue;
+                plates[end] = pc.Select(v => Math.Round(v, 3)).ToArray(); if (!quiet) Console.Error.WriteLine(end + ": the model's own number plate told by its shape, at " + string.Join(" ", plates[end].Select(v => v.ToString(CultureInfo.InvariantCulture))));
+            }
             Bone seatAt = Zft.Bones(stock.Res, stock.Drawable).FirstOrDefault(b => b.Name == "seat_dside_f");
             NameParts(work, pieces, frontY, rearY, model.Kind != "gta5", seatAt == null ? null : seatAt.Pos);
+            PanelCut.Undersides(pieces);
+            // (what draws with the cabin's leather but lies wholly at the car's very end, a bumper or a lamp's back, is no upholstery:
+            // it took the seats' colour)
+            {
+                double e0 = double.MaxValue, e1 = double.MinValue; foreach (var p in pieces.Where(q => q.Role == "paint" || q.Role == "paintdoor")) for (int i = 0; i < p.Verts; i++) { e0 = Math.Min(e0, p.P[i * 3 + 1]); e1 = Math.Max(e1, p.P[i * 3 + 1]); }
+                foreach (var p in pieces.Where(q => (q.Role == "interior" || q.Role == "seats") && q.Rigid == null && q.Verts > 0))
+                {
+                    double a = double.MaxValue, b = double.MinValue; for (int i = 0; i < p.Verts; i++) { a = Math.Min(a, p.P[i * 3 + 1]); b = Math.Max(b, p.P[i * 3 + 1]); }
+                    if (b < e0 + 0.12 * (e1 - e0) || a > e1 - 0.12 * (e1 - e0)) p.Role = "trim";
+                }
+            }
+            // where people sit in it, and what its seats are made of (SeatFit.cs)
+            var hints = model.Bones == null ? null : model.Bones.Where(kv => kv.Key.StartsWith("seat_")).ToDictionary(kv => kv.Key, kv => kv.Value);
+            HashSet<Piece> sat; Action<string> tell = line => { if (!quiet) Console.Error.WriteLine(line); };
+            Dictionary<string, double[]> places = SeatFit.Places(stock, pieces, WheelAt, hints, tell, out sat);
+            SeatFit.Upholster(pieces, places, sat, tell);
+            { double side = 0; foreach (var p in pieces.Where(q => q.Role == "paint" || q.Role == "paintdoor")) for (int i = 0; i < p.P.Length; i += 3) side = Math.Max(side, Math.Abs(p.P[i])); if (Environment.GetEnvironmentVariable("CZFT_NOBARE") == null) SelfCheck.Bare(pieces, places, side, tell); }
+            SelfCheck.Said(work, pieces, model, tell);
             if (model.Pictures != null && roles.ContainsKey("trim"))
             {
                 // A rear lamp of a GTA V model is a flat face with the lamp's picture on it and no red glass over it:
                 // in the game car's light material it would be a grey face. It is drawn with its picture, and the
                 // lights of that lamp still start from it.
-                LampSheet = !(roles.ContainsKey("emissive") && roles.ContainsKey("lightinner") && roles["emissive"] != null && roles["emissive"] != roles["lightinner"]);
+                // (always: a car file of its own shows every lamp by the model's picture. In place of a game car that has a
+                // part for glowing pictures, the lamp part keeps the game's own: tex\glow.txt says so to the build)
+                LampSheet = true;
                 bool glowPart = roles.ContainsKey("emissive") && roles.ContainsKey("lightinner") && roles["emissive"] != null && roles["emissive"] != roles["lightinner"];
+                { string told = Path.Combine(work, "tex", "glow.txt"); if (glowPart) { Directory.CreateDirectory(Path.Combine(work, "tex")); File.WriteAllText(told, ""); } else if (File.Exists(told)) File.Delete(told); }
                 foreach (var p in pieces.Where(q => q.Role == "lightinner"))
                 {
                     string n = p.Name ?? ""; int dot = n.IndexOf('.'); if (dot >= 0) n = n.Substring(0, dot);
@@ -795,6 +850,44 @@ namespace Czft
                     // (a game car with no glowing-picture part: the face stays a lamp, and the lamp part itself takes the
                     // model's pictures, LampSheet)
                     if (rear && glowPart && p.UV != null && model.Pictures.ContainsKey(p.Texture ?? "")) p.Role = "emissive";
+                }
+                // A model's lamp is glass in several layers (outer cover, red glass, inner lens). Each drawn as the
+                // game's lamp glass darkens what is under it: the lamp glowed dim. The widest layer of each lamp stays,
+                // the layers inside it are left out.
+                {
+                    var byLamp = new Dictionary<string, List<Piece>>();
+                    foreach (var p in pieces.Where(q => q.Role == "lens" && q.Verts > 0 && Lamps.BoneOf(q) != null))
+                    {
+                        string lb = Lamps.BoneOf(p);
+                        if (!byLamp.ContainsKey(lb)) byLamp[lb] = new List<Piece>();
+                        byLamp[lb].Add(p);
+                    }
+                    var gone = new HashSet<Piece>();
+                    foreach (var kv in byLamp)
+                    {
+                        if (kv.Value.Count < 2) continue;
+                        Func<Piece, double[]> boxOf = q =>
+                        {
+                            var bx = new[] { 1e9, 1e9, 1e9, -1e9, -1e9, -1e9 };
+                            for (int i = 0; i < q.Verts; i++) for (int a3 = 0; a3 < 3; a3++) { bx[a3] = Math.Min(bx[a3], q.P[i * 3 + a3]); bx[3 + a3] = Math.Max(bx[3 + a3], q.P[i * 3 + a3]); }
+                            return bx;
+                        };
+                        var boxes = kv.Value.ToDictionary(q => q, boxOf);
+                        Func<double[], double> size = bx => (bx[3] - bx[0] + 0.01) * (bx[4] - bx[1] + 0.01) * (bx[5] - bx[2] + 0.01);
+                        foreach (var q in kv.Value.OrderByDescending(x => size(boxes[x])))
+                        {
+                            if (gone.Contains(q)) continue;
+                            double[] o = boxes[q];
+                            foreach (var w in kv.Value)
+                            {
+                                if (w == q || gone.Contains(w) || size(boxes[w]) > size(o)) continue;
+                                double[] n = boxes[w]; bool inside = true;
+                                for (int a3 = 0; a3 < 3; a3++) { double c = (n[a3] + n[3 + a3]) / 2; if (c < o[a3] - 0.02 || c > o[3 + a3] + 0.02) inside = false; }
+                                if (inside) gone.Add(w);
+                            }
+                        }
+                    }
+                    if (gone.Count > 0) pieces.RemoveAll(gone.Contains);
                 }
                 int room = (int)(Caps["lightinner"] * scale), held = 0;
                 // (the lamps that glow on the road first: tail and brake, head, indicators; then the smallest)
@@ -822,28 +915,117 @@ namespace Czft
                     // (one lamp, not a piece that holds the lamps of both sides or all round the car)
                     if (p.Verts > 0 && bx[3] - bx[0] < 0.9 && bx[4] - bx[1] < 0.9 && bx[5] - bx[2] < 0.9) lampBoxes.Add(bx);
                 }
+                // A decal laid on a lamp's face (the lens pattern of a side repeater) does not glow and hid the lamp's
+                // glow under it: seen in the game, the side repeaters stayed dark. It is left out; the lamp's face shows.
+                // (a real lamp's face only: the cabin's glowing dials keep their lettering)
+                var faceBoxes = new List<double[]>();
+                foreach (var p in pieces.Where(q => q.Role == "lightinner" && q.Verts > 0 && Lamps.BoneOf(q) != null))
+                {
+                    var bx = new[] { 1e9, 1e9, 1e9, -1e9, -1e9, -1e9 };
+                    for (int i = 0; i < p.Verts; i++) for (int a3 = 0; a3 < 3; a3++) { bx[a3] = Math.Min(bx[a3], p.P[i * 3 + a3] - 0.06); bx[3 + a3] = Math.Max(bx[3 + a3], p.P[i * 3 + a3] + 0.06); }
+                    if (bx[3] - bx[0] < 0.9 && bx[4] - bx[1] < 0.9 && bx[5] - bx[2] < 0.9) faceBoxes.Add(bx);
+                }
+                int onLamp = pieces.RemoveAll(p =>
+                {
+                    if (p.Role != "decal" || p.Verts == 0) return false;
+                    int inside = 0;
+                    for (int i = 0; i < p.Verts; i++)
+                        if (faceBoxes.Any(bx => p.P[i * 3] >= bx[0] + 0.03 && p.P[i * 3] <= bx[3] - 0.03 && p.P[i * 3 + 1] >= bx[1] + 0.03 && p.P[i * 3 + 1] <= bx[4] - 0.03 && p.P[i * 3 + 2] >= bx[2] + 0.03 && p.P[i * 3 + 2] <= bx[5] - 0.03)) inside++;
+                    if (inside < 0.9 * p.Verts) return false;
+                    if (!quiet) Console.Error.WriteLine("decal over a lamp left out: " + p.Name + " " + p.Tris);
+                    return true;
+                });
+                // (one glass piece may hold the covers of lamps all round the car: each cover is judged on its own)
+                double gy0 = 1e9, gy1 = -1e9;
+                foreach (var p in pieces) for (int i = 0; i < p.Verts; i++) { gy0 = Math.Min(gy0, p.P[i * 3 + 1]); gy1 = Math.Max(gy1, p.P[i * 3 + 1]); }
+                foreach (var p in pieces.Where(q => q.Role == "glass" && q.Rigid == null && q.Verts > 0).ToList())
+                {
+                    double a0 = 1e9, a1 = -1e9, w0 = 1e9, w1 = -1e9; bool touches = false;
+                    for (int i = 0; i < p.Verts; i++)
+                    {
+                        a0 = Math.Min(a0, p.P[i * 3 + 1]); a1 = Math.Max(a1, p.P[i * 3 + 1]); w0 = Math.Min(w0, p.P[i * 3]); w1 = Math.Max(w1, p.P[i * 3]);
+                        if (!touches && lampBoxes.Any(bx => p.P[i * 3] >= bx[0] && p.P[i * 3] <= bx[3] && p.P[i * 3 + 1] >= bx[1] && p.P[i * 3 + 1] <= bx[4] && p.P[i * 3 + 2] >= bx[2] && p.P[i * 3 + 2] <= bx[5])) touches = true;
+                    }
+                    if (!touches || (a1 - a0 < 0.9 && w1 - w0 < 0.9)) continue;
+                    var cl = Clusters(p, 0.12);
+                    if (cl.Count < 2) continue;
+                    pieces.Remove(p); pieces.AddRange(cl);
+                }
                 int covers = pieces.RemoveAll(p =>
                 {
                     if (p.Role != "glass" || p.Rigid != null || p.Verts == 0) return false;
                     int inside = 0;
                     for (int i = 0; i < p.Verts; i++)
                         if (lampBoxes.Any(bx => p.P[i * 3] >= bx[0] && p.P[i * 3] <= bx[3] && p.P[i * 3 + 1] >= bx[1] && p.P[i * 3 + 1] <= bx[4] && p.P[i * 3 + 2] >= bx[2] && p.P[i * 3 + 2] <= bx[5])) inside++;
-                    if (inside >= 0.7 * p.Verts && !quiet) Console.Error.WriteLine("lamp cover: " + p.Name + " " + p.Tris);
-                    return inside >= 0.7 * p.Verts;
+                    if (inside < 0.7 * p.Verts) return false;
+                    // Seen in the game: its own lamp glass (clear, patterned) over a lamp lets the lamp's glow through
+                    // and looks as a game car's lamp does. A cover becomes that glass, as the clear glass of the
+                    // reversing lamp (rear) or the head lamp (front) of its side, unless the lamp has a glass already.
+                    double cx = 0, cy = 0;
+                    for (int i = 0; i < p.Verts; i++) { cx += p.P[i * 3] / p.Verts; cy += p.P[i * 3 + 1] / p.Verts; }
+                    string asLamp = (cy < 0 ? "reversinglight_" : "headlight_") + (cx < 0 ? "l" : "r");
+                    bool has = pieces.Any(q => q != p && q.Role == "lens" && q.Verts > 0 && Lamps.BoneOf(q) != null && !(q.Name ?? "").Contains(".@cover.")
+                        && (q.P[1] < 0) == (cy < 0) && (q.P[0] < 0) == (cx < 0) && Math.Abs(q.P[0]) > 0.2 && !(q.Name ?? "").StartsWith("brakelight_m"));
+                    bool atEnd = Math.Abs(cy - (gy0 + gy1) / 2) > 0.22 * (gy1 - gy0);       // (a side lamp's cover is left out)
+                    if (!has && atEnd && Math.Abs(cx) > 0.2)
+                    {
+                        p.Role = "lens"; p.Name = asLamp + ".@cover." + (p.Name ?? "");
+                        if (!quiet) Console.Error.WriteLine("lamp cover as the game's lamp glass: " + p.Name + " " + p.Tris);
+                        return false;
+                    }
+                    if (!quiet) Console.Error.WriteLine("lamp cover: " + p.Name + " " + p.Tris);
+                    return true;
                 });
                 if (covers > 0 && !quiet) Console.Error.WriteLine("lamp covers left out: " + covers);
+                RearCovers(model, pieces, (gy0 + gy1) / 2, quiet);
             }
             if (!quiet) Say(36, "أنقل صور الموتر");
+            LampWords.Tint(pieces, model, quiet);
             bool pictures = Pictures(work, model, pieces);
             pieces.RemoveAll(p => p.Role == "decal" && p.Image < 0);       // a logo without its picture is a blank patch
             if (pictures) notes.Add(new Note { Level = Check.Good, Tag = "pictures" });
             else if (model.Kind == "gta5") notes.Add(new Note { Level = Check.Info, Tag = "pictures",
                 Text = "صور الموتر: ما لقيت ملف صوره (.ytd) جنبه، فالتفاصيل والداخلية بتطلع بشكل سيارة اللعبة. حط الملف جنب الموتر وأعد" });
             if (!quiet) Say(40, "أوزع القطع وأخففها");
+            // A model may hang its third brake lamp (or that lamp's glass) on a tail lamp's bone. Left so, the tail
+            // lamp's bone was put between the two, and its light started from the middle of the boot: that lamp looked
+            // dead. A piece named as a tail lamp that lies across the car's middle, high over the others of its name,
+            // is the middle brake lamp.
+            {
+                Func<Piece, string> pre = q => { string n = q.Name ?? ""; int d = n.IndexOf('.'); return d < 0 ? n : n.Substring(0, d); };
+                Func<Piece, double[]> span = q =>
+                {
+                    var bx = new[] { 1e9, -1e9, 0.0 };
+                    for (int i = 0; i < q.Verts; i++) { bx[0] = Math.Min(bx[0], q.P[i * 3]); bx[1] = Math.Max(bx[1], q.P[i * 3]); bx[2] += q.P[i * 3 + 2] / q.Verts; }
+                    return bx;
+                };
+                var tails = pieces.Where(q => q.Verts > 0 && q.Rigid == null && Regex.IsMatch(pre(q), @"^(taillight|brakelight)_[lr]$")).ToList();
+                foreach (var q in tails)
+                {
+                    double[] me = span(q);
+                    var rest = tails.Where(o => o != q && pre(o) == pre(q)).Select(o => span(o)).Where(o => Math.Abs(o[0] + o[1]) > 0.5).ToList();
+                    if (rest.Count == 0 || !(me[0] < 0.03 && me[1] > -0.03 && me[1] - me[0] < 0.9 && Math.Abs(me[0] + me[1]) < 0.2)) continue;
+                    if (me[2] > rest.Max(o => o[2]) + 0.25) q.Name = "brakelight_m." + (q.Name ?? "");
+                }
+            }
             var load = new Dictionary<string, int>();
             foreach (var p in pieces)
             {
                 p.Part = roles[p.Role];
+                // A lamp's glass goes to the glass part that holds this lamp's glass in the game car (its rear lamps'
+                // red glass is one part, the smoked glass of the middle brake lamp another): in the other one there is
+                // no glass of this lamp to look like, and the piece was folded away, the lamp left without its red.
+                if (p.Role == "lens" && Lamps.BoneOf(p) != null)
+                {
+                    string[] want = Lamps.Wanted(Lamps.BoneOf(p), true);
+                    Func<PartInfo, int> has = pi => pi.BoneCount.Where(bc => want.Contains(bc.Key)).Sum(bc => bc.Value);
+                    PartInfo cur = stockParts.FirstOrDefault(x => x.Part == p.Part);
+                    if (cur != null && has(cur) == 0)
+                    {
+                        PartInfo other = stockParts.Where(x => x.Hash == cur.Hash && x.Part != cur.Part && x.Part.Split('.')[0] == cur.Part.Split('.')[0] && has(x) > 0).OrderByDescending(has).FirstOrDefault();
+                        if (other != null) p.Part = other.Part;
+                    }
+                }
                 if ((p.Role == "interior" || p.Role == "seats") && !(p.Rigid ?? "").StartsWith("bone:")) p.Rigid = null;
                 load[p.Part] = (load.ContainsKey(p.Part) ? load[p.Part] : 0) + p.Tris;
             }
@@ -862,6 +1044,18 @@ namespace Czft
                 done += before;
                 if (!quiet && before > 4000) Say(40 + (int)(30.0 * done / all), "أوزع القطع وأخففها");
             }
+            // A part holds 65,535 points counted once in every group of triangles (about a quarter more than there are), and hard-edged pieces have more points than
+            // triangles. Only the part that would not fit is made lighter (found out while writing the file, the whole car
+            // was made lighter and all of it done again).
+            foreach (var group in pieces.GroupBy(p => p.Part).ToList())
+                for (int turn = 0; turn < 5; turn++)
+                {
+                    int points = group.Sum(p => p.Verts); if (points <= 50000) break;
+                    double less = Math.Min(0.96, 49000.0 / points);
+                    foreach (var p in group.Where(p => p.Tris > 200)) Simplify.Reduce(p, (int)(p.Tris * less));
+                    if (!quiet) Console.Error.WriteLine("part " + group.Key + " made lighter: " + points + " points -> " + group.Sum(p => p.Verts));
+                }
+            LampWords.Clear(pieces, quiet);
             SaveMesh(Path.Combine(work, "model.mesh"), pieces);
             var partTris = new Dictionary<string, object>();
             foreach (var p in pieces) partTris[p.Part] = (partTris.ContainsKey(p.Part) ? (int)partTris[p.Part] : 0) + p.Tris;
@@ -872,8 +1066,27 @@ namespace Czft
             if (stockAxles != null) job["axles"] = new[] { frontY, rearY, frontHalf, rearHalf };
             // (a car that hangs a plate at an end and a model with none there: the plate starts where the game car's is)
             foreach (Bone pb in Zft.Bones(stock.Res, stock.Drawable))
-                if ((pb.Name == "plate_f" || pb.Name == "plate_r") && !plates.ContainsKey(pb.Name)) plates[pb.Name] = new[] { Math.Round(pb.Pos[0], 3), Math.Round(pb.Pos[1], 3), Math.Round(pb.Pos[2], 3) };
+                if ((pb.Name == "plate_f" || pb.Name == "plate_r") && !plates.ContainsKey(pb.Name))
+                {
+                    double[] spot = PanelCut.Plate(pieces, model, pb.Name == "plate_f", pb.Name == "plate_f" ? frontY : rearY, true) ?? PanelCut.PlateSpot(pieces, pb.Pos, pb.Name == "plate_f", pb.Name == "plate_f" ? frontY : rearY);
+                    if (spot != null) { job[pb.Name + "_own"] = true; if (!quiet) Console.Error.WriteLine(pb.Name + ": put on a flat place of the model's body"); }
+                    plates[pb.Name] = (spot ?? pb.Pos).Select(v => Math.Round(v, 3)).ToArray();
+                }
                 else if (pb.Name == "plate_f" || pb.Name == "plate_r") job[pb.Name + "_own"] = true;
+            // (a game car with no place for a rear plate: the car's own skeleton has one all the same, put here)
+            if (!plates.ContainsKey("plate_r"))
+            {
+                double[] spot = PanelCut.Plate(pieces, model, false, rearY, true) ?? PanelCut.PlateSpot(pieces, new[] { 0.0, rearY - 0.9, car.AxleZ + 0.4 }, false, rearY);
+                if (spot != null) { plates["plate_r"] = spot.Select(v => Math.Round(v, 3)).ToArray(); if (!quiet) Console.Error.WriteLine("plate_r: put on a flat place of the model's body, the game car has none"); }
+            }
+            // (a plate behind a bull bar or a spare wheel, or out in the air before the body, is put on a flat place of its end)
+            foreach (string end in plates.Keys.ToList())
+            {
+                bool ahead = end == "plate_f"; double gap = SelfCheck.PlateGap(pieces, plates[end], ahead); if (gap < 0.03 && gap > -0.06) continue;
+                double[] spot = PanelCut.PlateSpot(pieces, plates[end], ahead, ahead ? frontY : rearY); double then = spot == null ? 9 : SelfCheck.PlateGap(pieces, spot, ahead);
+                if (spot == null || Math.Abs(then) >= Math.Abs(gap)) continue;
+                plates[end] = spot.Select(v => Math.Round(v, 3)).ToArray(); if (!quiet) Console.Error.WriteLine(string.Format(CultureInfo.InvariantCulture, "{0}: the body stood {1:0.00} over it; moved to {2}", end, gap, string.Join(" ", plates[end].Select(v => v.ToString(CultureInfo.InvariantCulture)))));
+            }
             foreach (var kv in plates) job[kv.Key] = kv.Value;
             // where the model's own hinges are, now that it stands on the game car (Hinge.cs)
             {
@@ -893,6 +1106,7 @@ namespace Czft
                 }
                 // (the model's own gear lever: the garage's knob goes on it)
                 if (KnobAt != null) foreach (string kn in new[] { "shifter_head", "mod_shifter_head_attach" }) hinges[kn] = KnobAt.Select(v => Math.Round(v, 4)).ToArray();
+                foreach (var kv in places) hinges[kv.Key] = kv.Value.Select(v => Math.Round(v, 4)).ToArray();
                 if (hinges.Count > 0) job["bones"] = hinges;
             }
             WriteJson(Path.Combine(work, "job.json"), job);
@@ -901,6 +1115,11 @@ namespace Czft
             if (quiet) return;
             // what the window draws: the new body in the colours of its roles, what stays of the game car, the game's
             // wheels where they will be and as large as they are, and the ground under them
+            Say(72, "أفحص الموتر");
+            bool backwards = WheelAt == null && Backwards(pieces, seatAt == null ? null : seatAt.Pos, (frontY + rearY) / 2);
+            List<Note> own = SelfCheck.Run(pieces, model, places, WheelAt, job, frontY, rearY, centres, m.Radius * s > 0.2 && m.Radius * s < 0.7 ? m.Radius * s : 0.4, SeatFit.Met, Turned, backwards, heard);
+            own.AddRange(notes.Where(n => n.Level != Check.Good && (n.Tag == "pictures" || n.Tag == "paint" || n.Tag == "detail")));
+            foreach (Note n in own) Console.Error.WriteLine("CHECK " + n.Level + " " + n.Tag + (n.Of == null || n.Of.Length == 0 ? "" : " [" + string.Join(" | ", n.Of.Take(4).Select(k => pieces[k].Name).ToArray()) + "]"));
             Say(75, "أجهز المعاينة");
             var solids = new List<Solid>();
             var kept = new HashSet<string>(keep);
@@ -909,12 +1128,7 @@ namespace Czft
             List<Bone> stockBones = Zft.Bones(stock.Res, stock.Drawable);
             BayPlan bay = Bay.Plan(stock.Parts.Select(gp => gp.Value), stockBones, pieces);
             var bayParts = new List<KeyValuePair<double, byte[]>>();
-            // one solid for each group of pieces (Bay.Group) of each kept part, so the window can hide what the user
-            // takes out; keptNames names them in the solids' order
-            var keptNames = new List<string>();
-            var pieceNumbers = new Dictionary<string, int>(); var piecePoints = new Dictionary<string, List<double>>();
-            var droppedWas = Bay.Dropped;
-            Bay.Dropped = new HashSet<string>();                    // the picture holds them all
+            int keptParts = 0;
             foreach (var gp in stock.Parts)
             {
                 Part sp = gp.Value;
@@ -924,37 +1138,23 @@ namespace Czft
                 int[] bb = sp.BonesAny();
                 byte[] kinds = bb == null || bay == null ? new byte[sp.Count] : bay.Kinds(sp, bb);
                 double top = bay == null ? 0 : BayPlan.Top(sp, kinds);
-                var groups = new Dictionary<string, List<int>>(); var order = new List<string>();
-                string[] pieceKeys = Bay.PieceKeys(sp, tris, bb, stockBones, pieceNumbers);
-                for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                if (tris.Length == 0) continue;
+                var map = new Dictionary<int, int>(); var P = new List<double>(); var N = new List<double>(); var K = new List<byte>(); var T = new List<int>();
+                foreach (int v in tris)
                 {
-                    string g = pieceKeys[ti / 3];
-                    if (!groups.ContainsKey(g)) { groups[g] = new List<int>(); order.Add(g); }
-                    groups[g].Add(tris[ti]); groups[g].Add(tris[ti + 1]); groups[g].Add(tris[ti + 2]);
-                }
-                foreach (string g in order)
-                {
-                    var map = new Dictionary<int, int>(); var P = new List<double>(); var N = new List<double>(); var K = new List<byte>(); var T = new List<int>();
-                    foreach (int v in groups[g])
+                    int to;
+                    if (!map.TryGetValue(v, out to))
                     {
-                        int to;
-                        if (!map.TryGetValue(v, out to))
-                        {
-                            map[v] = to = map.Count;
-                            for (int a = 0; a < 3; a++) { P.Add(sp.Points[v * 3 + a]); N.Add(normals[v * 3 + a]); }
-                            K.Add(kinds[v]);
-                        }
-                        T.Add(to);
+                        map[v] = to = map.Count;
+                        for (int a = 0; a < 3; a++) { P.Add(sp.Points[v * 3 + a]); N.Add(normals[v * 3 + a]); }
+                        K.Add(kinds[v]);
                     }
-                    solids.Add(new Solid { Colour = Color.FromArgb(56, 56, 58), P = P.ToArray(), N = N.ToArray(), T = T.ToArray() });
-                    keptNames.Add(g);
-                    if (!piecePoints.ContainsKey(g)) piecePoints[g] = new List<double>();
-                    piecePoints[g].AddRange(P);
-                    if (bay != null) bayParts.Add(new KeyValuePair<double, byte[]>(top, K.ToArray()));
+                    T.Add(to);
                 }
+                solids.Add(new Solid { Colour = Color.FromArgb(56, 56, 58), P = P.ToArray(), N = N.ToArray(), T = T.ToArray() });
+                keptParts++;
+                if (bay != null) bayParts.Add(new KeyValuePair<double, byte[]>(top, K.ToArray()));
             }
-            Bay.SavePieces(Path.Combine(work, "pieces.bin"), piecePoints);
-            Bay.Dropped = droppedWas;
             // the whole game car as it is, for the window to show before the new body goes on it
             var whole = new List<Solid>();
             foreach (var gp in stock.Parts)
@@ -981,7 +1181,7 @@ namespace Czft
                 Note driver = notes.FirstOrDefault(n => n.Tag == "driver");
                 Color skin = driver == null || driver.Level == Check.Good ? Color.FromArgb(226, 206, 172)
                     : driver.Level == Check.Bad ? Color.FromArgb(240, 84, 84) : Color.FromArgb(255, 186, 64);
-                double[] at = seatBone.Pos;
+                double[] at = places.ContainsKey("seat_dside_f") ? places["seat_dside_f"] : seatBone.Pos;
                 solids.Add(Ball(new[] { at[0], at[1] + 0.02, at[2] + 0.63 }, new[] { 0.1, 0.11, 0.11 }, skin));         // head: its top 74 cm over the seat
                 solids.Add(Ball(new[] { at[0], at[1] - 0.04, at[2] + 0.28 }, new[] { 0.19, 0.12, 0.27 }, skin));        // body
             }
@@ -995,11 +1195,11 @@ namespace Czft
                         .Concat(pb.Lo.Concat(pb.Hi).Select(v => v.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)))));
                 }
             foreach (var p in pieces)
-                solids.Add(new Solid { Colour = p.Fault ? Color.FromArgb(240, 70, 70) : RoleColour.ContainsKey(p.Role) ? RoleColour[p.Role] : Color.FromArgb(77, 230, 77),
+                solids.Add(new Solid { Colour = RoleColour.ContainsKey(p.Role) ? RoleColour[p.Role] : Color.FromArgb(77, 230, 77),
                     P = p.P, N = p.N ?? Normals.OfFaces(p.P, p.T), T = p.T,
                     // the window draws it with its own picture, and the painted pieces in the colour picked there
-                    UV = p.Fault || p.UV == null || p.OnSheet || p.Image < 0 ? null : p.UV.Select(v => (float)v).ToArray(), Tex = p.Fault ? -1 : p.Image,
-                    Kind = p.Fault ? (byte)0 : p.Role == "paint" || p.Role == "paintdoor" ? Solid.Paint : p.Role == "glass" ? Solid.Glass
+                    UV = p.UV == null || p.OnSheet || p.Image < 0 ? null : p.UV.Select(v => (float)v).ToArray(), Tex = p.Image,
+                    Kind = p.Role == "paint" || p.Role == "paintdoor" ? Solid.Paint : p.Role == "glass" ? Solid.Glass
                         : p.Role == "lens" || p.Role == "lightinner" || p.Role == "emissive" ? Solid.Lamp : p.Role == "decal" ? Solid.Holes : (byte)0 });
             // the picture frames the bulk of the car: a thin aerial does not make it small
             double[] lo = new double[3], hi = new double[3];
@@ -1018,9 +1218,9 @@ namespace Czft
             string hitPath = WriteHit(work, stock, pieces, car.FrontY, car.FrontY - car.Wb, stockAxles != null ? frontY : car.FrontY, stockAxles != null ? rearY : car.FrontY - car.Wb);
             Note sizeNote = notes.FirstOrDefault(n => n.Tag == "size");
             Say(100, "خلصت التجهيز");
-            Result(new Dictionary<string, object> { { "view", viewPath }, { "bay", bay != null ? bayPath : "" }, { "collide", hitPath }, { "stock", wholePath }, { "kept", keptNames.ToArray() }, { "lamps", LampGroups.ToArray() }, { "names", pieces.Select(p => p.Name ?? "").ToArray() }, { "tags", pieces.Select(p => TagOf(p)).ToArray() }, { "covers", pieces.Select(p => p.Role == "lens" ? 1 : 0).ToArray() }, { "model_from", modelFrom }, { "frame", new[] { lo, hi } }, { "ground", ground },
+            Result(new Dictionary<string, object> { { "view", viewPath }, { "bay", bay != null ? bayPath : "" }, { "collide", hitPath }, { "stock", wholePath }, { "kept", keptParts }, { "lamps", LampGroups.ToArray() }, { "names", pieces.Select(p => p.Name ?? "").ToArray() }, { "tags", pieces.Select(p => TagOf(p)).ToArray() }, { "covers", pieces.Select(p => p.Role == "lens" ? 1 : 0).ToArray() }, { "model_from", modelFrom }, { "frame", new[] { lo, hi } }, { "ground", ground },
                 { "box", new[] { car.Lo, car.Hi } }, { "size", sizeNote == null ? Check.Good : sizeNote.Level },
-                { "check", Check.Report(notes, carName) }, { "roles", roles }, { "keep", keep }, { "parts", partTris } });
+                { "check", Check.Report(notes, carName) }, { "checknew", SelfCheck.Report(own) }, { "faults", Enumerable.Range(0, pieces.Count).Where(k => pieces[k].Fault).ToArray() }, { "roles", roles }, { "keep", keep }, { "parts", partTris } });
         }
 
         static readonly Dictionary<string, string> RoleName = new Dictionary<string, string> {
@@ -1159,7 +1359,53 @@ namespace Czft
         // bone is (Lamps.cs): at the front amber is an indicator and the rest the headlight; at the back red is the
         // tail and brake lamp, amber an indicator and the rest the reversing lamp. A piece that holds the lamps of
         // both sides is cut in two along the car's middle. A lamp on the side (a mirror's indicator) is left as it is.
-        static void NameLamps(List<Piece> pieces, CarModel model, bool quiet)
+        // The indicator in a mirror (or on a front door's skin): it opens with the door, so the search round the body leaves it
+        // out. Told by place and shape, whatever its name: what glows there, or, where the model's names say nothing, the small
+        // piece under a small clear cover that does not look back (the mirror's own glass does).
+        static void MirrorLamps(List<Piece> pieces, CarModel model, Dictionary<string, int> count, bool quiet)
+        {
+            double most = 0; foreach (var p in pieces) if (p.Role != "wheel" && p.Role != "drop") for (int i = 0; i < p.P.Length; i += 3) most = Math.Max(most, Math.Abs(p.P[i]));
+            double yLo = 1e9, yHi = -1e9; foreach (var p in pieces) if (p.Role == "paint" || p.Role == "paintdoor") for (int i = 1; i < p.P.Length; i += 3) { yLo = Math.Min(yLo, p.P[i]); yHi = Math.Max(yHi, p.P[i]); }
+            double yMid = (yLo + yHi) / 2, yLen = yHi - yLo;            // (the pieces may not be on their doors yet: the front half between the axles)
+            Func<Piece, Box3> box = p => { var b = new Box3(); for (int i = 0; i < p.Verts; i++) b.Add(p.P[i * 3], p.P[i * 3 + 1], p.P[i * 3 + 2]); return b; };
+            Func<Piece, double[]> faces = p =>
+            {
+                double x = 0, y = 0, z = 0, all = 0;
+                for (int t = 0; t + 2 < p.T.Length; t += 3)
+                {
+                    int a = p.T[t] * 3, b = p.T[t + 1] * 3, c = p.T[t + 2] * 3; double ux = p.P[b] - p.P[a], uy = p.P[b + 1] - p.P[a + 1], uz = p.P[b + 2] - p.P[a + 2], vx = p.P[c] - p.P[a], vy = p.P[c + 1] - p.P[a + 1], vz = p.P[c + 2] - p.P[a + 2];
+                    double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; x += nx; y += ny; z += nz; all += Math.Sqrt(nx * nx + ny * ny + nz * nz);
+                }
+                return all > 0 ? new[] { x / all, y / all, z / all } : new double[3];
+            };
+            var near = pieces.Where(p => p.Verts > 0 && (p.Rigid == null || Regex.IsMatch(p.Rigid, "(door_[dp]side_f|mirror_[lr]|^door)$"))).Select(p => new { P = p, B = box(p) })
+                .Where(o => Math.Abs(o.B.Lo[0] + o.B.Hi[0]) / 2 > 0.85 * most && (o.B.Lo[1] + o.B.Hi[1]) / 2 > yMid - 0.05 * yLen && (o.B.Lo[1] + o.B.Hi[1]) / 2 < yMid + 0.27 * yLen && Enumerable.Range(0, 3).All(k => o.B.Hi[k] - o.B.Lo[k] < 0.35)).ToList();
+            var lamps = near.Where(o => Lamps.Glows(o.P) && o.P.Role != "lens").ToList();
+            foreach (var cover in near.Where(o => o.P.Role == "glass" || o.P.Role == "lens").ToList())
+            {
+                double[] n = faces(cover.P); if (n[1] < -0.6 || n[2] < -0.7) continue;
+                Func<Box3, bool> under = b => Enumerable.Range(0, 3).All(k => b.Lo[k] > cover.B.Lo[k] - 0.02 && b.Hi[k] < cover.B.Hi[k] + 0.02);
+                var in_ = lamps.Where(o => under(o.B)).ToList();
+                if (in_.Count == 0)
+                {
+                    in_ = near.Where(o => o.P != cover.P && (o.P.Role == "trim" || o.P.Role == "decal") && under(o.B)).ToList(); if (in_.Count == 0) continue;
+                    foreach (var o in in_) o.P.Role = "lightinner"; lamps.AddRange(in_);
+                }
+                cover.P.Role = "lens"; cover.P.Name = "indicator_" + (cover.B.Lo[0] < 0 ? "l" : "r") + "f.@side.@cover." + cover.P.Name;
+            }
+            int made = 0;
+            foreach (var o in lamps)
+            {
+                if (Lamps.Kind((o.P.Name ?? "").Split('.')[0]) != null && !(o.P.Name ?? "").StartsWith("indicator")) continue;
+                double[] c; if (!(o.P.Name ?? "").StartsWith("indicator") && model.LookOf(o.P, out c) && c[0] > 0.3 && c[0] > 2.2 * c[1] && c[0] > 2.2 * c[2]) continue;
+                if (faces(o.P)[2] < -0.7) continue;                          // (a lamp for the ground under the door)
+                string bone = "indicator_" + (o.B.Lo[0] < 0 ? "l" : "r") + "f"; if (!(o.P.Name ?? "").Contains(".@side.")) o.P.Name = bone + ".@side." + o.P.Name; made++;
+                int k; count.TryGetValue(bone + " (mirror)", out k); count[bone + " (mirror)"] = k + 1;
+            }
+            if (made > 0 && !quiet) Console.Error.WriteLine("indicators in the mirrors: " + made);
+        }
+
+        static void NameLamps(List<Piece> pieces, CarModel model, bool quiet, bool named = false)
         {
             double y0 = double.MaxValue, y1 = double.MinValue;
             foreach (var p in pieces) for (int i = 0; i < p.Verts; i++) { y0 = Math.Min(y0, p.P[i * 3 + 1]); y1 = Math.Max(y1, p.P[i * 3 + 1]); }
@@ -1167,10 +1413,24 @@ namespace Czft
             double mid = (y0 + y1) / 2, len = y1 - y0;
             var made = new List<Piece>(); var count = new Dictionary<string, int>();
             LampGroups.Clear();
+            // (a lamp's word ends at a dot everywhere here; an object its maker named the word alone had none, and was no lamp to half of this)
+            if (!named) foreach (Piece p in pieces.Where(q => Lamps.Glows(q) && (q.Name ?? "").IndexOf('.') < 0 && LampWords.Word.IsMatch(q.Name ?? ""))) p.Name += ".";
+            if (!named) LampWords.OnlyCovers(pieces, Clusters, quiet);
+            LampWords.Dishes(pieces, mid, len, Clusters, quiet);
+            // An indicator its maker hung on the head or tail lamp's bone tells itself by its picture's name; it is one only
+            // when that corner has no indicator of its own (on the wing or door mirror does not count).
+            foreach (string side in new[] { "l", "r" }) foreach (string end in new[] { "f", "r" })
+            {
+                string lamp = (end == "f" ? "headlight_" : "taillight_") + side, own = "indicator_" + side + end;
+                if (pieces.Any(p => (p.Name ?? "").StartsWith(own) && !(p.Name ?? "").Contains("@side") && Lamps.Glows(p))) continue;
+                foreach (Piece p in pieces.Where(q => (q.Name ?? "").StartsWith(lamp) && Lamps.Glows(q) && Regex.IsMatch(q.Texture ?? "", "indic|blink|turn_?(sig|light|lamp)", RegexOptions.IgnoreCase)).ToList()) p.Name = own + p.Name.Substring(lamp.Length);
+            }
+            LampWords.Tidy(pieces, model, mid, len, Clusters, quiet);
             // A lamp's coloured glass (red over a tail lamp, amber over an indicator) is what gives the lamp its
             // colour; the model's see-through material has next to none of its own. It becomes the lamp's face, in
             // a lamp's red or amber, and glows as that lamp.
-            if (model.Textures != null)
+            var glassGone = new HashSet<Piece>();
+            if (model.Textures != null && !named)
                 foreach (var p in pieces.Where(q => q.Role == "glass" && q.Verts > 0 && q.Rigid == null))
                 {
                     double[] c;
@@ -1181,8 +1441,21 @@ namespace Czft
                     var bx = new[] { 1e9, 1e9, 1e9, -1e9, -1e9, -1e9 };
                     for (int i = 0; i < p.Verts; i++) for (int a = 0; a < 3; a++) { bx[a] = Math.Min(bx[a], p.P[i * 3 + a]); bx[3 + a] = Math.Max(bx[3 + a], p.P[i * 3 + a]); }
                     if (bx[4] - bx[1] > 0.9 || bx[5] - bx[2] > 0.9) continue;      // a tinted window, not a lamp's glass
-                    string look = redGlass ? "colour 0.620 0.020 0.020" : "colour 0.900 0.450 0.050";
-                    model.Textures[look] = redGlass ? new[] { 0.62, 0.02, 0.02, 0 } : new[] { 0.90, 0.45, 0.05, 0 };
+                    // A model that has the lamp's own glowing inside (bulbs, LED rows) under this glass shows that: seen
+                    // in the game at night, the flat coloured face over it hid them and glowed as a dim red blur, while
+                    // lamps without such a face (third brake lamp, reversing lamps) glowed as the model's own dots.
+                    bool under = false;
+                    foreach (var q in pieces)
+                    {
+                        if (q == p || q.Role != "lightinner" || q.Verts < 3 || (q.Texture ?? "").StartsWith("colour ")) continue;
+                        double[] m = { 0, 0, 0 };
+                        for (int i = 0; i < q.Verts; i++) for (int a = 0; a < 3; a++) m[a] += q.P[i * 3 + a] / q.Verts;
+                        if (m[0] > bx[0] - 0.03 && m[0] < bx[3] + 0.03 && m[1] > bx[1] - 0.03 && m[1] < bx[4] + 0.03 && m[2] > bx[2] - 0.03 && m[2] < bx[5] + 0.03) { under = true; break; }
+                    }
+                    if (under) glassGone.Add(p);
+                    // (what glows is this colour: a dark red glowed dim, as a sticker under the glass)
+                    string look = redGlass ? "colour 1.000 0.030 0.020" : "colour 1.000 0.500 0.050";
+                    model.Textures[look] = redGlass ? new[] { 1.0, 0.03, 0.02, 0 } : new[] { 1.0, 0.50, 0.05, 0 };
                     p.Role = "lightinner"; p.Texture = look;
                 }
             // the height of the lamps proper at each end: lamps well under it (in the bumper: fog lamps, reflectors) are
@@ -1209,7 +1482,7 @@ namespace Czft
             foreach (var q in pieces.Where(x => x.Verts > 0 && x.Rigid == null && (Lamps.Glows(x) || x.Role == "lens" || x.Role == "glass")))
             {
                 double[] c;
-                if (model.Textures == null || !model.Textures.TryGetValue(q.Texture ?? "", out c)) continue;
+                if (!model.LookOf(q, out c)) continue;
                 if (!(c[0] > 0.04 && c[0] > 2.2 * c[1] && c[0] > 2.2 * c[2])) continue;
                 var b = new Box3();
                 for (int i = 0; i < q.Verts; i++) b.Add(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2]);
@@ -1230,10 +1503,38 @@ namespace Czft
                 }
                 return false;
             };
+            MirrorLamps(pieces, model, count, quiet);
+            // One piece may hold lamps all round the car (side repeaters with rear reflectors, in a piece hung on the
+            // body): judged as one, by its middle, it was no lamp at all. Such a piece is taken apart into its
+            // separate lamps first, each then told by its own place and colour.
+            foreach (var p in pieces.Where(q => Lamps.Glows(q) && q.Role != "lens" && q.Verts > 0 && q.Rigid == null).ToList())
+            {
+                string nb = p.Name ?? ""; int db = nb.IndexOf('.'); if (db >= 0) nb = nb.Substring(0, db);
+                bool known = Lamps.Kind(nb) != null;
+                double spanLo = 1e9, spanHi = -1e9;
+                for (int i = 0; i < p.Verts; i++) { spanLo = Math.Min(spanLo, p.P[i * 3 + 1]); spanHi = Math.Max(spanHi, p.P[i * 3 + 1]); }
+                if (known && Math.Abs((spanLo + spanHi) / 2 - mid) <= 0.27 * len && spanHi - spanLo < 0.9 && nb.StartsWith("indicator") && !nb.StartsWith("brakelight") && !(p.Name ?? "").Contains(".@side."))
+                    p.Name = nb + ".@side." + (p.Name ?? "").Substring(Math.Min((p.Name ?? "").Length, nb.Length + 1));
+                if (spanHi - spanLo < 0.9) continue;
+                var parts2 = Clusters(p, 0.12);
+                if (parts2.Count < 2) continue;
+                // (a named lamp keeps its name; its part on the car's side is the side repeater)
+                if (known)
+                    foreach (var c2 in parts2)
+                    {
+                        double cy2 = 0; for (int i = 0; i < c2.Verts; i++) cy2 += c2.P[i * 3 + 1] / c2.Verts;
+                        if (Math.Abs(cy2 - mid) <= 0.27 * len && !(c2.Name ?? "").Contains(".@side.")) c2.Name = nb + ".@side." + (c2.Name ?? "").Substring(Math.Min((c2.Name ?? "").Length, nb.Length + 1));
+                    }
+                pieces.Remove(p); pieces.AddRange(parts2);
+                if (!quiet) Console.Error.WriteLine("lamp piece round the car taken apart: " + p.Name + " into " + parts2.Count);
+            }
             foreach (var p in pieces.Where(q => Lamps.Glows(q) && q.Verts > 0 && q.Rigid == null).ToList())
             {
                 string n0 = p.Name ?? ""; int dot = n0.IndexOf('.'); if (dot >= 0) n0 = n0.Substring(0, dot);
-                if (Lamps.Kind(n0) != null) continue;                     // the file itself says
+                // (the file itself says; but a model may hang its third brake lamp on a tail lamp's bone, and the
+                // tail lamp's own bone was then put between the two: its light started from the middle of the boot)
+                bool stopNamed = n0.StartsWith("taillight") || n0.StartsWith("brakelight_l") || n0.StartsWith("brakelight_r");
+                if (Lamps.Kind(n0) != null && !stopNamed) continue;
                 double xl = double.MaxValue, xh = double.MinValue;
                 for (int i = 0; i < p.Verts; i++) { xl = Math.Min(xl, p.P[i * 3]); xh = Math.Max(xh, p.P[i * 3]); }
                 // the third brake lamp: one lamp across the car's middle, high over the tail lamps
@@ -1241,10 +1542,10 @@ namespace Czft
                     double my = 0, mz = 0; double[] mc;
                     for (int i = 0; i < p.Verts; i++) { my += p.P[i * 3 + 1]; mz += p.P[i * 3 + 2]; }
                     my /= p.Verts; mz /= p.Verts;
-                    if (model.Textures == null || !model.Textures.TryGetValue(p.Texture ?? "", out mc)) mc = new[] { 1.0, 1.0, 1.0 };
+                    if (!model.LookOf(p, out mc)) mc = new[] { 1.0, 1.0, 1.0 };
                     bool mAmber = mc[0] > 0.5 && mc[1] > 0.25 * mc[0] && mc[1] < 0.8 * mc[0] && mc[2] < 0.45 * mc[1] && !(mc[0] > 2.2 * mc[1]);
                     string mkey = (p.Material ?? "") + "@rm";
-                    if (xl < -0.03 && xh > 0.03 && xh - xl < 0.9 && Math.Abs(xl + xh) < 0.1 && my < mid - 0.22 * len && !mAmber
+                    if (xl < 0.03 && xh > -0.03 && xh - xl < 0.9 && Math.Abs(xl + xh) < 0.2 && my < mid - 0.22 * len && !mAmber
                         && zMain.ContainsKey(false) && mz > zMain[false] + 0.25 && !LampAs.ContainsKey(mkey))
                     {
                         LampGroups.Add(new Dictionary<string, object> { { "key", mkey }, { "material", p.Material ?? "" }, { "end", "rm" }, { "auto", "stop" }, { "kind", "stop" }, { "tris", p.Tris } });
@@ -1253,6 +1554,7 @@ namespace Czft
                         continue;
                     }
                 }
+                if (Lamps.Kind(n0) != null) continue;
                 var halves = new List<Piece>();
                 if (xl < -0.25 && xh > 0.25)
                 {
@@ -1271,17 +1573,24 @@ namespace Czft
                     bool front = cy > mid + 0.22 * len, rear = cy < mid - 0.22 * len;
                     bool low = (front || rear) && zMain.ContainsKey(front) && cz < zMain[front] - 0.25;
                     double[] c;
-                    if (model.Textures == null || !model.Textures.TryGetValue(h.Texture ?? "", out c)) c = new[] { 1.0, 1.0, 1.0 };
+                    if (!model.LookOf(h, out c)) c = new[] { 1.0, 1.0, 1.0 };
                     bool red = c[0] > 0.3 && c[0] > 2.2 * c[1] && c[0] > 2.2 * c[2];
                     bool amber = !red && c[0] > 0.5 && c[1] > 0.25 * c[0] && c[1] < 0.8 * c[0] && c[2] < 0.45 * c[1];
                     bool covered = rear && !low && !red && !amber && underRed(h);
                     string end = (front ? "f" : rear ? "r" : "m") + (low ? "l" : covered ? "c" : ""), key = (h.Material ?? "") + "@" + end;
                     string side = cx < 0 ? "l" : "r";
-                    string auto = low ? (amber ? "ind" : "none") : front ? (amber ? "ind" : "head") : rear ? (red || covered ? "stop" : amber ? "ind" : "rev") : "none", kind;
+                    // (an amber lamp on the side between the axles is the side's indicator repeater)
+                    bool sideAmber = !front && !rear && amber;
+                    string auto = low ? (amber ? "ind" : "none") : front ? (amber ? "ind" : "head") : rear ? (red || covered || !amber && Regex.IsMatch(h.Name ?? "", @"(^|[^a-z])(brake|stop|farmal|framil)([^a-z]|$)", RegexOptions.IgnoreCase) ? "stop" : amber ? "ind" : "rev") : sideAmber ? "ind" : "none", kind;
                     if (!LampAs.TryGetValue(key, out kind) || !new[] { "head", "stop", "rev", "ind", "none" }.Contains(kind)) kind = auto;
                     var grp = LampGroups.FirstOrDefault(x => (string)x["key"] == key);
                     if (grp == null) LampGroups.Add(grp = new Dictionary<string, object> { { "key", key }, { "material", h.Material ?? "" }, { "end", end }, { "auto", auto }, { "kind", kind }, { "tris", 0 } });
                     grp["tris"] = (int)grp["tris"] + h.Tris;
+                    if (kind == "none" && low && front && !LampAs.ContainsKey(key))
+                    {
+                        h.Name = "foglight_" + side + "f." + (h.Name ?? ""); int kf; count.TryGetValue("foglight_" + side + "f", out kf); count["foglight_" + side + "f"] = kf + 1;
+                        continue;
+                    }
                     if (kind == "none")
                     {
                         // (not a lamp after all: drawn as the rest of the car is, with its own colour)
@@ -1290,12 +1599,12 @@ namespace Czft
                     }
                     string bone = kind == "head" ? "headlight_" + side : kind == "stop" ? "taillight_" + side : kind == "rev" ? "reversinglight_" + side
                                 : "indicator_" + side + (rear ? "r" : "f");
-                    h.Name = bone + "." + (h.Name ?? "");
+                    h.Name = bone + (sideAmber ? ".@side." : ".") + (h.Name ?? "");
                     int k; count.TryGetValue(bone, out k); count[bone] = k + 1;
                     // A game car's tail lamp is a bright reflector under red glass: the glass is what makes it red by
                     // day, and the reflector's glow shows red through it. The model's red face is laid twice the same
                     // way: once as the reflector that glows, once a hair over it as the lamp's red glass.
-                    if (kind == "stop" && h.Role == "lightinner" && (red || (h.Texture ?? "").StartsWith("colour 0.620")))
+                    if (kind == "stop" && h.Role == "lightinner" && (red || (h.Texture ?? "").StartsWith("colour 1.000 0.030")))
                     {
                         Piece glassOver = Pick(h, cx0 => true);
                         if (glassOver != null)
@@ -1303,6 +1612,8 @@ namespace Czft
                             glassOver.Role = "lens";
                             if (glassOver.N != null) for (int i = 0; i < glassOver.P.Length; i++) glassOver.P[i] += glassOver.N[i] * 0.004;
                             made.Add(glassOver);
+                            // (over the model's own bulbs the glass alone: its flat face would hide them)
+                            if (glassGone.Contains(p)) { if (!pieces.Remove(h)) made.Remove(h); Console.Error.WriteLine("lamp glass over the model's own lamp: glass only, " + h.Name); }
                         }
                     }
                 }
@@ -1313,9 +1624,11 @@ namespace Czft
             foreach (bool atFront in new[] { true, false })
             {
                 string end = atFront ? "f" : "r", key = "@edge@" + end, kind;
-                bool has = pieces.Any(q => Lamps.Glows(q) && (q.Name ?? "").StartsWith("indicator_") && (q.Name ?? "").Substring(0, Math.Max(0, (q.Name ?? "").IndexOf('.'))).EndsWith(end));
+                // (one that can be seen: a sliver in the lamp's corner is not enough)
+                Func<Piece, bool> seen = q => { var b = new Box3(); for (int i = 0; i < q.Verts; i++) b.Add(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2]); return Math.Max(b.Hi[0] - b.Lo[0], b.Hi[2] - b.Lo[2]) >= 0.035; };
+                bool has = pieces.Any(q => Lamps.Glows(q) && q.Role != "lens" && q.Verts > 0 && seen(q) && (q.Name ?? "").StartsWith("indicator_") && !(q.Name ?? "").Contains(".@side.") && (q.Name ?? "").Substring(0, Math.Max(0, (q.Name ?? "").IndexOf('.'))).EndsWith(end));
                 string main = atFront ? "headlight_" : "taillight_";
-                var mine = pieces.Where(q => Lamps.Glows(q) && (q.Name ?? "").StartsWith(main) && q.Verts > 0).ToList();
+                var mine = pieces.Where(q => Lamps.Glows(q) && q.Rigid == null && (q.Name ?? "").StartsWith(main) && q.Verts > 0).ToList();
                 if (has || mine.Count == 0) continue;
                 if (!LampAs.TryGetValue(key, out kind) || (kind != "ind" && kind != "none")) kind = "ind";
                 LampGroups.Add(new Dictionary<string, object> { { "key", key }, { "material", "طرف اللمبة" }, { "end", end }, { "auto", "ind" }, { "kind", kind }, { "tris", 1000000 } });
@@ -1357,6 +1670,56 @@ namespace Czft
         static Piece Half(Piece p, bool left) { return Pick(p, cx => (cx < 0) == left); }
 
         // The triangles of a piece whose middle (its place across the car) passes the test, as a piece of their own.
+        // A piece taken apart into the groups of its triangles that stand more than `gap` from each other.
+        static List<Piece> Clusters(Piece p, double gap)
+        {
+            int nt = p.T.Length / 3;
+            var up = new int[nt]; for (int i = 0; i < nt; i++) up[i] = i;
+            Func<int, int> root = null;
+            root = i => { while (up[i] != i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+            // triangles whose centres fall in the same or neighbouring cells of a grid `gap` wide are one group
+            var cell = new Dictionary<long, int>();
+            Func<int, int, int, long> key = (x, y, z) => ((long)(x + 100000) << 42) | ((long)(y + 100000) << 21) | (long)(z + 100000);
+            var at = new int[nt * 3];
+            for (int t = 0; t < nt; t++)
+                for (int a = 0; a < 3; a++)
+                    at[t * 3 + a] = (int)Math.Floor((p.P[p.T[t * 3] * 3 + a] + p.P[p.T[t * 3 + 1] * 3 + a] + p.P[p.T[t * 3 + 2] * 3 + a]) / 3 / gap);
+            for (int t = 0; t < nt; t++)
+            {
+                for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+                {
+                    int o;
+                    if (cell.TryGetValue(key(at[t * 3] + dx, at[t * 3 + 1] + dy, at[t * 3 + 2] + dz), out o)) { int a = root(o), b = root(t); if (a != b) up[b] = a; }
+                }
+                long k = key(at[t * 3], at[t * 3 + 1], at[t * 3 + 2]);
+                if (!cell.ContainsKey(k)) cell[k] = t;
+            }
+            var groups = new Dictionary<int, List<int>>();
+            for (int t = 0; t < nt; t++) { int r = root(t); List<int> l; if (!groups.TryGetValue(r, out l)) groups[r] = l = new List<int>(); l.Add(t); }
+            var res = new List<Piece>();
+            foreach (var g in groups.Values)
+            {
+                var map = new Dictionary<int, int>(); var P = new List<double>(); var N = p.N != null ? new List<double>() : null;
+                var UV = p.UV != null ? new List<double>() : null; var T = new List<int>();
+                foreach (int t in g)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        int v = p.T[t * 3 + c], ni;
+                        if (!map.TryGetValue(v, out ni))
+                        {
+                            ni = map.Count; map[v] = ni;
+                            P.Add(p.P[v * 3]); P.Add(p.P[v * 3 + 1]); P.Add(p.P[v * 3 + 2]);
+                            if (N != null) { N.Add(p.N[v * 3]); N.Add(p.N[v * 3 + 1]); N.Add(p.N[v * 3 + 2]); }
+                            if (UV != null) { UV.Add(p.UV[v * 2]); UV.Add(p.UV[v * 2 + 1]); }
+                        }
+                        T.Add(ni);
+                    }
+                res.Add(new Piece { Name = p.Name, Material = p.Material, Texture = p.Texture, Bone = p.Bone, Role = p.Role, Rigid = p.Rigid, Part = p.Part, Image = p.Image,
+                                    OnSheet = p.OnSheet, P = P.ToArray(), N = N != null ? N.ToArray() : null, UV = UV != null ? UV.ToArray() : null, T = T.ToArray() });
+            }
+            return res;
+        }
+
         static Piece Pick(Piece p, Func<double, bool> take)
         {
             var map = new Dictionary<int, int>(); var T = new List<int>();
@@ -1392,6 +1755,50 @@ namespace Czft
         static bool LampSheet;
         static class Pictured { public static bool Contains(string role) { return (PicturedRoles.Contains(role) && !(Upholstered && Leather.Contains(role))) || (LampSheet && role == "lightinner"); } }
 
+        static void RearCovers(CarModel model, List<Piece> pieces, double middle, bool quiet)
+        {
+                // One sheet of glass often covers a whole rear lamp: red, amber and clear together. Taken as the clear glass of the
+                // reversing lamp it shone white over the red (seen in the game). Each triangle takes the glass of the lamp behind it.
+                foreach (var p in pieces.Where(q => q.Role == "lens" && q.Rigid == null && (q.Name ?? "").StartsWith("reversinglight_") && q.Name.Contains(".@cover.")).ToList())
+                {
+                    string side = p.Name.Substring(15, 1); double sign = side == "l" ? -1 : 1;
+                    var spots = new List<KeyValuePair<string, double[]>>(); bool dim = false;       // (a bright red lamp shows through the clear glass as it is)
+                    foreach (var q in pieces.Where(x => (x.Role == "lightinner" || x.Role == "emissive") && x.Verts > 0 && Lamps.BoneOf(x) != null))
+                    {
+                        string kind = Lamps.Kind(Lamps.BoneOf(q)); double[] lk;
+                        if (kind != "stop" && kind != "ind" && kind != "rev") continue;
+                        if (model.LookOf(q, out lk) && Math.Max(lk[0], Math.Max(lk[1], lk[2])) >= 0.16)
+                            kind = lk[0] > 2.2 * lk[1] && lk[0] > 1.7 * lk[2] ? "stop" : lk[0] > 1.7 * lk[2] && lk[1] > 1.2 * lk[2] ? "ind" : kind == "stop" ? "rev" : kind;
+                        if (kind == "stop" && lk != null && lk[0] < 0.4 && q.P[0] * sign > 0.2 && q.P[1] < middle) dim = true;
+                        for (int t = 0; t + 2 < q.T.Length; t += 3)
+                        {
+                            var m = new double[3]; for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) m[a] += q.P[q.T[t + c] * 3 + a] / 3;
+                            if (m[0] * sign > 0.2 && m[1] < middle) spots.Add(new KeyValuePair<string, double[]>(kind, m));
+                        }
+                    }
+                    if (!dim || spots.Count == 0) continue;
+                    var kinds = new string[p.T.Length / 3];
+                    for (int t = 0; t < kinds.Length; t++)
+                    {
+                        var m = new double[3]; for (int c = 0; c < 3; c++) for (int a = 0; a < 3; a++) m[a] += p.P[p.T[t * 3 + c] * 3 + a] / 3;
+                        double best = double.MaxValue;
+                        foreach (var spot in spots)
+                        {
+                            double dx = spot.Value[0] - m[0], dy = spot.Value[1] - m[1], dz = spot.Value[2] - m[2], d = dx * dx + dz * dz + 0.1 * dy * dy;
+                            if (d < best) { best = d; kinds[t] = spot.Key; }
+                        }
+                    }
+                    if (kinds.All(k => k == "rev")) continue;
+                    pieces.Remove(p); string tail = p.Name.Substring(p.Name.IndexOf(".@cover."));
+                    foreach (string k in new[] { "stop", "ind", "rev" })
+                    {
+                        Piece part = SeatFit.Pick(p, at => kinds[at / 3] == k); if (part == null) continue;
+                        part.Name = (k == "stop" ? "taillight_" + side : k == "ind" ? "indicator_" + side + "r" : "reversinglight_" + side) + tail; pieces.Add(part);
+                        if (!quiet) Console.Error.WriteLine("lamp cover over the lamp behind it: " + part.Name + " " + part.Tris);
+                    }
+                }
+        }
+
         // Gives every piece of those roles the number of the picture it draws with, and puts the pictures in the work
         // folder (tex\<number>.pic). A piece with no picture to read gets a small one of one colour: its texture's
         // mean colour, or a dark grey. False when the model brings no pictures (the parts keep the game's look).
@@ -1425,12 +1832,46 @@ namespace Czft
                     if (!(widest <= 4.08)) n[2]++;
                 }
             }
+            // A lamp glows in its picture's own colour. One whose picture is dark (a stand-in, or none to read) never
+            // glowed, and tail lamps with clear glass glowed white: the first take the colour of their kind, the
+            // second are drawn red, when the model has no red tail lamp at all.
+            Func<Piece, string> lampOf = q =>
+            {
+                if (q.Role != "lightinner" && q.Role != "emissive") return null;
+                string n = q.Name ?? ""; int dot = n.IndexOf('.'); return Lamps.Kind(dot >= 0 ? n.Substring(0, dot) : n);
+            };
+            var stops = pieces.Where(q => q.Verts > 0 && Pictured.Contains(q.Role) && lampOf(q) == "stop").ToList();
+            Func<Piece, bool> isRed = q => { double[] c; return model.LookOf(q, out c) && c[0] > 0.12 && c[0] > 1.7 * c[1] && c[0] > 1.7 * c[2]; };
+            foreach (var q in pieces.Where(x => x.Verts > 0 && lampOf(x) != null)) { double[] qc; if (model.LookOf(q, out qc)) list.AppendLine(string.Format("lamp look {0}: {1:0.00} {2:0.00} {3:0.00}, {4} triangles", q.Name, qc[0], qc[1], qc[2], q.Tris)); }
+            var redden = new HashSet<Piece>(stops.Any(isRed) ? new List<Piece>() : stops); if (redden.Count > 0) list.AppendLine("clear tail lamps drawn red: " + redden.Count);
             foreach (var p in pieces)
             {
                 bool decal = p.Role == "decal";
                 if (!decal && !Pictured.Contains(p.Role)) continue;
                 string tex = p.Texture ?? "", key = null; Pic pic = null;
                 Func<Pic> get;
+                string lamp = lampOf(p); double[] lc;
+                if (lamp != null && p.Verts > 0)
+                {
+                    bool known = model.LookOf(p, out lc);
+                    double[] own = lamp == "stop" ? new[] { 0.72, 0.04, 0.03 } : lamp == "ind" ? new[] { 0.90, 0.42, 0.05 } : new[] { 0.82, 0.82, 0.80 };
+                    if (!known || Math.Max(lc[0], Math.Max(lc[1], lc[2])) < 0.16)
+                    {
+                        key = string.Format("c:{0:0.00} {1:0.00} {2:0.00}", own[0], own[1], own[2]);
+                        if (!index.ContainsKey(key)) pic = Pic.Colour(own[0], own[1], own[2]);
+                    }
+                    else if (redden.Contains(p))
+                    {
+                        key = "r:" + tex;
+                        if (!index.ContainsKey(key))
+                        {
+                            pic = p.UV != null && model.Pictures.TryGetValue(tex, out get) ? get() : null; if (pic == null) pic = Pic.Colour(lc[0], lc[1], lc[2]);
+                            while (pic.W > 512 || pic.H > 512) pic = pic.Half(); pic.Solid(); pic.Redden();
+                        }
+                    }
+                }
+                if (key != null) { }
+                else
                 if (p.UV != null && tex != "" && (decal || !plain.ContainsKey(tex)) && model.Pictures.TryGetValue(tex, out get))
                 {
                     // (a logo's picture keeps its see-through pixels; the others are made solid)
@@ -1582,7 +2023,7 @@ namespace Czft
         public static double[] WheelAt, KnobAt;
         static void NameParts(string work, List<Piece> pieces, double frontY, double rearY, bool guess, double[] seat = null)
         {
-            WheelAt = null; KnobAt = null;
+            WheelAt = null; KnobAt = null; Turned = false;
             var box = new Dictionary<Piece, Box3>();
             foreach (var p in pieces) { var b = new Box3(); for (int i = 0; i + 2 < p.P.Length; i += 3) b.Add(p.P[i], p.P[i + 1], p.P[i + 2]); box[p] = b; }
             Action<Piece, string> tag = (p, name) =>
@@ -1594,8 +2035,13 @@ namespace Czft
                 else if (p.Role == "interior" && door) p.Role = "doorinner";
             };
             var count = new Dictionary<string, int>();
+            // (names that tell a door only on a step or a handle tell nothing of the doors: shape and place do then)
+            if (guess && pieces.Any(p => p.Rigid != null) && !pieces.Any(p => p.Rigid != null && (p.Role == "paint" || p.Role == "paintdoor")))
+                foreach (var p in pieces.Where(q => q.Rigid == "door" || q.Rigid == "boot" || q.Rigid == "bonnet")) { p.Rigid = null; if (p.Role == "doorinner") p.Role = "interior"; }
+            Straighten.Doors(pieces, line => Console.Error.WriteLine(line));
             if (guess && !pieces.Any(p => p.Rigid != null))
             {
+                PanelCut.Skins(pieces, box, frontY, rearY);
                 var paint = pieces.Where(p => p.Role == "paint").ToList();
                 double hw = paint.Count > 0 ? paint.Max(p => Math.Max(-box[p].Lo[0], box[p].Hi[0])) : 0;
                 var panels = new Dictionary<string, Box3>();
@@ -1639,6 +2085,9 @@ namespace Czft
                     e.Add(lo[0], lo[1], lo[2]); e.Add(hi[0], hi[1], hi[2]);
                     room[kv.Key] = e;
                 }
+                var skins = new Dictionary<string, Dictionary<long, List<double>>>();
+                foreach (string lid in new[] { "boot", "bonnet" }) if (panels.ContainsKey(lid)) skins[lid] = LidSkin(paint.Where(q => TagOf(q) == lid), lid);
+                PanelCut.Fittings(pieces, box, room.Where(kv => kv.Key.StartsWith("door_")).ToDictionary(kv => kv.Key, kv => kv.Value), panels);
                 foreach (var p in pieces)
                 {
                     if (p.Rigid != null || p.Role == "seats" || Lamps.BoneOf(p) != null) continue;
@@ -1651,8 +2100,20 @@ namespace Czft
                             double c = (b.Lo[a] + b.Hi[a]) / 2;
                             inside = c >= e.Lo[a] && c <= e.Hi[a] && b.Lo[a] >= e.Lo[a] - 0.04 && b.Hi[a] <= e.Hi[a] + 0.04;
                         }
+                        Dictionary<long, List<double>> skin;
+                        if (inside && kv.Key.StartsWith("door_") && p.Role != "paint" && !PanelCut.OnDoor(b, panels[kv.Key], true)) inside = false;
+                        if (inside && p.Role != "glass" && skins.TryGetValue(kv.Key, out skin) && !OnLid(p, skin, kv.Key)) inside = false;
                         if (inside) { tag(p, kv.Key); break; }
                     }
+                }
+            }
+            if (seat != null)
+            {
+                var named = new Box3(); foreach (var p in pieces.Where(q => q.Rigid == "bone:steeringwheel")) { named.Add(box[p].Lo[0], box[p].Lo[1], box[p].Lo[2]); named.Add(box[p].Hi[0], box[p].Hi[1], box[p].Hi[2]); }
+                if (named.Count > 0 && named.Lo[0] > 0.1)
+                {
+                    Straighten.Swap(pieces, Enumerable.Range(0, 3).Select(a => (named.Lo[a] + named.Hi[a]) / 2).ToArray(), line => Console.Error.WriteLine(line)); Turned = true;
+                    foreach (var p in pieces) { var b = new Box3(); for (int i = 0; i + 2 < p.P.Length; i += 3) b.Add(p.P[i], p.P[i + 1], p.P[i + 2]); box[p] = b; }
                 }
             }
             if (seat != null && !pieces.Any(p => p.Rigid != null && Array.IndexOf(CabinNames, p.Rigid.Replace("bone:", "")) >= 0)) Cabin(pieces, box, seat, tag);
@@ -1684,6 +2145,62 @@ namespace Czft
             if (count.Count > 0) Console.Error.WriteLine("panels: " + string.Join(", ", count.OrderBy(kv => kv.Key).Select(kv => kv.Key + " " + kv.Value)));
         }
 
+        // Is there a steering wheel before the driver once the car is turned about? Then its front was taken for its rear.
+        static bool Backwards(List<Piece> pieces, double[] seat, double mid)
+        {
+            if (seat == null) return false;
+            var box = new Dictionary<Piece, Box3>(); var by = new List<Piece>();
+            foreach (var p in pieces.Where(q => q.Verts >= 60 && q.Role != "paint" && q.Role != "glass"))
+            {
+                var q = new Piece { Name = p.Name, Role = p.Role, T = p.T, P = (double[])p.P.Clone() }; var b = new Box3();
+                for (int i = 0; i + 2 < q.P.Length; i += 3) { q.P[i] = -q.P[i]; q.P[i + 1] = 2 * mid - q.P[i + 1]; b.Add(q.P[i], q.P[i + 1], q.P[i + 2]); }
+                box[q] = b; by.Add(q);
+            }
+            double r, tilt; double[] c;
+            return Rim(by, box, seat, out r, out tilt, out c) != null || Rim(by, box, new[] { -seat[0], seat[1], seat[2] }, out r, out tilt, out c) != null;
+        }
+
+        // The model's steering wheel: a ring in front of this seat, or null.
+        public static bool Turned;
+        static Piece Rim(IEnumerable<Piece> from, Dictionary<Piece, Box3> box, double[] seat, out double rimR, out double rimTilt, out double[] rimC)
+        {
+            Piece rim = null; rimR = rimTilt = 0; rimC = null; double rimScore = 0;
+            foreach (var p in from)
+            {
+                Box3 b = box[p];
+                double dx = b.Hi[0] - b.Lo[0], dy = b.Hi[1] - b.Lo[1], dz = b.Hi[2] - b.Lo[2];
+                double cx = (b.Lo[0] + b.Hi[0]) / 2, cy = (b.Lo[1] + b.Hi[1]) / 2, cz = (b.Lo[2] + b.Hi[2]) / 2;
+                if (p.Verts < 60 || dx < 0.30 || dx > 0.46 || dz < 0.18 || dz > 0.46 || dy < 0.03 || dy > 0.4) continue;
+                if (Math.Abs(cx - seat[0]) > 0.2 || cy < seat[1] - 0.25 || cy > seat[1] + 1.0 || cz < seat[2] - 0.05 || cz > seat[2] + 0.6) continue;
+                int step = Math.Max(1, p.Verts / 600);
+                for (int deg = 0; deg <= 60; deg += 5)
+                {
+                    // the wheel's axis: towards the driver and up
+                    double ay = -Math.Cos(deg * Math.PI / 180), az = Math.Sin(deg * Math.PI / 180);
+                    double vLo = double.MaxValue, vHi = double.MinValue;       // the rim's middle, seen along its axis
+                    for (int i = 0; i < p.Verts; i += step) { double v = (p.P[i * 3 + 1] - cy) * az - (p.P[i * 3 + 2] - cz) * ay; vLo = Math.Min(vLo, v); vHi = Math.Max(vHi, v); }
+                    double vm = b.Hi[1] - b.Lo[1] > 0.2 ? (vLo + vHi) / 2 : 0;
+                    var rr = new List<double>(); var turn = new List<double>(); double hLo = double.MaxValue, hHi = double.MinValue;
+                    for (int i = 0; i < p.Verts; i += step)
+                    {
+                        double x = p.P[i * 3] - cx, y = p.P[i * 3 + 1] - cy, z = p.P[i * 3 + 2] - cz, h = y * ay + z * az;
+                        y -= h * ay + vm * az; z -= h * az - vm * ay; turn.Add(Math.Atan2(x, y * az - z * ay));
+                        rr.Add(Math.Sqrt(x * x + y * y + z * z)); hLo = Math.Min(hLo, h); hHi = Math.Max(hHi, h);
+                    }
+                    var far = rr.ToArray(); rr.Sort();
+                    double R = rr[(int)(rr.Count * 0.98)];
+                    // (a wheel drawn with its column is deeper; it is told by a rim that closes all the way round)
+                    bool closed = Enumerable.Range(0, far.Length).Where(i => far[i] > 0.8 * R).Select(i => (int)((turn[i] + Math.PI) / Math.PI * 7.999)).Distinct().Count() >= 13;
+                    double outer = rr.Count(v => v > 0.78 * R) / (double)rr.Count;
+                    if (R < 0.15 || R > 0.23 || hHi - hLo > (closed ? 0.36 : 0.16)) continue;
+                    double score = outer - (hHi - hLo);                 // most of it out at the rim, and flat along the axis
+                    if (hHi - hLo > 0.16) score = Math.Min(outer, 0.45) * 0.1;    // (one without its column goes first)
+                    if (outer >= (closed ? 0.3 : 0.45) && score > rimScore) { rim = p; rimR = R; rimTilt = deg; rimScore = score; rimC = new[] { cx, cy, cz }; }
+                }
+            }
+            return rim;
+        }
+
         // The cabin's parts, told by shape and place around the driver's seat of the game car (the model stands with
         // its own front seats there). The steering wheel: a ring of 32 to 44 cm in front of the driver, leaning back,
         // and what sits within it (spokes, hub, badge, buttons). A front seat: the upholstery within the seat's room.
@@ -1691,33 +2208,17 @@ namespace Czft
         {
             Func<Piece, bool> free = p => p.Rigid == null && p.Verts >= 3 && p.Role != "paint" && p.Role != "paintdoor" && p.Role != "glass" && p.Role != "wheel"
                 && p.Role != "drop" && p.Role != "lens" && p.Role != "emissive" && Lamps.BoneOf(p) == null;
-            // the ring
-            Piece rim = null; double rimR = 0, rimTilt = 0, rimScore = 0; double[] rimC = null;
-            foreach (var p in pieces.Where(free))
+            PanelCut.Wheel(pieces, box, seat);
+            double rimR, rimTilt; double[] rimC; Piece rim = Rim(pieces.Where(free), box, seat, out rimR, out rimTilt, out rimC);
+            if (rim == null)
             {
-                Box3 b = box[p];
-                double dx = b.Hi[0] - b.Lo[0], dy = b.Hi[1] - b.Lo[1], dz = b.Hi[2] - b.Lo[2];
-                double cx = (b.Lo[0] + b.Hi[0]) / 2, cy = (b.Lo[1] + b.Hi[1]) / 2, cz = (b.Lo[2] + b.Hi[2]) / 2;
-                if (p.Verts < 60 || dx < 0.30 || dx > 0.46 || dz < 0.18 || dz > 0.46 || dy < 0.03 || dy > 0.36) continue;
-                if (Math.Abs(cx - seat[0]) > 0.2 || cy < seat[1] + 0.2 || cy > seat[1] + 0.85 || cz < seat[2] - 0.05 || cz > seat[2] + 0.6) continue;
-                int step = Math.Max(1, p.Verts / 600);
-                for (int deg = 0; deg <= 60; deg += 5)
+                // none on the left: a car driven from the right has it there, and its cabin is turned over
+                var across = new[] { -seat[0], seat[1], seat[2] }; PanelCut.Wheel(pieces, box, across); rim = Rim(pieces.Where(free), box, across, out rimR, out rimTilt, out rimC);
+                if (rim != null)
                 {
-                    // the wheel's axis: towards the driver and up
-                    double ay = -Math.Cos(deg * Math.PI / 180), az = Math.Sin(deg * Math.PI / 180);
-                    var rr = new List<double>(); double hLo = double.MaxValue, hHi = double.MinValue;
-                    for (int i = 0; i < p.Verts; i += step)
-                    {
-                        double x = p.P[i * 3] - cx, y = p.P[i * 3 + 1] - cy, z = p.P[i * 3 + 2] - cz, h = y * ay + z * az;
-                        y -= h * ay; z -= h * az;
-                        rr.Add(Math.Sqrt(x * x + y * y + z * z)); hLo = Math.Min(hLo, h); hHi = Math.Max(hHi, h);
-                    }
-                    rr.Sort();
-                    double R = rr[(int)(rr.Count * 0.98)];
-                    if (R < 0.15 || R > 0.23 || hHi - hLo > 0.16) continue;
-                    double outer = rr.Count(v => v > 0.78 * R) / (double)rr.Count;
-                    double score = outer - (hHi - hLo);                 // most of it out at the rim, and flat along the axis
-                    if (outer >= 0.45 && score > rimScore) { rim = p; rimR = R; rimTilt = deg; rimScore = score; rimC = new[] { cx, cy, cz }; }
+                    Straighten.Swap(pieces, rimC, line => Console.Error.WriteLine(line)); Turned = true;
+                    foreach (var p in pieces) { var b = new Box3(); for (int i = 0; i + 2 < p.P.Length; i += 3) b.Add(p.P[i], p.P[i + 1], p.P[i + 2]); box[p] = b; }
+                    rim = Rim(pieces.Where(free), box, seat, out rimR, out rimTilt, out rimC);
                 }
             }
             if (rim != null)
@@ -1782,8 +2283,37 @@ namespace Czft
             }
         }
 
+        // What belongs to a lid follows its skin: the lid's paint by 6 cm squares of its face (boot: seen from behind,
+        // bonnet: from above), and a piece is the lid's own when half of its points stand within 10 cm of it. The rear
+        // seats and the load room's trim stand near a tailgate too, but further in.
+        const double LidSquare = 0.06, LidNear = 0.10;
+        static long LidKey(double[] P, int i, string lid, int du, int dv) { return ((long)Math.Floor(P[i * 3] / LidSquare) + du) * 100000 + (long)Math.Floor(P[i * 3 + (lid == "boot" ? 2 : 1)] / LidSquare) + dv; }
+        static Dictionary<long, List<double>> LidSkin(IEnumerable<Piece> paint, string lid)
+        {
+            var res = new Dictionary<long, List<double>>(); int depth = lid == "boot" ? 1 : 2;
+            foreach (Piece p in paint) for (int i = 0; i < p.Verts; i++)
+            {
+                List<double> l; long k = LidKey(p.P, i, lid, 0, 0);
+                if (!res.TryGetValue(k, out l)) res[k] = l = new List<double>();
+                l.Add(p.P[i * 3 + depth]);
+            }
+            return res;
+        }
+        static bool OnLid(Piece p, Dictionary<long, List<double>> skin, string lid)
+        {
+            var gaps = new List<double>(); int step = Math.Max(1, p.Verts / 200), depth = lid == "boot" ? 1 : 2;
+            for (int i = 0; i < p.Verts; i += step)
+            {
+                double least = double.MaxValue; List<double> l;
+                for (int u = -1; u <= 1; u++) for (int v = -1; v <= 1; v++) if (skin.TryGetValue(LidKey(p.P, i, lid, u, v), out l)) foreach (double d in l) least = Math.Min(least, Math.Abs(d - p.P[i * 3 + depth]));
+                if (least < double.MaxValue) gaps.Add(least);
+            }
+            if (gaps.Count == 0) return false;
+            gaps.Sort(); return gaps[gaps.Count / 2] <= LidNear;
+        }
+
         // The panel a piece moves with, or "".
-        static string TagOf(Piece p)
+        public static string TagOf(Piece p)
         {
             string r = p.Rigid ?? "";
             if (r.StartsWith("bone:") && Array.IndexOf(CabinNames, r.Substring(5)) >= 0) return r.Substring(5);
@@ -1809,8 +2339,12 @@ namespace Czft
             var still = new HashSet<string>(parts.Where(p => IsGeneric(p.Hash) && !p.Skinned && p.Uv && !taken.Contains(p.Part)).Select(p => p.Part));
             var spare = new Queue<string>(parts.Where(p => IsGeneric(p.Hash) && p.Uv && !taken.Contains(p.Part) && (p.Skinned || useStill)).OrderByDescending(p => p.Skinned).ThenByDescending(p => p.Verts).Select(p => p.Part));
             int cap = (int)(45000 * scale);
+            // (a lamp's face stays in the lamp part whatever its load: in any other part it is a painted face that
+            // never lights, and it hung on whatever bone was near, a door)
+            string lampPart = roles.ContainsKey("lightinner") ? roles["lightinner"] : null;
             foreach (string part in pieces.Where(p => p.Image >= 0 && p.Role != "decal").Select(p => p.Part).Distinct().ToList())
             {
+                if (part == lampPart && pieces.Where(p => p.Part == part).All(p => p.Role == "lightinner" || p.Role == "emissive")) continue;
                 var mine = pieces.Where(p => p.Part == part && p.Image >= 0).OrderByDescending(p => p.Tris).ToList();
                 int others = pieces.Where(p => p.Part == part && p.Image < 0).Sum(p => p.Tris), own = mine.Sum(p => p.Tris);
                 int room = budget.ContainsKey(part) ? budget[part] : cap;
@@ -1917,7 +2451,7 @@ namespace Czft
         static Stock MotorStock(string baseCar, string suffix, StringBuilder log)
         {
             if (baseCar != null) motorBase = baseCar;
-            if (!Bay.All || string.IsNullOrEmpty(NewCars.Motor) || NewCars.Motor == motorBase) return null;
+            if (string.IsNullOrEmpty(NewCars.Motor) || NewCars.Motor == motorBase) return null;
             try
             {
                 Car c = Cars().FirstOrDefault(x => x.Name == NewCars.Motor);
@@ -2057,7 +2591,6 @@ namespace Czft
                 Prep(work, carName, job.ContainsKey("flip") && (bool)job["flip"], job.ContainsKey("stretch") && (bool)job["stretch"], job.ContainsKey("scale") ? Num(job["scale"]) : 1.0, true);
                 job = ReadJson(jobFile);
             }
-            Bay.LoadPieces(Path.Combine(work, "pieces.bin"));
             string outFile = Path.Combine(work, name + ".zft");
             Say(10, "أحوّل إلى ملف اللعبة (يطول شوي)");
             var log = new StringBuilder();
@@ -2101,6 +2634,7 @@ namespace Czft
                 axles = job.ContainsKey("axles") ? Seq(job["axles"]).Select(Num).ToArray() : null;
                 Stock stock = LoadStock(name);
                 List<Piece> pieces = LoadMesh(Path.Combine(work, "model.mesh"));
+                if (File.Exists(Path.Combine(work, "tex", "glow.txt"))) foreach (Piece p in pieces) if (p.Role == "lightinner") p.Image = -1;
                 tex = null;
                 if (pieces.Any(p => p.Image >= 0))
                 {
@@ -2192,7 +2726,7 @@ namespace Czft
                             log.AppendLine(string.Format(" cabin: {0} goes {1:0.000} {2:0.000} {3:0.000} to the model's seat", hang.Name, to[0] - hang.Pos[0], to[1] - hang.Pos[1], to[2] - hang.Pos[2]));
                         }
                     Lamps.Plan = new Lamps.LightPlan { Model = panels.Lamp, Pieces = pieces, Log = line => log.AppendLine(line) };
-                    foreach (Bone b in stockBones) if (Lamps.Kind(b.Name) != null && !b.Name.EndsWith("_glass")) Lamps.Plan.Bones[b.Name] = b.Pos;
+                    foreach (Bone b in stockBones) if ((Lamps.Kind(b.Name) != null || b.Name.StartsWith("drlight") || b.Name.StartsWith("marker")) && !b.Name.EndsWith("_glass")) Lamps.Plan.Bones[b.Name] = b.Pos;
                     Bone engine = stockBones.FirstOrDefault(x => x.Name == Bay.Engine);
                     if (hinges != null && bay != null && engine != null && Math.Abs(Bay.Drop(bay, Bay.Extra)) > 0.004)
                     {
@@ -2203,7 +2737,7 @@ namespace Czft
                     // on the game car's exhaust bones: those go back to the model's own rear end, and up when they
                     // would hang under its floor.
                     Bone tip = stockBones.FirstOrDefault(x => x.Name == "exhaust");
-                    if (hinges != null && Bay.All && tip != null && lo != null)
+                    if (hinges != null && tip != null && lo != null)
                     {
                         // (the pipe's end: as on the game's cars, a hand's width inside the rear end, at the rear bumper's lower edge; ExhaustExtra is the
                         // user's own change, in metres)
@@ -2244,12 +2778,12 @@ namespace Czft
                 catch (TooBig e)
                 {
                     if (tries >= 3) throw new Failure("التحويل وقف: قطعة أكبر من حد اللعبة حتى بعد التخفيف (" + e.Message + ")");
+                    Console.Error.WriteLine("made again, lighter: " + e.Message);
                     Say(10, "قطعة طلعت أكبر من حد اللعبة: أخففها أكثر وأعيد");
                     double scale = (job.ContainsKey("scale") ? Num(job["scale"]) : 1.0) * 0.7;
                     if (job.ContainsKey("size")) Size = Num(job["size"]);
                     Prep(work, carName, job.ContainsKey("flip") && (bool)job["flip"], job.ContainsKey("stretch") && (bool)job["stretch"], scale, true);
                     job = ReadJson(jobFile);
-                    Bay.LoadPieces(Path.Combine(work, "pieces.bin"));
                 }
             }
             // The car's other files: what the game draws when the car is not the player's own or is further away. They
@@ -2294,6 +2828,21 @@ namespace Czft
                     }
                     models[suffix] = made;
                 }
+                GarageFit.Hang.Clear();
+                // the car's own files, made from the model alone; should that fail, those with the game car's as their base serve
+                if (Environment.GetEnvironmentVariable("CZFT_OLDWAY") == null)
+                    try
+                    {
+                        Say(97, "أبني ملفات السيارة من الصفر");
+                        models = Scratch.Make(work, job, (own, bones, mesh, say) => GarageFit.Make(Game(), Data, listed, NewCars.MainRecord(Game(), Data, listed.Name), own, bones, mesh, say), carName, farName, name, newName, models, tex != null ? tex.Sheet : null, tex != null ? tex.Carrier : 0,
+                            new HashSet<string>(hinges != null ? hinges.Keys : (IEnumerable<string>)new string[0]), s => log.AppendLine(s));
+                    }
+                    catch (Exception e)
+                    {
+                        GarageFit.Hang.Clear(); log.AppendLine("the car's own files could not be made, the game car's serve as their base: " + e);
+                        if (Environment.GetEnvironmentVariable("CZFT_NEWONLY") != null) { File.WriteAllText(Path.Combine(work, "build.log"), log.ToString(), new UTF8Encoding(false)); throw; }
+                    }
+                UntilClosed(install);
                 string where;
                 try { where = NewCars.Install(Game(), Data, modsDirs, listed, newName, asNew, models, tex != null ? sheetFile : null, s => log.AppendLine(s)); }
                 finally { File.WriteAllText(Path.Combine(work, "build.log"), log.ToString(), new UTF8Encoding(false)); }
@@ -2313,6 +2862,7 @@ namespace Czft
             }
             else if (install != null)
             {
+                UntilClosed(install);
                 Say(95, archive ? "أركبها داخل ملفات اللعبة" : "أركبها في اللعبة");
                 // The runner's mods folder, whatever the runner is called (Runners.cs); each one, if there are two.
                 var all = modsDirs;

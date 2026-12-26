@@ -25,9 +25,10 @@ namespace Czft
         const string WWheel = @"tire|tyre|reifen|pneu|wheel|" + Sep + @"rims?" + End + @"|caliper|rotor|brake_?disc|hubcap|lugnut|lug_nut";
         const string WInterior = Sep + @"(?:int|in|inner|inside|interior)" + End + @"|interior|leather|alcantara|dash|steer|pedal|floor|carpet|headlin|roofline|roof_lin|"
                                + @"console|gear|shifter|speaker|stitch|vent|cluster|gauge|seatbelt|sunvisor|visor|airbag|glovebox|" + Sep + "mat" + End;
-        const string WSeat = @"seat";
-        const string WGlass = @"glass|window|windscreen|windshield|" + Sep + "glas" + End;
-        const string WLight = @"light|lamp|head_?l|tail_?l|indicator|blinker|signal|fog|lens|led" + End + @"|drl";
+        // (and the same words as Arabic designers write them in Latin letters)
+        const string WSeat = @"seat|" + Sep + "(?:mrat+e?b|marat+[ie]b|kursi|karasi|krasi)" + End;
+        const string WGlass = @"glass|window|windscreen|windshield|" + Sep + "(?:glas|g[ie]?zaz|q[ie]?zaz|zu?jaj)" + End;
+        const string WLight = @"light|lamp|head_?l|tail_?l|indicator|blinker|signal|fog|lens|led" + End + @"|drl|" + Sep + "(?:noor|nour|anwar|kash+af(?:at)?|[ie]?s[6t]a?bat?|lamba[ht]?|isharat?)" + End;
         const string WLens = @"lens|frost|clear|cover";
         const string WGlow = @"glow|emissive|emit|illum|neon";
         const string WPaint = @"paint|body_?col|carp(?:aint)?_?0?$|exterior_?col|" + Sep + "body" + End;
@@ -60,7 +61,28 @@ namespace Czft
             if (Has(o, "boot|trunk|tailgate|hatch")) return "boot";
             if (Has(o, "hood|bonnet")) return "bonnet";
             if (Has(o, "door") && !Has(o, WSkipDoor)) return "door";
+            // the game's own names for what hangs on a door: its pane, its handle, its mirror
+            if (Has(o, @"^(?:window_[lr][fr]|handle_[dp]side_[fr]|mirror(?:glass)?_[lr])(?:$|[^a-z])")) return "door";
             return null;
+        }
+
+        // What draws with the window's shader but has a picture with nothing see-through in it (a black frame, a grille over the
+        // pane, a bonnet's liner) is plastic, not glass; a bone's only pane stays glass whatever its picture says.
+        static void SolidGlass(CarModel m)
+        {
+            var solid = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            Func<Piece, bool> isSolid = p =>
+            {
+                string t = p.Texture ?? ""; bool s; Func<Pic> get; if (m.Pictures == null || t == "" || !m.Pictures.TryGetValue(t, out get)) return false;
+                if (!solid.TryGetValue(t, out s))
+                {
+                    Pic q = null; try { q = get(); } catch (Exception) { } long a = 0; if (q != null) for (int i = 3; i < q.D.Length; i += 4) a += q.D[i];
+                    solid[t] = s = q != null && a >= 250L * q.W * q.H;
+                }
+                return s;
+            };
+            var glass = m.Pieces.Where(p => p.Role == "glass").ToList(); var clear = new HashSet<string>(glass.Where(p => !isSolid(p)).Select(p => p.Bone ?? ""));
+            foreach (Piece p in glass) if (isSolid(p) && (clear.Contains(p.Bone ?? "") || !Has(p.Bone ?? "", "window|windscreen|bodyshell|chassis|door|boot"))) p.Role = "trim";
         }
 
         const string InteriorShader = "interior|cloth|dash";
@@ -79,7 +101,9 @@ namespace Czft
             if (Has(sh, "lightsemissive|^emissive|emissive_"))
             {
                 // (a glowing gauge or screen in the cabin is cabin, not a lamp)
-                if (bone == "dials" || bone == "steeringwheel" || Regex.IsMatch(tex, @"dial|spe+do|gauge|dash|radio|clock|screen")) return "interior";
+                // (drawn with its own picture, never with the upholstery: the garage's upholstery changed the dials)
+                if (bone == "dials" || Regex.IsMatch(tex, @"dial|spe+do|gauge|dash|radio|clock|screen")) return "trim";
+                if (bone == "steeringwheel") return "interior";
                 return "lightinner";
             }
             if (sh.StartsWith("vehicle_paint") || sh == "vehicle_shuts")
@@ -91,13 +115,40 @@ namespace Czft
                 // car has its own: a patterned paint job is not drawn on a boot that sits in the doors' part)
                 return door && p.Rigid.Contains("door") ? "paintdoor" : "paint";
             }
+            // (a bumper the model names by its bone is the car's bumper, plastic or painted: the garage paints it and
+            // changes its material as a game car's)
+            if (Regex.IsMatch(bone, @"^bumper_[fr]$") && p.Verts >= 300 && !Has(sh, "mesh|chrome|interior")) return "paint";
             if (Has(sh, InteriorShader))
             {
                 if (bone.StartsWith("seat_")) return "seats";
-                if (bone == "steeringwheel" || bone == "dials") return "interior";
+                if (bone == "dials") return "trim";
+                if (bone == "steeringwheel") return "interior";
                 return inside == null || inside.Contains(p) ? (door ? "doorinner" : "interior") : "trim";
             }
             return "trim";
+        }
+
+        // What is upholstered (and follows the garage's upholstery) is the leather: the seats, the doors' cards, the
+        // cabin's padded panels. Many converted cars draw their leather with a plain shader and keep the interior
+        // shader for speakers, vents and gauges: by the shader alone the upholstery went on the speakers and the
+        // dials, and the seats kept their picture. When the model's pictures name its leather, those names decide.
+        const string WLeather = @"leather|seat(?!_?belt)|kozh|koja|alcantara|cloth|fabric|velour|suede|nappa|upholst|obivk|leder|cuir|salon";
+        const string WHard = @"speaker|dynam|audio|grill|vent|dial|gauge|spe+do|radio|clock|screen|button|knob|plast|carbon|wood|chrome|metal|alum|steel|rubber|carpet|floor|belt";
+        static void LeatherByName(CarModel m)
+        {
+            Func<Piece, bool> open = p => (p.Role == "trim" || p.Role == "interior" || p.Role == "doorinner" || p.Role == "seats")
+                && (p.Bone ?? "") != "steeringwheel" && (p.Bone ?? "") != "dials" && !p.Material.StartsWith("vehicle_tire");
+            Func<Piece, bool> soft = p => { string t = (p.Texture ?? "").ToLowerInvariant(); return Has(t, WLeather) && !Has(t, WHard); };
+            if (!m.Pieces.Any(p => open(p) && soft(p) && p.Verts >= 200)) return;
+            foreach (var p in m.Pieces)
+            {
+                if (!open(p)) continue;
+                string bone = p.Bone ?? "", t = (p.Texture ?? "").ToLowerInvariant();
+                // (a rack, a bar or a side step drawn with a picture named after leather stands outside the cabin all the same)
+                if (p.Name.EndsWith(".out", StringComparison.Ordinal)) p.Role = "trim";
+                else if (soft(p)) p.Role = bone.StartsWith("seat_") || Has(t, "seat") ? "seats" : p.Rigid != null && p.Rigid.Contains("door") ? "doorinner" : "interior";
+                else if (!bone.StartsWith("seat_")) p.Role = "trim";
+            }
         }
 
         struct Key3 : IEquatable<Key3>
@@ -297,11 +348,14 @@ namespace Czft
                 if (res.Wheelbase < 0.5) throw new Failure("عظام العجلات في ملف قراند 5 مو في مكانها (قاعدة العجلات صفر)");
                 HashSet<Piece> inside = SplitInside(m);
                 foreach (var p in m.Pieces) p.Role = OfGta5(p, m, inside);
+                LeatherByName(m); SolidGlass(m);
                 return res;
             }
             foreach (var p in m.Pieces)
             {
                 p.Role = OfNames(p.Name, p.Material);
+                // (a window's frame, seal or strip goes by the window's name, and is plastic, rubber or chrome all the same)
+                if (p.Role == "glass" && !Has(p.Material.ToLowerInvariant(), WGlass) && (p.Solid || Has(p.Material.ToLowerInvariant(), "plast|chrom|rubber|metal|black|trim|gum|alu"))) p.Role = "trim";
                 p.Rigid = RigidOfName(p.Name);
             }
             double[][] cs; double radius; int longAxis;

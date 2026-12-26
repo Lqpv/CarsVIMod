@@ -33,6 +33,7 @@ namespace Czft
         public double[] UV;                 // u v a vertex: the file's own texture coordinates (v down), or null
         public int Image = -1;              // the picture it draws with (a number in the work folder's list), or -1
         public bool OnSheet;                // UV are already places on the car's sheet of pictures (Tex.cs)
+        public bool Solid;                  // its file says it is not see-through
         public int[] T;                     // three vertex numbers a triangle
         public int Tris { get { return T.Length / 3; } }
         public int Verts { get { return P.Length / 3; } }
@@ -59,6 +60,48 @@ namespace Czft
         public Dictionary<string, double[]> Textures;   // texture name -> its plain colour r g b and the see-through share
         public Dictionary<string, Func<Pic>> Pictures;  // texture name -> its pixels, read when asked for
         public Dictionary<string, double[]> Bones;      // bone name -> its place, when the file has a skeleton
+
+        readonly Dictionary<string, Pic> read = new Dictionary<string, Pic>(StringComparer.OrdinalIgnoreCase);
+        // The colour a piece shows: its picture where the piece lies on it (one picture often holds a car's every lamp, and
+        // its mean colour is none of them), else the picture's or the material's one colour. False: not known.
+        // A material left in the exporter's own grey, with no picture, that is called by a colour has that colour.
+        internal static void ByWord(string name, double[] c)
+        {
+            if (name == null || Math.Abs(c[0] - c[1]) > 0.002 || Math.Abs(c[1] - c[2]) > 0.002 || Math.Abs(c[0] - 0.9035) > 0.004) return;
+            Func<string, bool> said = w => System.Text.RegularExpressions.Regex.IsMatch(name, "(^|[^a-z])(" + w + ")([^a-z]|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            double[] to = said("orange|amber|bort?[oq8]+al[iy]|brt[q8]al[iy]") ? new[] { 1.0, 0.5, 0.05 } : said("red|a[7h]a?ma?r") ? new[] { 0.8, 0.03, 0.03 } : said("black|aswa?d") ? new[] { 0.06, 0.06, 0.06 } : null;
+            if (to != null) for (int a = 0; a < 3; a++) c[a] = to[a];
+        }
+
+        public bool LookOf(Piece p, out double[] c)
+        {
+            c = null; string tex = p.Texture ?? ""; Func<Pic> get; Pic pic = null;
+            if (p.UV != null && p.UV.Length == p.P.Length / 3 * 2 && Pictures != null && Pictures.TryGetValue(tex, out get))
+            {
+                if (!read.TryGetValue(tex, out pic)) { try { pic = get(); } catch (Exception) { pic = null; } while (pic != null && (pic.W > 512 || pic.H > 512)) pic = pic.Half(); read[tex] = pic; }
+            }
+            if (pic != null && p.T.Length > 0)
+            {
+                double r = 0, g = 0, b = 0, o = 0, all = 0;
+                for (int t = 0; t + 2 < p.T.Length; t += 3)
+                {
+                    int i = p.T[t], j = p.T[t + 1], k = p.T[t + 2];
+                    double ux = p.P[j * 3] - p.P[i * 3], uy = p.P[j * 3 + 1] - p.P[i * 3 + 1], uz = p.P[j * 3 + 2] - p.P[i * 3 + 2], vx = p.P[k * 3] - p.P[i * 3], vy = p.P[k * 3 + 1] - p.P[i * 3 + 1], vz = p.P[k * 3 + 2] - p.P[i * 3 + 2];
+                    double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, w = Math.Sqrt(nx * nx + ny * ny + nz * nz) / 13;
+                    for (int s = 0; s < 13; s++)
+                    {
+                        // (thirteen places spread over the triangle)
+                        double wa = Mix[s * 2], wb = Mix[s * 2 + 1], wc = 1 - wa - wb, u = wa * p.UV[i * 2] + wb * p.UV[j * 2] + wc * p.UV[k * 2], v = wa * p.UV[i * 2 + 1] + wb * p.UV[j * 2 + 1] + wc * p.UV[k * 2 + 1];
+                        if (double.IsNaN(u) || double.IsNaN(v) || Math.Abs(u) > 1e6 || Math.Abs(v) > 1e6) continue;
+                        int x = Math.Min(pic.W - 1, (int)((u - Math.Floor(u)) * pic.W)), y = Math.Min(pic.H - 1, (int)((v - Math.Floor(v)) * pic.H)), at = (y * pic.W + x) * 4;
+                        r += w * pic.D[at]; g += w * pic.D[at + 1]; b += w * pic.D[at + 2]; o += w * pic.D[at + 3]; all += w;
+                    }
+                }
+                if (all > 0) { c = new[] { r / all / 255, g / all / 255, b / all / 255, 1 - o / all / 255 }; return true; }
+            }
+            return Textures != null && Textures.TryGetValue(tex, out c);
+        }
+        static readonly double[] Mix = { 0.334, 0.333, 0.8, 0.1, 0.1, 0.8, 0.1, 0.1, 0.6, 0.3, 0.6, 0.1, 0.3, 0.6, 0.1, 0.6, 0.3, 0.1, 0.1, 0.3, 0.45, 0.45, 0.45, 0.1, 0.1, 0.45 };
 
         public static CarModel Load(string path, Action<int, string> say)
         {
@@ -303,6 +346,7 @@ namespace Czft
                     }
                     else
                     {
+                        CarModel.ByWord(mat.ContainsKey("name") ? mat["name"] as string : null, c);
                         looks[k] = string.Format(System.Globalization.CultureInfo.InvariantCulture, "colour {0:0.000} {1:0.000} {2:0.000}", c[0], c[1], c[2]);
                         m.Textures[looks[k]] = new[] { c[0], c[1], c[2], 0 };
                     }
@@ -359,7 +403,7 @@ namespace Czft
                     else if (mode == 5) for (int i = 0; i + 2 < idx.Length; i++) { if ((i & 1) == 0) Tri(tris, idx[i], idx[i + 1], idx[i + 2], nv); else Tri(tris, idx[i + 1], idx[i], idx[i + 2], nv); }
                     else if (mode == 6) for (int i = 1; i + 1 < idx.Length; i++) Tri(tris, idx[0], idx[i], idx[i + 1], nv);
                     if (tris.Count == 0) continue;
-                    string mat = "", look = "";
+                    string mat = "", look = ""; bool solid = false;
                     double[] uv = at.ContainsKey("TEXCOORD_0") ? Floats(accs, views, buffers, Convert.ToInt32(at["TEXCOORD_0"]), 2) : null;
                     if (uv != null && uv.Length != nv * 2) uv = null;
                     if (prim.ContainsKey("material"))
@@ -368,7 +412,7 @@ namespace Czft
                         if (k >= 0 && k < mats.Count)
                         {
                             mat = Str((Dictionary<string, object>)mats[k], "name");
-                            look = looks[k];
+                            look = looks[k]; solid = Str((Dictionary<string, object>)mats[k], "alphaMode") != "BLEND" && !(((Dictionary<string, object>)mats[k]).ContainsKey("extensions") && ((Dictionary<string, object>)((Dictionary<string, object>)mats[k])["extensions"]).ContainsKey("KHR_materials_transmission"));
                             if (uv != null && turn[k] != null)
                                 for (int i = 0; i < nv; i++) { uv[i * 2] = uv[i * 2] * turn[k][0] + turn[k][2]; uv[i * 2 + 1] = uv[i * 2 + 1] * turn[k][1] + turn[k][3]; }
                         }
@@ -380,7 +424,7 @@ namespace Czft
                     bool mirror = Det(world) < 0;
                     var T = tris.ToArray();
                     if (mirror) for (int i = 0; i < T.Length; i += 3) { int s = T[i + 1]; T[i + 1] = T[i + 2]; T[i + 2] = s; }
-                    m.Pieces.Add(new Piece { Name = name, Material = mat, Texture = look, UV = uv, P = pos, N = nrm, T = T });
+                    m.Pieces.Add(new Piece { Name = name, Material = mat, Texture = look, UV = uv, P = pos, N = nrm, T = T, Solid = solid });
                 }
             }
             if (m.Pieces.Count == 0) throw new Failure("ما في الملف أي مجسم");

@@ -356,9 +356,9 @@ namespace Czft
             {
                 Geometry g = gp.Key; Part p = gp.Value;
                 Dictionary<int, int> offs;
-                byte[] blob = p.Blob(out offs);
-                int nm, nt, nr;
-                byte[] md = p.MeshletData(out nm, out nt, out nr);
+                byte[] blob, md; int nm, nt, nr;
+                try { blob = p.Blob(out offs); md = p.MeshletData(out nm, out nt, out nr); }
+                catch (TooBig e) { throw new TooBig(e.Message + " [part " + g + "]"); }
                 items.Add(new Item { Bytes = blob, PtrAt = g.Vb + 0x18, LenAt = g.Vb + 0x08 });
                 items.Add(new Item { Bytes = md, PtrAt = g.MlBuf + 0x18, LenAt = g.MlBuf + 0x08 });
                 foreach (var so in offs) Put32(v, g.DeclAt + so.Key * 4, (uint)so.Value);

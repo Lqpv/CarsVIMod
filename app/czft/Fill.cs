@@ -326,6 +326,9 @@ namespace Czft
             double[] stock = p.Points;
             Grid grid = p.Count > 0 ? new Grid(stock) : null;
             var near = new int[total];
+            // a lamp glass vertex's place on the game car's glass: three of its vertices and their shares (below)
+            var lensMix = new Dictionary<int, KeyValuePair<int[], double[]>>();
+            Dictionary<int, List<int>> triOf = null;
             if (grid != null)
                 for (int i = 0; i < total; i++) near[i] = grid.Nearest(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
             // among stock vertices at one place, the one whose normal is nearest
@@ -412,6 +415,7 @@ namespace Czft
                     Piece q = pieces[k];
                     string own = string.IsNullOrEmpty(q.Rigid) ? Lamps.BoneOf(q) : null;
                     if (own == null) continue;
+                    if ((q.Name ?? "").Contains(".@side.") && Environment.GetEnvironmentVariable("CZFT_SIDEAS") != null) own = Environment.GetEnvironmentVariable("CZFT_SIDEAS") + (own.EndsWith("lf") || own.EndsWith("lr") ? "l" : "r");
                     bool glass = q.Role == "lens";
                     int tl = 0;
                     foreach (string tv in (Environment.GetEnvironmentVariable("CZFT_LAMPTEST") ?? "").Split(';'))
@@ -425,7 +429,8 @@ namespace Czft
                     {
                         Box3 all;
                         if (!ctx.Panels.Lamp.TryGetValue(own, out all)) ctx.Panels.Lamp[own] = all = new Box3();
-                        all.Add(box);
+                        // (a side repeater glows with its indicator, but the indicator's light stays at the lamp)
+                        if (!(q.Name ?? "").Contains(".@side.")) all.Add(box);
                     }
                     if (q.Role == "trim") continue;          // drawn with its picture: it stays on the body, the lights still go to it
                     int first = ctx.LampBone(Lamps.Wanted(own, glass)), second = -1;
@@ -458,7 +463,11 @@ namespace Czft
                         int bone = second >= 0 && (axis == 0 ? Math.Abs(pts[v * 3]) < Math.Abs(mid) : pts[v * 3 + 2] < mid) ? second : first;
                         forced[v] = bone; ctx.LampsOn++;
                         KeyValuePair<int[], Grid> from;
-                        int fkey = bone + tl * 65536;
+                        // A lamp of the game car holds a bulb with two filaments (slot 26's third byte 1 and 2, the
+                        // same little mesh in every lamp; 0 is its dark base). Taken by the nearest vertex, most of the
+                        // model's lamp got the dark base and never lit. Half the lamp takes one filament, half the other.
+                        int half = tl != 0 || glass ? 0 : (axis == 0 ? Math.Abs(pts[v * 3]) < Math.Abs(mid) : pts[v * 3 + 2] < mid) ? 2 : 1;
+                        int fkey = bone + tl * 65536 + (half << 28);
                         if (!lampFrom.TryGetValue(fkey, out from))
                         {
                             // the car's vertices of this lamp in this part, else of a lamp of its kind
@@ -476,7 +485,10 @@ namespace Czft
                             if (tl != 0)
                             {
                                 idx.Clear();
-                                for (int s = 0; s < p.Count; s++) if (p.Raw[24][s * 4 + 3] == tl) idx.Add(s);
+                                // (two digits: a look; six: a look and the last two bytes of slot 26)
+                                for (int s = 0; s < p.Count; s++)
+                                    if (tl <= 0xff ? p.Raw[24][s * 4 + 3] == tl
+                                        : p.Raw[24][s * 4 + 3] == (tl >> 16) && p.Slots.ContainsKey(26) && p.Raw[26][s * 4 + 2] == ((tl >> 8) & 0xff) && p.Raw[26][s * 4 + 3] == (tl & 0xff)) idx.Add(s);
                                 if (ctx.Log != null) ctx.Log("   test: look " + tl.ToString("x") + " from " + idx.Count + " vertices");
                             }
                             else if (!glass && ctx.HasGlow && p.Slots.ContainsKey(24) && p.Slots[24].Size == 4)
@@ -484,6 +496,13 @@ namespace Czft
                                 var face = idx.Where(s => BitConverter.ToUInt32(p.Raw[24], s * 4) != ctx.GlowLook)
                                               .GroupBy(s => BitConverter.ToUInt32(p.Raw[24], s * 4)).OrderByDescending(g => g.Count()).FirstOrDefault();
                                 if (face != null) idx = face.ToList();
+                                if (p.Slots.ContainsKey(26) && p.Slots[26].Size == 4)
+                                {
+                                    var lit = idx.Where(s => p.Raw[26][s * 4 + 2] == half).ToList();
+                                    if (lit.Count == 0) lit = idx.Where(s => p.Raw[26][s * 4 + 2] != 0).ToList();
+                                    if (lit.Count > 0) idx = lit;
+                                    if (ctx.Log != null) ctx.Log("   lamp " + own + ": filament " + half + " from " + lit.Count + " vertices");
+                                }
                             }
                             Grid lg = null; var lb = new Box3();
                             if (idx.Count > 0)
@@ -512,6 +531,33 @@ namespace Czft
                             m[a] = sb.Lo[a] + t * (sb.Hi[a] - sb.Lo[a]);
                         }
                         near[v] = from.Key[from.Value.Nearest(m[0], m[1], m[2])];
+                        // The game's lamp glass is drawn through its picture coordinates (how see-through it is, its
+                        // pattern). Copied whole from the nearest vertex, every triangle of the model's glass had one
+                        // coordinate at its three corners: a flat patch, "a sticker", not glass. Each vertex takes its
+                        // coordinates from its own place on the game car's glass, between three of its vertices.
+                        if (glass && p.Tris != null && Environment.GetEnvironmentVariable("CZFT_NOLENSMIX") == null)
+                        {
+                            if (triOf == null)
+                            {
+                                triOf = new Dictionary<int, List<int>>();
+                                for (int t = 0; t + 2 < p.Tris.Length; t += 3)
+                                    for (int c = 0; c < 3; c++)
+                                    {
+                                        List<int> l;
+                                        if (!triOf.TryGetValue(p.Tris[t + c], out l)) triOf[p.Tris[t + c]] = l = new List<int>();
+                                        l.Add(t);
+                                    }
+                            }
+                            List<int> ts; double best = double.MaxValue; int[] bi = null; double[] bw = null;
+                            if (triOf.TryGetValue(near[v], out ts))
+                                foreach (int t in ts)
+                                {
+                                    double[] w = new double[3];
+                                    double d = OnTriangle(m, stock, p.Tris[t], p.Tris[t + 1], p.Tris[t + 2], w);
+                                    if (d < best) { best = d; bi = new[] { p.Tris[t], p.Tris[t + 1], p.Tris[t + 2] }; bw = w; }
+                                }
+                            if (bi != null) lensMix[v] = new KeyValuePair<int[], double[]>(bi, bw);
+                        }
                     }
                 }
                 if (ctx.BodyCells != null && skin.Contains(20)) { }        // bones and grid places are set together below
@@ -550,6 +596,18 @@ namespace Czft
                     }
                 raw[kv.Key] = b;
             }
+            foreach (var mx in lensMix)
+                foreach (int sl in new[] { 28, 29, 30, 31 })
+                {
+                    if (!p.Slots.ContainsKey(sl) || p.Slots[sl].Size != 4) continue;
+                    for (int c = 0; c < 2; c++)
+                    {
+                        double sum = 0;
+                        for (int j = 0; j < 3; j++) sum += mx.Value.Value[j] * BitConverter.ToInt16(p.Raw[sl], mx.Value.Key[j] * 4 + c * 2);
+                        short val = (short)Math.Max(-32768, Math.Min(32767, Math.Round(sum)));
+                        raw[sl][mx.Key * 4 + c * 2] = (byte)(val & 0xff); raw[sl][mx.Key * 4 + c * 2 + 1] = (byte)((val >> 8) & 0xff);
+                    }
+                }
             if (ctx != null && ctx.LampLook.Count > 0 && grid != null && p.Slots.ContainsKey(24) && p.Slots[24].Size == 4)
             {
                 var plain = new List<int>();
@@ -748,10 +806,11 @@ namespace Czft
                     }
                 }
             }
-            int n = bone.Count;
-            if (n < 3 || n > 60000) return false;
+            if (bone.Count < 3 || bone.Count > 60000) return false;
             // (the same middle across, the same front end behind the grille, the same top under the bonnet)
             double dx = (baseBox.Lo[0] + baseBox.Hi[0]) / 2 - (box.Lo[0] + box.Hi[0]) / 2, dy = baseBox.Hi[1] - box.Hi[1], dz = baseBox.Hi[2] - box.Hi[2];
+            if (Environment.GetEnvironmentVariable("CZFT_NOTUB") == null) Tub(box, pts, tris, bone, src, ctx, fallback);
+            int n = bone.Count;
             if (lod == 0)
             {
                 // the fan turns about its own bone: the bone goes to where that car's fan now is
@@ -791,6 +850,74 @@ namespace Czft
             p.Header = h;
             if (log != null) log(string.Format(" engine: the shape of {0}'s engine, {1} triangles, moved {2:0.00} {3:0.00} {4:0.00} to where the base car's engine was", m.Name, tris.Count / 3, dx, dy, dz));
             return true;
+        }
+
+        // The engine's room. A model has nothing under its bonnet: with the bonnet up, the road and the front wheels
+        // showed around the engine. A plain open box goes round it (a floor and four walls, between the front
+        // wheels), made of the engine's own commonest stuff, each face from an engine vertex that faces its way.
+        // The nearest point of a triangle to m: its distance squared, and the three corners' shares of it in w.
+        static double OnTriangle(double[] m, double[] pts, int ia, int ib, int ic, double[] w)
+        {
+            double[] a = { pts[ia * 3], pts[ia * 3 + 1], pts[ia * 3 + 2] }, b = { pts[ib * 3], pts[ib * 3 + 1], pts[ib * 3 + 2] }, c = { pts[ic * 3], pts[ic * 3 + 1], pts[ic * 3 + 2] };
+            Func<double[], double[], double[]> sub = (x, y) => new[] { x[0] - y[0], x[1] - y[1], x[2] - y[2] };
+            Func<double[], double[], double> dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+            double[] ab = sub(b, a), ac = sub(c, a), ap = sub(m, a);
+            double d1 = dot(ab, ap), d2 = dot(ac, ap);
+            double[] bp = sub(m, b); double d3 = dot(ab, bp), d4 = dot(ac, bp);
+            double[] cp = sub(m, c); double d5 = dot(ab, cp), d6 = dot(ac, cp);
+            double vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+            if (d1 <= 0 && d2 <= 0) { w[0] = 1; w[1] = 0; w[2] = 0; }
+            else if (d3 >= 0 && d4 <= d3) { w[0] = 0; w[1] = 1; w[2] = 0; }
+            else if (vc <= 0 && d1 >= 0 && d3 <= 0) { double t = d1 / (d1 - d3); w[0] = 1 - t; w[1] = t; w[2] = 0; }
+            else if (d6 >= 0 && d5 <= d6) { w[0] = 0; w[1] = 0; w[2] = 1; }
+            else if (vb <= 0 && d2 >= 0 && d6 <= 0) { double t = d2 / (d2 - d6); w[0] = 1 - t; w[1] = 0; w[2] = t; }
+            else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { double t = (d4 - d3) / ((d4 - d3) + (d5 - d6)); w[0] = 0; w[1] = 1 - t; w[2] = t; }
+            else { double den = 1 / (va + vb + vc); w[1] = vb * den; w[2] = vc * den; w[0] = 1 - w[1] - w[2]; }
+            double dx = m[0] - (a[0] * w[0] + b[0] * w[1] + c[0] * w[2]), dy = m[1] - (a[1] * w[0] + b[1] * w[1] + c[1] * w[2]), dz = m[2] - (a[2] * w[0] + b[2] * w[1] + c[2] * w[2]);
+            return dx * dx + dy * dy + dz * dz;
+        }
+
+        static void Tub(Box3 box, List<double> pts, List<int> tris, List<int> bone, List<KeyValuePair<Part, int>> src, Ctx ctx, int fallback)
+        {
+            if (box.Count == 0 || src.Count == 0) return;
+            var zones = new Dictionary<byte, int>();
+            Func<KeyValuePair<Part, int>, byte> zoneOf = e => { Slot z = e.Key.Slots[24]; return e.Key.Raw[24][e.Value * z.Size + z.Size - 1]; };
+            foreach (var e in src) { if (!e.Key.Slots.ContainsKey(24)) return; byte z = zoneOf(e); zones[z] = (zones.ContainsKey(z) ? zones[z] : 0) + 1; }
+            byte most = zones.OrderByDescending(kv => kv.Value).First().Key;
+            var normals = new Dictionary<Part, double[]>();
+            Func<double, double, double, KeyValuePair<Part, int>> facing = (nx, ny, nz) =>
+            {
+                var best = src[0]; double bd = -2;
+                foreach (var e in src)
+                {
+                    if (zoneOf(e) != most) continue;
+                    double[] N;
+                    if (!normals.TryGetValue(e.Key, out N)) normals[e.Key] = N = StockNormals(e.Key);
+                    if (N == null) continue;
+                    double d = N[e.Value * 3] * nx + N[e.Value * 3 + 1] * ny + N[e.Value * 3 + 2] * nz;
+                    if (d > bd) { bd = d; best = e; }
+                }
+                return best;
+            };
+            double cx = (box.Lo[0] + box.Hi[0]) / 2, hw = (box.Hi[0] - box.Lo[0]) / 2 + 0.12;
+            // (inside the front wheels: they turn)
+            int wl = ctx.Names.IndexOf("wheel_lf");
+            if (wl >= 0 && ctx.Bones != null && wl < ctx.Bones.Count) hw = Math.Max((box.Hi[0] - box.Lo[0]) / 2 + 0.02, Math.Min(hw, Math.Abs(ctx.Bones[wl].Pos[0]) - 0.26));
+            double x0 = cx - hw, x1 = cx + hw, y0 = box.Lo[1] - 0.05, y1 = box.Hi[1] + 0.03, z0 = box.Lo[2] - 0.03, z1 = box.Hi[2] - 0.08;
+            int shell = ctx.Names.IndexOf("bodyshell");
+            if (shell < 0) shell = fallback;
+            Action<double[], double, double, double> face = (q, nx, ny, nz) =>
+            {
+                var from = facing(nx, ny, nz); int at = bone.Count;
+                for (int i = 0; i < 4; i++) { pts.Add(q[i * 3]); pts.Add(q[i * 3 + 1]); pts.Add(q[i * 3 + 2]); bone.Add(shell); src.Add(from); }
+                // (both ways round: seen from inside whichever way the game culls)
+                foreach (int k in new[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 }) tris.Add(at + k);
+            };
+            face(new[] { x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0 }, 0, 0, 1);
+            face(new[] { x0, y0, z0, x0, y1, z0, x0, y1, z1, x0, y0, z1 }, 1, 0, 0);
+            face(new[] { x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1 }, -1, 0, 0);
+            face(new[] { x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1 }, 0, 1, 0);
+            // (no wall at the front: behind the grille it showed as a black board once a crash took the bumper off)
         }
 
         static void PressBay(Part p, BayPlan plan)
@@ -1248,6 +1375,7 @@ namespace Czft
             {
                 if (q.Part == null || q.T.Length == 0) continue;
                 if (q.Role == "glass" && Environment.GetEnvironmentVariable("CZFT_NOGLASS") != null) continue;      // test: a look into the cabin
+                if (q.Rigid != null && q.Rigid.Contains("bonnet") && Environment.GetEnvironmentVariable("CZFT_NOBONNET") != null) continue;     // test: a look at the engine
                 // a logo is its picture: without the sheet, or in a part that cannot hold its place on it, it is left out
                 if (q.Role == "decal" && (tex == null || q.Image < 0 || !stock.Any(gp => gp.Key.Key == q.Part && Texturing.Holds(gp.Value)))) continue;
                 if (!byPart.ContainsKey(q.Part)) byPart[q.Part] = new List<Piece>();
@@ -1277,7 +1405,7 @@ namespace Czft
             // most of the base car's engine takes the other car's engine in its place (EngineSwap).
             var engineHost = new Dictionary<int, string>(); var engineBox = new Dictionary<int, Box3>();
             Bay.Swapped = false;
-            if (Bay.All && Bay.Motor != null)
+            if (Bay.Motor != null)
             {
                 var most = new Dictionary<int, int>();
                 foreach (var gp in stock)
@@ -1652,11 +1780,11 @@ namespace Czft
             double wide = car.Hi[0] - car.Lo[0], tall = car.Hi[2] - car.Lo[2];
             foreach (var q in body)
             {
-                if (q.Role != "paint" || q.Rigid != null || q.Verts < 24) continue;
+                if (q.Role != "paint" || q.Rigid != null || q.Verts < 24 || (q.Name ?? "").StartsWith("bodyshell_", StringComparison.OrdinalIgnoreCase)) continue;     // (what its maker named the body is the body)
                 var b = new Box3();
                 for (int i = 0; i < q.Verts; i++) b.Add(q.P[i * 3], q.P[i * 3 + 1], q.P[i * 3 + 2]);
                 if (b.Hi[0] - b.Lo[0] < 0.6 * wide || b.Lo[0] > -0.2 * wide || b.Hi[0] < 0.2 * wide) continue;
-                if (b.Hi[2] > car.Lo[2] + 0.55 * tall) continue;
+                if (b.Hi[2] > car.Lo[2] + 0.55 * tall || b.Hi[1] - b.Lo[1] > 0.35 * (car.Hi[1] - car.Lo[1])) continue;     // (a frame under the whole car is neither)
                 if (b.Hi[1] > car.Hi[1] - 0.45) res[q] = "bumper_f";
                 else if (b.Lo[1] < car.Lo[1] + 0.45) res[q] = "bumper_r";
             }

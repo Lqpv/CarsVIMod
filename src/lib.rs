@@ -557,8 +557,7 @@ fn filter(source: i32, bits: u32, lt: f32, rt: f32, lx: f32) -> Option<(u32, f32
 static SOURCES: Mutex<Vec<i32>> = Mutex::new(Vec::new());
 static SWITCHES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static SWITCHES_SINCE: Mutex<Option<Instant>> = Mutex::new(None);
-/// R1 (larp's bit 0x800) with Left (0x100): the menu's buttons, logged when they come.
-const MENU_BITS: u32 = 0x800 | 0x100;
+/// The menu's buttons, logged when they come together.
 static MENU_SEEN: AtomicU32Bits = AtomicU32Bits::new(0);
 type AtomicU32Bits = std::sync::atomic::AtomicU32;
 
@@ -575,12 +574,13 @@ fn note_source(source: i32, bits: u32) {
         seen.push(source);
         tracing::info!(pad = %name(), "manual6: pad readings with buttons come from");
     }
-    // R1 + Left, per pad: each time they are pressed together.
-    let held = u32::from(bits & MENU_BITS == MENU_BITS) << (source.rem_euclid(32) as u32);
+    // The menu's buttons, per pad: each time they are pressed together.
+    let menu_bits = menu::open_pad();
+    let held = u32::from(menu_bits != 0 && bits & menu_bits == menu_bits) << (source.rem_euclid(32) as u32);
     let was = MENU_SEEN.load(Relaxed);
     let bit = 1u32 << (source.rem_euclid(32) as u32);
     if held != 0 && was & bit == 0 {
-        tracing::info!(pad = %name(), open = menu::is_open(), "manual6: R1 + Left seen");
+        tracing::info!(pad = %name(), open = menu::is_open(), "manual6: the menu's buttons seen");
     }
     MENU_SEEN.store((was & !bit) | held, Relaxed);
     let now = Instant::now();

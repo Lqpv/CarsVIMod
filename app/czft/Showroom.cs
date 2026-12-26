@@ -73,7 +73,7 @@ namespace Czft
             return n;
         }
 
-        static void ShowFetch(string address, string to, Action<int> progress)
+        internal static void ShowFetch(string address, string to, Action<int> progress)
         {
             string from = ShowUrl(address);
             Directory.CreateDirectory(Path.GetDirectoryName(to));
@@ -102,7 +102,7 @@ namespace Czft
             File.Move(part, to);
         }
 
-        static string Sha256Of(string path)
+        internal static string Sha256Of(string path)
         {
             using (var sha = SHA256.Create())
             using (var f = File.OpenRead(path))

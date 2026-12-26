@@ -1,4 +1,4 @@
-﻿// CarRecord.cs: the game's vehicle records, and putting a new car inside the one record the game makes its cars from.
+// CarRecord.cs: the game's vehicle records, and putting a new car inside the one record the game makes its cars from.
 //
 // A vehicle record ("0DRP" at +0x10; the same form for a car's own `vehicleinfo` or `lights` record and for the
 // game's one record of all cars) is a memory image whose addresses start at 0x50000000:
@@ -34,7 +34,7 @@ namespace Czft
         public const uint CarObject = 0xe59aa857;
         const int BlockMax = 0x100000;
 
-        public class Field { public uint Name; public int Offset; public int Kind; public uint Of; }
+        public class Field { public uint Name; public int Offset; public int Kind, Ref; public uint Of; }
         public class Shape { public int Size; public Field[] Fields; }
         public class Block { public uint Type; public byte[] Data; public long At; public bool Grown; }
 
@@ -77,7 +77,7 @@ namespace Czft
                 var s = new Shape { Size = BitConverter.ToInt32(image, r + 24), Fields = new Field[n] };
                 int f = n == 0 ? 0 : At(BitConverter.ToInt64(image, r + 16), n * 16);
                 for (int k = 0; k < n; k++)
-                    s.Fields[k] = new Field { Name = BitConverter.ToUInt32(image, f + k * 16), Offset = BitConverter.ToInt32(image, f + k * 16 + 4), Kind = image[f + k * 16 + 8], Of = BitConverter.ToUInt32(image, f + k * 16 + 12) };
+                    s.Fields[k] = new Field { Name = BitConverter.ToUInt32(image, f + k * 16), Offset = BitConverter.ToInt32(image, f + k * 16 + 4), Kind = image[f + k * 16 + 8], Ref = BitConverter.ToUInt16(image, f + k * 16 + 10), Of = BitConverter.ToUInt32(image, f + k * 16 + 12) };
                 if (s.Size <= 0) throw Bad("حجم بنية");
                 Shapes[BitConverter.ToUInt32(image, r)] = s;
             }
@@ -149,6 +149,17 @@ namespace Czft
         // becomes the game's own "nothing here", and so does its name in the plain lists that fix the parts of
         // a look, so a car with another body comes without them. The one kind that every car has exactly once
         // (its base set) stays. Returns how many places changed.
+        /// <summary>A list of names kept as {count, room, pointer}, and where it starts in the image.</summary>
+        public List<uint> Names(int field, out int at)
+        {
+            var res = new List<uint>(); at = -1; int n = BitConverter.ToInt32(Image, field); ulong p = BitConverter.ToUInt64(Image, field + 8); int b = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
+            if (n <= 0 || b < 0 || b >= Blocks.Count || Blocks[b].Type != 0x4a || off + n * 4 > SizeOf(b)) return res;
+            at = (int)Blocks[b].At + off;
+            for (int i = 0; i < n; i++) res.Add(BitConverter.ToUInt32(Image, at + i * 4));
+            return res;
+        }
+        public List<uint> Names(int field) { int at; return Names(field, out at); }
+
         public const uint Part = 0x0caef606, PartRow = 0x6442e507, BaseSet = 0xd418625e, Nothing = 0x3adb3357;
         const uint Exhaust = 0x80116e55;
         public int NoBodyParts()
@@ -156,13 +167,15 @@ namespace Czft
             Shape part;
             if (!Shapes.TryGetValue(Part, out part) || part.Size < 48) return 0;
             var withModels = new HashSet<uint>();
+            // (an exhaust that brings a bonnet comes out through a hole in it: a choice in the garage, never what a car comes with)
+            var lids = new HashSet<uint>(); foreach (int o in ElementsOf(0x77f2b89e)) if (Names(o + 16).Contains(Gta5.Joaat("bonnet_mesh"))) lids.Add(BitConverter.ToUInt32(Image, o + 8));
             foreach (var o in Objects())
             {
                 if (TypeOf(o) != Part) continue;
                 int at = (int)Blocks[o.Key].At + o.Value;
                 uint cat = BitConverter.ToUInt32(Image, at + 12);
                 // (the exhausts stay: the garage changes them on a new car as on a game car)
-                if (cat != BaseSet && cat != Exhaust && BitConverter.ToInt32(Image, at + 32) > 0) withModels.Add(NameOf(o));
+                if (cat != BaseSet && (cat != Exhaust || Names(at + 32).Any(x => lids.Contains(x))) && BitConverter.ToInt32(Image, at + 32) > 0) withModels.Add(NameOf(o));
             }
             int n = 0;
             for (int b = 0; b < Blocks.Count; b++)
@@ -175,6 +188,196 @@ namespace Czft
                     if (withModels.Contains(BitConverter.ToUInt32(Image, at + i))) { Buffer.BlockCopy(BitConverter.GetBytes(Nothing), 0, Image, at + i, 4); n++; }
             }
             return n;
+        }
+
+        // What each numbered panel is made of as the car comes (record vehicleinfostr: 256 rows of 36 bytes, one per panel number,
+        // the material's name first). A game car may come with chrome bumpers (the dorado does): the new car's painted bumpers
+        // (numbers 2 and 3) start in the body's paint instead. The garage still changes them.
+        const uint PanelSet = 0x578f6a03, PanelRow = 0xf5908771, PanelTable = 0x8b464cf4;
+        public static int BumpersAsBody(byte[] image)
+        {
+            var r = new CarRecord(image); Shape s; int n = 0;
+            if (!r.Shapes.TryGetValue(PanelRow, out s) || s.Size != 36 || !r.Shapes.TryGetValue(PanelSet, out s) || s.Size != 0x28) return 0;
+            foreach (int set in r.ElementsOf(PanelSet))
+            {
+                ulong p = BitConverter.ToUInt64(image, set + 8); int count = BitConverter.ToInt32(image, set), b = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
+                if (count < 4 || b < 0 || b >= r.Blocks.Count || r.Blocks[b].Type != PanelRow || off + count * 36 > r.SizeOf(b)) continue;
+                int at = (int)r.Blocks[b].At + off;
+                foreach (int panel in new[] { 2, 3 })
+                    if (BitConverter.ToUInt32(image, at + panel * 36) != BitConverter.ToUInt32(image, at)) { Buffer.BlockCopy(image, at, image, at + panel * 36, 4); n++; }
+            }
+            return n;
+        }
+
+        // The game finds these tables by their names (every game car's differ). With the donor's names kept, of several new cars
+        // from one donor only the last got its own tables and the rest the donor's: each car's tables get names of its own.
+        public static int OwnTables(byte[] image, string name)
+        {
+            var r = new CarRecord(image); Shape s; var own = new Dictionary<uint, uint>(); int n = 0;
+            if (!r.Shapes.TryGetValue(PanelSet, out s) || s.Size != 0x28 || !r.Shapes.TryGetValue(PanelTable, out s) || s.Size != 0x40) return 0;
+            var places = r.ElementsOf(PanelSet).Select(a => a + 0x20).Concat(r.ElementsOf(PanelTable).SelectMany(a => new[] { a + 0x30, a + 0x34 })).ToList();
+            foreach (int a in places) { uint h = BitConverter.ToUInt32(image, a); if (h >= 0x10000) own[h] = Gta5.Joaat(name + "_" + h.ToString("x8")); }
+            foreach (int a in places)
+            { uint to; if (own.TryGetValue(BitConverter.ToUInt32(image, a), out to)) { Buffer.BlockCopy(BitConverter.GetBytes(to), 0, image, a, 4); n++; } }
+            return n;
+        }
+
+        // What a car appears with is drawn from its styles: each lists slots, a slot its options with their weights. With no slot for
+        // the bumpers' finish the game picks one itself, often chrome, whatever the table above says. The game's own cars that want
+        // them painted say so with a slot of one option of weight 100: so do these. (The keys are the same on every game car.)
+        const uint StyleObject = 0xfc1c7000, SlotObject = 0x3aace08d, OptionObject = 0x6442e507;
+        public static byte[] StylesWithBodyBumpers(byte[] image)
+        {
+            var finish = new[] { new uint[] { 0x0c11ae5a, 0xb0ce883c }, new uint[] { 0x18ec47fb, 0x3a5e7f0c } };   // slot, option: front, rear
+            var r = new CarRecord(image); Shape s; byte[] one = null; var styles = new List<int>(); var lists = new List<byte[]>();
+            if (!r.Shapes.TryGetValue(StyleObject, out s) || s.Size != 240 || !r.Shapes.TryGetValue(SlotObject, out s) || s.Size != 64 || !r.Shapes.TryGetValue(OptionObject, out s) || s.Size != 8) return image;
+            foreach (int style in r.ElementsOf(StyleObject))
+            {
+                int count = BitConverter.ToInt32(image, style + 0x30); ulong p = BitConverter.ToUInt64(image, style + 0x38);
+                int b = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
+                if (count <= 0 || b < 0 || b >= r.Blocks.Count || r.Blocks[b].Type != SlotObject || off + (long)count * 64 > r.SizeOf(b)) continue;
+                var list = new byte[count * 64]; Buffer.BlockCopy(image, (int)r.Blocks[b].At + off, list, 0, list.Length);
+                // a slot with a single option is the pattern: its table of draws serves the new ones
+                for (int i = 0; i < count && one == null; i++)
+                    if (BitConverter.ToInt32(list, i * 64 + 8) == 1 && BitConverter.ToInt32(list, i * 64 + 0x18) == 1 && BitConverter.ToInt32(list, i * 64 + 0x28) == 0 && BitConverter.ToInt32(list, i * 64 + 0x38) == 0)
+                    { one = new byte[64]; Buffer.BlockCopy(list, i * 64, one, 0, 64); }
+                bool said = false; for (int i = 0; i < count; i++) { uint k = BitConverter.ToUInt32(list, i * 64); if (k == finish[0][0] || k == finish[1][0]) said = true; }
+                if (said) continue;
+                styles.Add(style); lists.Add(list);
+            }
+            if (one == null || styles.Count == 0) return image;
+            int blocks = r.Blocks.Count; var m = new MemoryStream(); m.Write(image, 0, image.Length);
+            while (m.Length % 16 != 0) m.WriteByte(0);
+            long options = m.Length;
+            foreach (uint[] f in finish) { m.Write(BitConverter.GetBytes(f[1]), 0, 4); m.Write(BitConverter.GetBytes(100f), 0, 4); }
+            long slots = m.Length; var starts = new List<int>();
+            foreach (byte[] list in lists)
+            {
+                starts.Add((int)(m.Length - slots)); m.Write(list, 0, list.Length);
+                for (int k = 0; k < finish.Length; k++)
+                {
+                    var slot = (byte[])one.Clone(); Buffer.BlockCopy(BitConverter.GetBytes(finish[k][0]), 0, slot, 0, 4);
+                    Buffer.BlockCopy(BitConverter.GetBytes(((ulong)(k * 8) << 20) | (ulong)(blocks + 1)), 0, slot, 0x10, 8); m.Write(slot, 0, 64);
+                }
+            }
+            int size = (int)(m.Length - slots); long table = m.Length;
+            m.Write(image, r.At(BitConverter.ToInt64(image, 0x38), blocks * 16), blocks * 16);
+            m.Write(BitConverter.GetBytes(OptionObject), 0, 4); m.Write(BitConverter.GetBytes(finish.Length * 8), 0, 4); m.Write(BitConverter.GetBytes(options + Base), 0, 8);
+            m.Write(BitConverter.GetBytes(SlotObject), 0, 4); m.Write(BitConverter.GetBytes(size), 0, 4); m.Write(BitConverter.GetBytes(slots + Base), 0, 8);
+            byte[] res = m.ToArray();
+            Buffer.BlockCopy(BitConverter.GetBytes(table + Base), 0, res, 0x38, 8); Buffer.BlockCopy(BitConverter.GetBytes((ushort)(blocks + 2)), 0, res, 0x4c, 2);
+            for (int i = 0; i < styles.Count; i++)
+            {
+                byte[] count = BitConverter.GetBytes(lists[i].Length / 64 + finish.Length);
+                Buffer.BlockCopy(count, 0, res, styles[i] + 0x30, 4); Buffer.BlockCopy(count, 0, res, styles[i] + 0x34, 4);
+                Buffer.BlockCopy(BitConverter.GetBytes(((ulong)starts[i] << 20) | (ulong)(blocks + 2)), 0, res, styles[i] + 0x38, 8);
+            }
+            return res;
+        }
+
+        // The sets of lights a car's main part lists (each: which lamp bones shine, with which signal, and how). A game car
+        // without side repeaters or day lamps lists no set for them, and a model's own then never shine.
+        public const uint PartObject = 0xda592d57, SideLights = 0x57b2dfc6, DayLights = 0xf7da74a0;
+        // The game's shared sets by lamp: the group's name, the model's lamps it needs, and its sets (first: the one to give).
+        // A game car whose tail lamps belong to its bed lists none for them with its body, and a model's stayed dark on it.
+        // Only what is missing is given, and only for lamps the model has: a second set of a group, or one for a lamp that
+        // is not there, shone on its own (a strong yellow light at the back of a car without fog lamps).
+        static readonly string[,] LampSets = {
+            { "f2f2c98b", "taillight", "93c5cfcd 2e0e0ec9 63ac267d d5a76d61 7ba9fe70 d84428db 6b9a1add d98599ca f59269c9" },
+            { "3bfdca20", "taillight", "de96c561 75a1f609 0db39fa1 2c8e4080 20816ac1 d482efc2 f2e669b9 d347021b e10f5983 d81a091d bc809569 b0ee652a" },
+            { "7f93c8a3", "brakelight_m", "ee242f0a dbf83090 c15521f8 86eb1167" },
+            { "998545c4", "taillight", "09e9d67c acb4b8ab 3e1d8698 3788f6f6" },
+            { "fcb5ce0a", "indicator_lr|indicator_rr", "251c2940 9d5ebd3a 870c2e0f bdb01b77 bc4c9f31 6ff06648 a98dffab ab3d3396" },
+            { "2fc72b89", "indicator_lf|indicator_rf", "ae7de710 83204734 1c9f6816" },
+            { "fd337276", "reversinglight", "9b80dbf4 370f2290 c8e4b5d0" },
+            { "78ac02bc", "headlight", "f9d9cf8d d5f3c569 60aac6de 468a453e 5aebf57a cc41456d 4fcd970c 8cdc649f c46244b3 d736058e 1690ad5d 1e8ea06a 8f20161a ea0a9d70 c0a2fbcf 0de6f977 a5109749 d93ebc2e 21d3f651 eeffdd86 2706fcb5 3297d7d4 e1d3ef8d 6f4252fa f145db0b ba4eac9b e7ccd468 e5b33d4d 3a8d0423 95f32cdc 5a92e310 57e114e2 ff3904ae 8df8a2da 8ae7c62d 926b3065 c6f68b0f 420dfe70 8032cb10 b822fe2f 24c8d707 b674c156 a7950775 7ccb4ef9 3ef33d38 4a248c40 7600fbb7 5d790877 0a762c1e 685acb8d 97fd6a1e 8d95ec62 5b9361e2 7e761b86 b54dcc2d eb60e04a 76911cc3 58efbf5e aec936e3 ed5b7362 338202e9 53c64eb7 e64deb8e 2fed0bd9 3789c35e d9895b93 38288f5d 88041952 02938882 7dd4dbe6 0fe64201 8a9fef12 4e318068 4695878b 4d227d0b c2946419 c7500e81 1404a8db 71634416 5054d41f" },
+            { "00c86367", "foglight", "15a80ced a8c72911 f4d81869 6c500f1c" },
+        };
+        public static uint[] MissingLights(byte[] image, IEnumerable<string> lamps)
+        {
+            var r = new CarRecord(image); var give = new List<uint> { SideLights, DayLights }; var own = new Dictionary<uint, uint>(); Shape s;
+            if (lamps == null || !r.Shapes.TryGetValue(PartObject, out s)) return give.ToArray();
+            foreach (int at in r.ElementsOf(0x865400aa)) own[BitConverter.ToUInt32(image, at + 8)] = BitConverter.ToUInt32(image, at + 16);
+            var listed = new HashSet<uint>(); foreach (int at in r.ElementsOf(PartObject)) foreach (uint n in r.Names(at + 0x10)) listed.Add(n);
+            for (int i = 0; i < LampSets.GetLength(0); i++)
+            {
+                uint group = Convert.ToUInt32(LampSets[i, 0], 16); string[] need = LampSets[i, 1].Split('|'); var sets = LampSets[i, 2].Split(' ').Select(x => Convert.ToUInt32(x, 16)).ToList();
+                if (!lamps.Any(l => need.Any(l.StartsWith)) || sets.Any(listed.Contains) || listed.Any(n => { uint g; return own.TryGetValue(n, out g) && g == group; })) continue;
+                give.Add(sets[0]);
+            }
+            return give.ToArray();
+        }
+        public static byte[] WithLights(byte[] image, params uint[] sets)
+        {
+            var r = new CarRecord(image); Shape s; int best = -1; uint most = 0;
+            if (!r.Shapes.TryGetValue(PartObject, out s) || s.Size != 0x50) return image;
+            foreach (int at in r.ElementsOf(PartObject)) { uint c = BitConverter.ToUInt32(image, at + 0x10); if (c > most && c < 200) { most = c; best = at; } }
+            if (best < 0) return image;
+            ulong p = BitConverter.ToUInt64(image, best + 0x18); int b = (int)(p & 0xFFFFF) - 1, off = (int)(p >> 20);
+            if (b < 0 || b >= r.Blocks.Count || r.Blocks[b].Type != 0x4a || off + most * 4 > r.SizeOf(b)) return image;
+            var names = new List<uint>(); for (int i = 0; i < most; i++) names.Add(BitConverter.ToUInt32(image, (int)r.Blocks[b].At + off + i * 4));
+            int had = names.Count; foreach (uint n in sets) if (!names.Contains(n)) names.Add(n);
+            if (names.Count == had) return image;
+            var m = new MemoryStream(); m.Write(image, 0, image.Length);
+            while (m.Length % 16 != 0) m.WriteByte(0);
+            long list = m.Length; foreach (uint n in names) m.Write(BitConverter.GetBytes(n), 0, 4);
+            while (m.Length % 16 != 0) m.WriteByte(0);
+            long table = m.Length; m.Write(image, r.At(BitConverter.ToInt64(image, 0x38), r.Blocks.Count * 16), r.Blocks.Count * 16);
+            m.Write(BitConverter.GetBytes(0x4au), 0, 4); m.Write(BitConverter.GetBytes(names.Count * 4), 0, 4); m.Write(BitConverter.GetBytes(list + Base), 0, 8);
+            while (m.Length % 16 != 0) m.WriteByte(0);
+            byte[] res = m.ToArray();
+            Buffer.BlockCopy(BitConverter.GetBytes(table + Base), 0, res, 0x38, 8); Buffer.BlockCopy(BitConverter.GetBytes((ushort)(r.Blocks.Count + 1)), 0, res, 0x4c, 2);
+            Buffer.BlockCopy(BitConverter.GetBytes(names.Count), 0, res, best + 0x10, 4); Buffer.BlockCopy(BitConverter.GetBytes(names.Count), 0, res, best + 0x14, 4);
+            Buffer.BlockCopy(BitConverter.GetBytes((ulong)(r.Blocks.Count + 1)), 0, res, best + 0x18, 8);
+            return res;
+        }
+
+        // A map keyed by names keeps each entry in the group its name says ((name >> 7) mod groups, marked with its low
+        // seven bits): after a change of names the entries are put where the new names belong. Returns how many moved.
+        public int SettleMaps()
+        {
+            int moved = 0;
+            for (int b = 0; b < Blocks.Count; b++)
+            {
+                Shape s;
+                if (!Shapes.TryGetValue(Blocks[b].Type, out s) || Blocks[b].Type < 0x1000) continue;
+                for (int k = 0; k < SizeOf(b) / s.Size; k++) moved += Settle(s, (int)Blocks[b].At + k * s.Size);
+            }
+            return moved;
+        }
+        int Settle(Shape s, int a)
+        {
+            int moved = 0;
+            foreach (Field f in s.Fields)
+            {
+                Shape inner;
+                if (f.Name == 0x100) continue;
+                if (f.Kind == 5) { if (Shapes.TryGetValue(f.Of, out inner)) moved += Settle(inner, a + f.Offset); continue; }
+                if (f.Kind != 0x75) continue;
+                int groups = BitConverter.ToInt32(Image, a + f.Offset); ulong v = BitConverter.ToUInt64(Image, a + f.Offset + 8); int b = (int)(v & 0xFFFFF) - 1; Shape g, pair;
+                if (v == 0 || groups <= 0 || b < 0 || b >= Blocks.Count || !Shapes.TryGetValue(Blocks[b].Type, out g)) continue;
+                Field[] fx = g.Fields.Where(x => x.Kind == 0x50).ToArray();
+                if (fx.Length != 2 || fx[1].Ref >= g.Fields.Length || !Shapes.TryGetValue(g.Fields[fx[1].Ref].Of, out pair) || (pair.Fields[0].Kind != 0x4a && pair.Fields[0].Kind != 0x4d)) continue;
+                int at = (int)Blocks[b].At + (int)(v >> 20), key = pair.Fields[0].Offset, marks = fx[0].Offset, items = fx[1].Offset;
+                if (at + (long)groups * g.Size > Image.Length) continue;
+                var all = new List<byte[]>(); var fill = new int[groups]; bool right = true;
+                for (int i = 0; i < groups; i++) for (int j = 0; j < 16; j++)
+                {
+                    int mark = Image[at + i * g.Size + marks + j];
+                    if ((mark & 0x80) != 0) continue;
+                    var e = new byte[pair.Size]; Buffer.BlockCopy(Image, at + i * g.Size + items + j * pair.Size, e, 0, e.Length); all.Add(e);
+                    uint name = BitConverter.ToUInt32(e, key); fill[(name >> 7) % groups]++;
+                    if ((name >> 7) % groups != i || (name & 0x7F) != mark) { right = false; moved++; }
+                }
+                if (right || fill.Any(x => x > 16)) continue;
+                for (int i = 0; i < groups; i++) { fill[i] = 0; for (int j = 0; j < 16; j++) Image[at + i * g.Size + marks + j] = 0x80; Array.Clear(Image, at + i * g.Size + items, 16 * pair.Size); }
+                foreach (byte[] e in all)
+                {
+                    uint name = BitConverter.ToUInt32(e, key); int i = (int)((name >> 7) % groups), j = fill[i]++;
+                    Image[at + i * g.Size + marks + j] = (byte)(name & 0x7F); Buffer.BlockCopy(e, 0, Image, at + i * g.Size + items + j * pair.Size, e.Length);
+                }
+            }
+            return moved;
         }
 
         // Changes names wherever the record's data has them (whole 32-bit words, at multiples of 4 in each block).

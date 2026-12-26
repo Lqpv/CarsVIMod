@@ -47,27 +47,27 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.1.1", UpdatesDate = "2026-12-24";
+        public const string UpdatesVersion = "1.2.0", UpdatesDate = "2026-12-26";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "سيارات قراند 5 في المعرض", "المعرض صار يفتح الموديل اللي أكثر من ملف (مثل سيارات قراند 5 بملف صورها): ينزل كملف مضغوط واحد وينفك لحاله." },
-                new[] { "المعرض", "قسم جديد في الورشة: سيارات مجرّبة بصورها وملاحظاتها. تختار السيارة، ينزل موديلها هي بس وينفتح بإعداداته جاهز للتركيب." },
-                new[] { "سيارة جديدة مستقلة", "تركّب موترك كسيارة جديدة جنب سيارات اللعبة بدون ما تبدّل ولا وحدة، وتختار اسمها ومكينتها وصوتها قبل التركيب." },
-                new[] { "خيارات الكراج تشتغل على سيارتك", "مادة الصدام الأمامي والخلفي، الشكمان، لون الجلد، وتبديل الدركسون والكراسي والقير صارت تأثر على السيارة المركّبة." },
-                new[] { "مكينة تحت الكبوت", "شكل المكينة ياخذه من سيارة اللعبة اللي اخترت مكينتها." },
-                new[] { "الأنوار الخلفية", "البريك الثالث والإشارات الخلفية والنور اللي تحت الزجاج الأحمر صار يتعرف عليها." },
-                new[] { "المحرر يعرف قطع السيارة", "قبل التركيب يسمّي لك القطع (الصدامات، الأبواب، الكراسي، القير...) وتقدر تصحّح اللي غلط فيه." },
-                new[] { "سجل الكراش", "لو طاحت اللعبة ينكتب السبب في logs\\carsvimod-crash.txt عشان ينعرف وين المشكلة." } } },
+                new[] { "سيارتك ملفها كامل من موديلك", "الشكل والتصادم والانبعاج والزجاج اللي ينكسر صارت من موديلك أنت. القيادة والصوت من سيارة اللعبة اللي تختارها." },
+                new[] { "البرنامج يفهم أي موديل", "يعرف السواق والأنوار والتنجيد والأبواب واللوحات من شكلها ومكانها، حتى لو أسماء القطع غريبة." },
+                new[] { "صفحة الفحص", "قبل التركيب يفحص سيارتك من كل الجهات ويقول لك وش ناقصها، وأغلب الملاحظات تنحل بضغطة." },
+                new[] { "الأنوار واللوحات", "الإشارات واللمبات تنور من مكانها الصح، ولونها بالنهار أحمر وبرتقالي، وأرقام اللوحة تطلع." },
+                new[] { "فتح المنيو على كيفك", "صار R1 + يمين بدل R1 + يسار، وتختار غيره لليد أو الكيبورد من صفحة المميزات." },
+                new[] { "السيارة اللي ما تطلع", "المنيو يقول لك السبب، وزر «صلّحها» في سياراتي، وسيارة ناقصة ما عاد توقف الباقي." },
+                new[] { "سوّ تقرير", "من الرئيسية: ملف صغير بدون اسمك ترسله أنت لمن يساعدك. البرنامج ما يرسل شي لحاله." },
+                new[] { "الإعدادات ودليل المصمم", "صفحة وحدة للمجلدات وطريقة التركيب، وصفحة تحمّل منها شرح PDF لمصممين السيارات." } } },
             { "en", new[] {
-                new[] { "GTA V cars in the gallery", "The gallery now opens models made of several files (GTA V cars with their pictures file): one zip is downloaded and unpacked by itself." },
-                new[] { "Gallery", "A new workshop page: tried cars with their pictures and notes. Pick a car; only its model is downloaded and it opens with its settings, ready to install." },
-                new[] { "A car of its own", "Install your model as a new car beside the game's cars without replacing any, and choose its name, engine and sound before installing." },
-                new[] { "Garage options act on your car", "Front and rear bumper material, the exhaust, the leather colour, and the steering wheel, seat and shifter swaps now act on an installed car." },
-                new[] { "An engine under the bonnet", "The engine's shape comes from the game car whose engine you chose." },
-                new[] { "Rear lamps", "The third brake lamp, the rear indicators and the lamp behind red glass are now told apart." },
-                new[] { "The editor knows the car's parts", "Before installing it names the parts (bumpers, doors, seats, shifter...) and you can correct what it got wrong." },
-                new[] { "Crash record", "If the game goes down, the place is written to logs\\carsvimod-crash.txt so the cause can be found." } } },
+                new[] { "Your car's file comes from your model", "The shape, collision, dents and breaking glass are now your model's own. Handling and sound come from the game car you pick." },
+                new[] { "Understands any model", "It tells the driver's place, lamps, upholstery, doors and plates by shape and place, even when the parts have odd names." },
+                new[] { "The Check page", "Before installing, the app looks at your car from every side and says what is missing; most notes are fixed with one press." },
+                new[] { "Lamps and plates", "Indicators and lamps light from the right place, are red and amber by day, and the number plate shows its number." },
+                new[] { "Open the menu your way", "Now R1 + Right instead of R1 + Left; pick another for the pad or the keyboard on the Features page." },
+                new[] { "When a car does not come", "The menu says why, My cars has a Mend button, and one incomplete car no longer stops the others." },
+                new[] { "Make a report", "On Home: a small file without your name, for you to send to whoever helps. The app sends nothing by itself." },
+                new[] { "Settings and Designers", "One page for the folders and the way of installing, and a page to download PDF guides for people who draw cars." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -76,7 +76,7 @@ namespace ManualVI
                 new[] { "قير عادي بست سرعات", "ست سرعات مع كلتش، تشغله وتطفيه من اليد." },
                 new[] { "عداد القير", "القير والسرعة الحقيقية والـ rpm والبنزين ونوع الدفع وأنت سايق." },
                 new[] { "تخصيص العداد", "5 أشكال و6 ألوان، وتغيّر حجمه ووضوحه ومكانه ووحدة السرعة." },
-                new[] { "منيو داخل اللعبة", "Home أو R1 + ← يفتحه: كل إعدادات المود، عربي أو إنجليزي." },
+                new[] { "منيو داخل اللعبة", "تختار زر فتحه من اليد أو الكيبورد: كل إعدادات المود، عربي أو إنجليزي." },
                 new[] { "التحكم بالجر (TC)", "يخفف البنزين إذا زحلقت العجلات: خفيف، متوسط، قوي." },
                 new[] { "لانش كنترول", "LT و RT وأنت واقف يثبّت اللفات، وفك LT تنطلق." },
                 new[] { "تبديل نوع الدفع", "رباعي أو خلفي أو أمامي للسيارة اللي أنت فيها." },
@@ -93,7 +93,7 @@ namespace ManualVI
                 new[] { "Manual 6-speed", "Six gears with a clutch, switched on and off from the pad." },
                 new[] { "Gear gauge", "Gear, real speed, rpm, throttle and drive layout while you drive." },
                 new[] { "Gauge styles", "5 styles and 6 colours; size, opacity, place and speed unit." },
-                new[] { "In-game menu", "Home or R1 + ← opens it: every setting, in Arabic or English." },
+                new[] { "In-game menu", "You pick the buttons or key that open it: every setting, in Arabic or English." },
                 new[] { "Traction control", "Eases the throttle when the driven wheels spin: low, medium, high." },
                 new[] { "Launch control", "LT and RT standing hold the revs; let LT go to launch." },
                 new[] { "Drive layout", "All-wheel, rear-wheel or front-wheel drive for the car you drive." },
@@ -138,7 +138,7 @@ namespace ManualVI
         public static readonly Dictionary<string, Dictionary<string, string>> All = new Dictionary<string, Dictionary<string, string>>
         {
             { "ar", new Dictionary<string, string> {
-                { "Tab0", "الرئيسية" }, { "Tab1", "المميزات" }, { "NavFeat", "المميزات" }, { "Tab7", "التحديثات" }, { "Tab2", "الأزرار" }, { "Tab3", "العداد" }, { "Tab6", "الورشة" }, { "CzftSub", "برنامج ثاني من نفس صاحب المود: يحوّل أي موتر إلى سيارة في اللعبة. مجاني." }, { "CzftGet", "نزّل Czft" }, { "CzftNote", "الزر يفتح صفحة التحميل الرسمية: github.com/Lqpv/Czft" },
+                { "Tab0", "الرئيسية" }, { "Tab1", "المميزات" }, { "NavFeat", "المميزات" }, { "Tab7", "التحديثات" }, { "Tab8", "الإعدادات" }, { "Tab9", "دليل المصمم" }, { "Tab2", "الأزرار" }, { "Tab3", "العداد" }, { "Tab6", "الورشة" }, { "CzftSub", "برنامج ثاني من نفس صاحب المود: يحوّل أي موتر إلى سيارة في اللعبة. مجاني." }, { "CzftGet", "نزّل Czft" }, { "CzftNote", "الزر يفتح صفحة التحميل الرسمية: github.com/Lqpv/Czft" },
                 { "Tab4", "ملصقاتي" }, { "Tab5", "تلبيساتي" },
                 { "StkFront", "الزجاج الأمامي" }, { "StkRear", "الزجاج الخلفي (لين 6)" }, { "StkAdd", "أضف ملصق" },
                 { "StkHow", "اضغط على خانة وحط صورة أو اكتب نص (عربي أو إنجليزي)، أو اسحب صورة من ملفاتك وحطها على الخانة." },
@@ -154,7 +154,7 @@ namespace ManualVI
                 { "Tagline", "قير عادي، كراج مفتوح، وسياراتك الخاصة داخل اللعبة: كل شي في مود واحد لكل اللانشرات" },
                 { "Quick", "وصول سريع" },
                 { "FolderCap", "المجلد" }, { "FolderTitle", "تغيير المجلد" },
-                { "LogCap", "آخر تشغيل" }, { "LogTitle", "السجل" },
+                { "LogCap", "عندك مشكلة؟" }, { "LogTitle", "سوّ تقرير" }, { "LogSub", "ملف ترسله للمساعدة" },
                 { "CheckCap", "التحديث" }, { "CheckTitle", "تحقق الحين" }, { "CheckSub", "آخر نسخة: {0}" },
                 { "BtnPick", "اختر المجلد" }, { "BtnCheck", "تحقق من التحديث" }, { "BtnApp", "حدّث البرنامج" },
                 { "BtnInstall", "ثبّت المود" }, { "BtnUpdate", "حدّث المود" }, { "BtnReinstall", "أعد التثبيت" }, { "BtnBusy", "جاري..." },
@@ -193,7 +193,7 @@ namespace ManualVI
             } },
             { "en", new Dictionary<string, string> {
                 { "Tab6", "Workshop" }, { "CzftSub", "Another app by the mod's author: turns any car model into a car in the game. Free." }, { "CzftGet", "Get Czft" }, { "CzftNote", "The button opens the official download page: github.com/Lqpv/Czft" },
-                { "Tab0", "Home" }, { "Tab1", "Features" }, { "NavFeat", "Features" }, { "Tab7", "Updates" }, { "Tab2", "Controls" }, { "Tab3", "Gauge" }, { "Tab4", "Stickers" }, { "Tab5", "Liveries" },
+                { "Tab0", "Home" }, { "Tab1", "Features" }, { "NavFeat", "Features" }, { "Tab7", "Updates" }, { "Tab8", "Settings" }, { "Tab9", "Designers" }, { "Tab2", "Controls" }, { "Tab3", "Gauge" }, { "Tab4", "Stickers" }, { "Tab5", "Liveries" },
                 { "StkFront", "Windscreen" }, { "StkRear", "Rear window (up to 6)" }, { "StkAdd", "Add a sticker" },
                 { "StkHow", "Click a slot to put a picture or type a text (any language), or drag a picture from your files onto a slot." },
                 { "StkWhere", "In the game: garage > Cosmetics > Decals > Front Window Custom or Rear Window Custom" },
@@ -208,7 +208,7 @@ namespace ManualVI
                 { "Tagline", "Manual gearbox, an open garage and your own cars in the game: one mod for every runner" },
                 { "Quick", "Quick access" },
                 { "FolderCap", "Folder" }, { "FolderTitle", "Change" },
-                { "LogCap", "Last run" }, { "LogTitle", "Log" },
+                { "LogCap", "A problem?" }, { "LogTitle", "Report" }, { "LogSub", "a file to send" },
                 { "CheckCap", "Updates" }, { "CheckTitle", "Check now" }, { "CheckSub", "Latest: {0}" },
                 { "BtnPick", "Pick the folder" }, { "BtnCheck", "Check for updates" }, { "BtnApp", "Update the app" },
                 { "BtnInstall", "Install the mod" }, { "BtnUpdate", "Update the mod" }, { "BtnReinstall", "Reinstall" }, { "BtnBusy", "Working..." },
@@ -256,9 +256,9 @@ namespace ManualVI
         public Action<PointF> Drag;
     }
 
-    class App : Form
+    partial class App : Form
     {
-        public const string AppVersion = "1.1.1";
+        public const string AppVersion = "1.2.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -485,6 +485,8 @@ namespace ManualVI
             if (page == "home") DrawHome(g);
             else if (page == "features") DrawFeatures(g);
             else if (page == "updates") DrawUpdates(g);
+            else if (page == "settings") DrawSettings(g);
+            else if (page == "guide") DrawGuides(g);
             else if (page == "stickers") DrawStickers(g);
             else if (page == "liveries") DrawLiveries(g);
             else if (page != "czft") DrawGauge(g);
@@ -560,32 +562,46 @@ namespace ManualVI
         }
 
         // What sits in the middle follows the tool chosen: the car with its livery or sticker tools, or the installer.
+        bool shopFailed;
+
+        // The car workshop, made when first needed: its page, or the settings (they are its own), out of sight until its page is shown.
+        bool MakeShop()
+        {
+            try
+            {
+                shop = Czft.App.Embed();
+                clip = new Panel { BackColor = Theme.Bg, Visible = false };
+                clip.Controls.Add(shop);
+                Controls.Add(clip);
+                var made = shop.Handle;     // (its work reports back through it)
+                if (IsLarpDir(larpDir)) shop.UseRunner(larpDir);
+                shop.Go = p => { page = p; Invalidate(); };
+                shop.BinPicked = d => { if (IsLarpDir(d)) { larpDir = d; SaveSettings(); } };
+                shop.Invalidated += delegate { if (page == "settings") Invalidate(); };
+                shopFailed = false;
+                return true;
+            }
+            catch (Exception e) { shop = null; clip = null; shopFailed = true; Say(e.Message); return false; }
+        }
+
         void SyncShop()
         {
             var body = BodyRect();
             bool wantShop = page == "czft", wantLed = led != null && (page == "liveries" || page == "stickers");
             bool okShop = wantShop ? clip != null && clip.Visible && clip.Bounds == ShopRect(body) && shopTab < 0 : clip == null || !clip.Visible;
             bool okLed = wantLed ? led.Visible && led.Bounds == body && ledStk == (page == "stickers") : led == null || !led.Visible;
-            if ((okShop && okLed) || syncing) return;
+            bool wantMake = page == "settings" && shop == null && !shopFailed;
+            if ((okShop && okLed && !wantMake) || syncing) return;
             syncing = true;
             BeginInvoke(new Action(() =>
             {
                 syncing = false;
                 body = BodyRect();
                 wantShop = page == "czft"; wantLed = led != null && (page == "liveries" || page == "stickers");
+                if (page == "settings" && shop == null && !shopFailed) MakeShop();
                 if (wantShop)
                 {
-                    if (shop == null)
-                    {
-                        try
-                        {
-                            shop = Czft.App.Embed();
-                            clip = new Panel { BackColor = Theme.Bg };
-                            clip.Controls.Add(shop);
-                            Controls.Add(clip);
-                        }
-                        catch (Exception e) { shop = null; clip = null; page = "home"; Say(e.Message); Invalidate(); return; }
-                    }
+                    if (shop == null && !MakeShop()) { page = "home"; Invalidate(); return; }
                     clip.Bounds = ShopRect(body);
                     // (its own top bar stays above the edge: the editor's bar stands in for it)
                     float sc = Math.Min(body.Width / 1280f, body.Height / 676f);
@@ -703,19 +719,6 @@ namespace ManualVI
                 Txt(g, led != null ? ledCar.Shown : LV("اختر سيارة", "Choose a car"), F(13.5f, true), Color.White, new RectangleF(cp.X + (Rtl ? 30 : 40), cp.Y, cp.Width - 70, cp.Height), 0, false, led != null);
                 Txt(g, "▾", F(12, false), Theme.Muted, new RectangleF(Rtl ? cp.X + 8 : cp.Right - 26, cp.Y, 18, cp.Height), 1);
                 AddHot("carpill", cp, () => NewLivery());
-                if (page == "czft")
-                {
-                    string[] gl = { "gear", "help" };
-                    for (int i = 0; i < 2; i++)
-                    {
-                        var br = M(732 + i * 40, 13, 34, 34);
-                        string id = "shopbtn" + i; int n = i;
-                        Fill(g, br, 17, Hov(id) ? Theme.PanelHot : Theme.Field);
-                        Border(g, br, 17, Theme.FieldLine);
-                        CarsVI.Icons.Draw(g, gl[i], RectangleF.Inflate(br, -7, -7), Color.White);
-                        AddHot(id, br, () => { if (shop == null) return; if (n == 0) shop.OpenSettings(); else shop.OpenHelp(); });
-                    }
-                }
             }
             else
             {
@@ -756,12 +759,12 @@ namespace ManualVI
 
         // The column of sections, as in an editor: the pages by number with a word on each one's state, and under
         // them what to do next.
-        static readonly string[] Pages = { "home", "features", "gauge", "czft", "updates" };
+        static readonly string[] Pages = { "home", "features", "gauge", "czft", "updates", "settings", "guide" };
         // The workshop holds the car converter, the liveries and the window stickers.
         int shopTab = -1;
         static bool InShop(string pg) { return pg == "czft" || pg == "liveries" || pg == "stickers"; }
         // The number of a section's name in the strings ("Tab<n>").
-        static int TabOf(string pg) { switch (pg) { case "home": return 0; case "features": return 1; case "gauge": return 3; case "stickers": return 4; case "liveries": return 5; case "czft": return 6; default: return 7; } }
+        static int TabOf(string pg) { switch (pg) { case "home": return 0; case "features": return 1; case "gauge": return 3; case "stickers": return 4; case "liveries": return 5; case "czft": return 6; case "settings": return 8; case "guide": return 9; default: return 7; } }
         string navStickers = "", navLiveries = "";
         long navAt = -100000;
 
@@ -783,6 +786,8 @@ namespace ManualVI
                 case "home": { string inst = InstalledVersion(); return inst == null ? LV("اختر مجلد اللانشر", "pick the runner folder") : inst == "" ? LV("المود غير مثبّت", "mod not installed") : "v" + inst; }
                 case "features": return LV("وش يسوي المود", "what the mod does");
                 case "updates": return LV("وش الجديد في كل إصدار", "what is new in each version");
+                case "settings": return LV("المجلدات وطريقة التركيب", "folders and how cars are installed");
+                case "guide": return LV("شرح لمصممين السيارات", "for people who draw cars");
                 case "gauge": return LV("مكانه وحجمه وشكله", "place, size and look");
                 case "stickers": return navStickers;
                 case "liveries": return navLiveries;
@@ -1242,7 +1247,7 @@ namespace ManualVI
 
             Txt(g, T("Quick"), F(13, false), A(170, 255, 255, 255), M(48, 398, 300, 22));
             Card(g, "card0", 48, 0, T("FolderCap"), T("FolderTitle"), larpDir == "" ? "-" : larpDir, true, Browse);
-            Card(g, "card1", 253, 1, T("LogCap"), T("LogTitle"), "manual6.log", true, OpenLog);
+            Card(g, "card1", 253, 1, T("LogCap"), T("LogTitle"), T("LogSub"), false, MakeReport);
             Card(g, "card2", 458, 2, T("CheckCap"), T("CheckTitle"), string.Format(T("CheckSub"), latest == null ? "-" : latest.Tag), false, CheckForUpdates);
 
             DrawPlayPanel(g);
@@ -1383,6 +1388,7 @@ namespace ManualVI
             var sb = new System.Text.StringBuilder("open=1\npage=" + menuPage + "\nsel=" + menuSel + "\nrows=" + string.Join(",", MenuNow()) + "\nlang=" + menuLang + "\n");
             if (menuPage == "cars") sb.Append("cars=2024land|Nis|Standr\ncarsat=0\n");
             foreach (var kv in menuState) sb.Append(kv.Key + "=" + kv.Value + "\n");
+            sb.Append("openkey=" + Manual6.MenuOpener.Key + "\nopenpad=" + Manual6.MenuOpener.Pad + "\n");
             string state = sb.ToString(), key = state + menuSet.Style + menuSet.Theme + menuSet.Show + menuSet.Perf + menuSet.Power + menuSet.Units;
             if (key == menuKey && menuShot != null) return menuShot;
             try
@@ -1440,17 +1446,72 @@ namespace ManualVI
             Invalidate();
         }
 
+        // How the menu opens in the game: a key (pressed here to choose it) and two buttons of the pad.
+        static readonly string[] PadWays = { "rb+right", "rb+left", "rb+up", "rb+down", "lb+right", "lb+left", "lb+up", "lb+down", "lb+rb", "l3+r3", "off" };
+        bool takeKey;
+        string openNote = "";
+
+        void SetOpener(string key, string value)
+        {
+            bool isKey = key == "openkey";
+            takeKey = false;
+            if (value == "off" && (isKey ? Manual6.MenuOpener.Pad : Manual6.MenuOpener.Key) == "off")
+            {
+                openNote = LV("لازم تبقى طريقة وحدة على الأقل: اليد أو الكيبورد.", "One way must stay: the pad or the keyboard.");
+                return;
+            }
+            openNote = Manual6.MenuOpener.Save(key, value) ? LV("انحفظ، وإذا اللعبة شغالة يتغير فيها خلال ثانية.", "Saved; with the game running it changes there within a second.")
+                : LV("ما قدرت أحفظ الإعداد.", "The setting could not be saved.");
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys data)
+        {
+            if (!takeKey || page != "features") return base.ProcessCmdKey(ref msg, data);
+            Keys k = data & Keys.KeyCode;
+            if (k == Keys.ControlKey || k == Keys.ShiftKey || k == Keys.Menu || k == Keys.LWin || k == Keys.RWin) return true; // the rest of it is to come
+            if (k == Keys.Escape) { takeKey = false; openNote = ""; }
+            else if (k == Keys.Up || k == Keys.Down || k == Keys.Left || k == Keys.Right || k == Keys.Enter || k == Keys.Back)
+                openNote = LV("هالزر يتحرك فيه المنيو نفسه، اختر غيره.", "The menu itself is worked with that key: pick another.");
+            else
+                SetOpener("openkey", ((data & Keys.Control) != 0 ? "ctrl+" : "") + ((data & Keys.Shift) != 0 ? "shift+" : "") + ((data & Keys.Alt) != 0 ? "alt+" : "") + ((int)k).ToString("x"));
+            Invalidate();
+            return true;
+        }
+
+        static string Arrows(string t) { return t.Replace('►', '→').Replace('◄', '←').Replace('▲', '↑').Replace('▼', '↓'); }
+
+        void DrawOpener(Graphics g)
+        {
+            string key = Manual6.MenuOpener.Key, pad = Manual6.MenuOpener.Pad;
+            Txt(g, LV("طريقة فتح المنيو في اللعبة", "How the menu opens in the game"), F(17, true), Color.White, M(48, 196, 400, 28));
+            Txt(g, LV("الكيبورد", "Keyboard"), F(13, true), Theme.Accent2, M(48, 230, 400, 22));
+            Chip(g, "openkey", M(48, 256, 250, 38), takeKey ? LV("اضغط الزر اللي تبيه...", "Press the key you want...") : key == "off" ? LV("اضغط هنا واختر زر", "Click to pick a key") : Manual6.MenuOpener.KeyName(key),
+                takeKey || key != "off", () => { takeKey = !takeKey; openNote = takeKey ? LV("أي زر، أو معه Ctrl أو Shift أو Alt. زر Esc يلغي.", "Any key, or one with Ctrl, Shift or Alt. Esc cancels.") : ""; });
+            Chip(g, "openkeyoff", M(306, 256, 142, 38), LV("بدون كيبورد", "No key"), key == "off", () => SetOpener("openkey", "off"));
+
+            Txt(g, LV("يد التحكم (مع بعض)", "Controller (together)"), F(13, true), Theme.Accent2, M(48, 308, 400, 22));
+            for (int i = 0; i < PadWays.Length; i++)
+            {
+                string way = PadWays[i];
+                bool last = way == "off";
+                var r = M(48 + (i % 4) * 102, 334 + (i / 4) * 46, last ? 196 : 94, 38);
+                Chip(g, "openpad" + i, r, last ? LV("بدون يد", "No buttons") : Arrows(Manual6.MenuOpener.PadName(way)), pad == way, () => SetOpener("openpad", way), !last);
+            }
+            string note = openNote != "" ? openNote : pad == "rb+left" ? LV("انتبه: هالاختيار يفتح منيوات مودات ثانية بعد، فيطلعون مع بعض.", "Note: these buttons open other mods' menus too, so both come up.")
+                : LV("إذا طلع لك منيو مود ثاني مع منيونا، اختر أزرار غيرها. زر R1 في إكس بوكس اسمه RB، و L1 اسمه LB.", "If another mod's menu comes up with ours, pick other buttons. On an Xbox pad R1 is RB and L1 is LB.");
+            Txt(g, note, F(12.5f, false), Theme.Muted, M(48, 476, 400, 60), 0, true);
+        }
+
         void DrawFeatures(Graphics g)
         {
             Txt(g, T("Tab1"), HF(28), Color.White, M(48, 78, 400, 40));
-            Txt(g, LV("هذا منيو المود مثل ما يطلع لك في اللعبة، وكل صف فيه ميزة من مميزاته.", "This is the mod's menu as it shows in the game; each row is one of its features."),
-                F(14f, false), Color.White, M(48, 126, 400, 50), 0, true);
-            Txt(g, LV("حرّك الماوس على الصفوف واقرأ شرح كل خيار أسفل المنيو، واضغط على الصف عشان تجربه: يشتغل ويطفي ويفتح صفحته مثل اللعبة.\n\nهذي معاينة بس: ما يتغير شي في لعبتك.",
-                      "Move the mouse over the rows and read each option's note at the menu's foot, and click a row to try it: it switches and opens its page as in the game.\n\nThis is a preview only: nothing changes in your game."),
-                F(13f, false), Theme.Muted, M(48, 182, 400, 150), 0, true);
+            Txt(g, LV("هذا منيو المود مثل ما يطلع لك في اللعبة. مرّر الماوس على الصفوف تقرأ شرحها، واضغط الصف تجربه. هذي معاينة ما تغيّر شي في لعبتك.",
+                      "This is the mod's menu as it shows in the game. Point at a row to read its note, click it to try it. A preview: nothing changes in your game."),
+                F(13f, false), Theme.Muted, M(48, 120, 400, 60), 0, true);
+            DrawOpener(g);
             if (menuPage != "main")
             {
-                var br = M(48, 344, 150, 40);
+                var br = M(298, 80, 150, 34);
                 Fill(g, br, 12, Hov("menuback") ? Theme.PanelHot : Theme.Field);
                 Border(g, br, 12, Theme.FieldLine);
                 Txt(g, LV("رجوع للمنيو الرئيسي", "Back to the main menu"), F(12.5f, true), Color.White, br, 1);
@@ -1489,6 +1550,37 @@ namespace ManualVI
             Cards(g, log, 2, 168, 70, 8);
         }
 
+        // ---- The settings: the folders, and how cars come and are installed (the workshop keeps them) ----------
+        void SetRow(Graphics g, int i, string title, string text, bool path, Color c, string button, bool lit, Action act)
+        {
+            float y = 130 + i * 76;
+            Sheet(g, M(48, y, 864, 68), 12);
+            Txt(g, title, F(15, true), Color.White, M(66, y + 9, 660, 24));
+            Txt(g, text, F(12.5f, false), c, M(66, y + 35, 670, 22), 0, false, path);
+            Chip(g, "set" + i, M(764, y + 15, 130, 38), button, lit, () => { if (shop != null && !shop.Busy && !busy) { act(); Invalidate(); } });
+        }
+
+        void DrawSettings(Graphics g)
+        {
+            Txt(g, T("Tab8"), HF(28), Color.White, M(48, 78, 400, 40));
+            if (shop == null) return;
+            var amber = Color.FromArgb(255, 180, 70);
+            bool run = IsLarpDir(larpDir), game = shop.GameOk;
+            SetRow(g, 0, LV("مجلد اللانشر", "The runner's folder"), run ? larpDir : LV("ما انحدد: اختر المجلد اللي تشغّل منه اللعبة", "Not set: pick the folder you start the game from"), run, run ? Theme.Muted : amber,
+                run ? LV("تغيير", "Change") : LV("اختر", "Choose"), !run, Browse);
+            SetRow(g, 1, LV("مجلد ملفات اللعبة", "The game's files"), game ? shop.GamePath : LV("ما انحدد: اختر المجلد اللي فيه levels.rpf", "Not set: pick the folder that holds levels.rpf"), game, game ? Theme.Muted : amber,
+                game ? LV("تغيير", "Change") : LV("اختر", "Choose"), !game, shop.PickGame);
+            SetRow(g, 2, LV("متقدم: التركيب داخل ملف اللعبة levels.rpf", "Advanced: install inside the game's own levels.rpf"), LV("فيه احتمال يخرب ملف اللعبة. الطريقة العادية ما تلمس ملفات اللعبة وتكفي أغلب الناس.", "It may damage the game's file. The usual way leaves the game's files alone and is enough for most."), false, Theme.Muted,
+                shop.InArchive ? LV("شغّال", "On") : LV("طافي", "Off"), shop.InArchive, shop.FlipArchive);
+            if (shop.GameChanged)
+            {
+                var cars = shop.GameCars;
+                SetRow(g, 3, LV("ملف اللعبة معدّل من البرنامج", "The game's file was changed by this program"), cars.Count > 0 ? LV("السيارات اللي داخله: ", "Cars inside it: ") + string.Join(LV("، ", ", "), cars.ToArray()) : LV("ترجع الأصلي بضغطة.", "One press puts the original back."), false, amber,
+                    LV("رجّع الأصلي", "Restore"), false, shop.AskRestore);
+            }
+            Txt(g, LV("ملفات شغل السيارات في: ", "The cars' working files are in: ") + Czft.App.DataPath, F(12, false), Theme.Muted, M(48, 524, 864, 24));
+        }
+
         // ---- The gauge page: style, colours, size, opacity and place of the in-game gauge (gauge.ini) -----------
         static float Clamp(float v, float lo, float hi) { return Math.Max(lo, Math.Min(hi, v)); }
 
@@ -1514,10 +1606,10 @@ namespace ManualVI
             }
         }
 
-        void Chip(Graphics g, string id, RectangleF r, string text, bool on, Action a)
+        void Chip(Graphics g, string id, RectangleF r, string text, bool on, Action a, bool ltr = false)
         {
             if (on) SunFill(g, r, 12); else Sheet(g, r, 12, Hov(id));
-            Txt(g, text, F(14, on), on ? Theme.OnAccent : Color.White, r, 1);
+            Txt(g, text, F(14, on), on ? Theme.OnAccent : Color.White, r, 1, false, ltr);
             AddHot(id, r, a);
         }
 
@@ -1810,16 +1902,28 @@ namespace ManualVI
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 string dir = d.SelectedPath;
                 if (!IsLarpDir(dir) && IsLarpDir(Path.GetDirectoryName(dir))) dir = Path.GetDirectoryName(dir);
-                if (IsLarpDir(dir)) { larpDir = dir; SaveSettings(); Say(T("FolderSet")); } else Say(T("NoFolder"));
+                if (IsLarpDir(dir)) { larpDir = dir; SaveSettings(); if (shop != null) shop.UseRunner(dir); Say(T("FolderSet")); } else Say(T("NoFolder"));
             }
         }
 
-        void OpenLog()
+        // The logs and how things stand, in one small file for whoever helps (Report.cs). Nothing is sent from here.
+        void MakeReport()
         {
-            // The mod writes its log in the logs folder beside its mods folder: the newest one.
-            string log = ModsDirs(larpDir).Select(m => Path.Combine(Path.GetDirectoryName(m), "logs", "manual6.log"))
-                .Where(File.Exists).OrderByDescending(f => File.GetLastWriteTimeUtc(f)).FirstOrDefault() ?? "";
-            if (log != "" && File.Exists(log)) Process.Start("notepad.exe", "\"" + log + "\""); else Say(T("NoLog"));
+            if (busy) return;
+            string mod = InstalledVersion(), dir = larpDir;
+            SetBusy(true);
+            Task.Factory.StartNew(() =>
+            {
+                try
+                {
+                    string file = CarsVI.Report.Make(DataDir, AppVersion, mod, dir, ModsDirs(dir));
+                    BeginInvoke(new Action(() => CarsVI.Report.Hand(file)));
+                    Say(LV("التقرير جاهز ومنسوخ: الصقه في المحادثة (Ctrl + V) وأرسله مع شرح المشكلة. ما فيه اسمك ولا شي من ملفاتك.",
+                           "The report is ready and copied: paste it in a chat (Ctrl + V) with a word on the problem. It holds neither your name nor your files."));
+                }
+                catch (Exception e) { Say(string.Format(T("Failed"), e.Message)); }
+                SetBusy(false);
+            });
         }
 
         // A sentence on the home page for where things stand.

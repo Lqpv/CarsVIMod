@@ -461,6 +461,9 @@ unsafe extern "C" fn on_register(regs: *mut Regs) {
     }
     // The loose streamer is collection 0: its handles are the bare index.
     r.rdx = index as u64;
+    if own.is_none() {
+        addon::given(name);
+    }
     let n = SWAPPED.fetch_add(1, Relaxed) + 1;
     log(&format!("in place of the game's entry {handle:#x}: {} (index {index}, {n} so far)", path.to_string_lossy()));
 }

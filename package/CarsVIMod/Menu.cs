@@ -16,6 +16,108 @@ using System.Windows.Forms;
 
 namespace Manual6
 {
+    // What opens the menu: a key and buttons of the pad, in menu.ini (the mod reads it again when it changes; menu.rs).
+    public static class MenuOpener
+    {
+        public const string DefaultKey = "24", DefaultPad = "rb+right";
+
+        static string FilePath { get { return Path.Combine(Path.GetDirectoryName(GaugeSettings.FilePath), "menu.ini"); } }
+
+        static string Read(string key, string usual)
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                    foreach (string raw in File.ReadAllLines(FilePath))
+                    {
+                        int eq = raw.IndexOf('=');
+                        if (eq > 0 && raw.Substring(0, eq).Trim().ToLowerInvariant() == key) return raw.Substring(eq + 1).Trim().ToLowerInvariant();
+                    }
+            }
+            catch { }
+            return usual;
+        }
+
+        public static string Key { get { return Read("openkey", DefaultKey); } }
+        public static string Pad { get { return Read("openpad", DefaultPad); } }
+
+        // One line of menu.ini changed, the others as they are.
+        public static bool Save(string key, string value)
+        {
+            for (int tries = 0; tries < 5; tries++)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                    var lines = File.Exists(FilePath) ? new List<string>(File.ReadAllLines(FilePath)) : new List<string>();
+                    int at = lines.FindIndex(l => l.IndexOf('=') > 0 && l.Substring(0, l.IndexOf('=')).Trim().ToLowerInvariant() == key);
+                    if (at >= 0) lines[at] = key + "=" + value; else lines.Add(key + "=" + value);
+                    string tmp = FilePath + ".new";
+                    File.WriteAllLines(tmp, lines.ToArray(), new System.Text.UTF8Encoding(false));
+                    if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
+                    return true;
+                }
+                catch { System.Threading.Thread.Sleep(40); }
+            }
+            return false;
+        }
+
+        // "ctrl+75" -> "Ctrl + F6"; "" for none.
+        public static string KeyName(string spec)
+        {
+            if (string.IsNullOrEmpty(spec)) spec = DefaultKey;
+            if (spec == "off") return "";
+            var words = new List<string>();
+            foreach (string part in spec.Split('+'))
+            {
+                int vk;
+                if (part == "ctrl") words.Add("Ctrl");
+                else if (part == "shift") words.Add("Shift");
+                else if (part == "alt") words.Add("Alt");
+                else if (int.TryParse(part, System.Globalization.NumberStyles.HexNumber, null, out vk)) words.Add(KeyName(vk));
+            }
+            return string.Join(" + ", words.ToArray());
+        }
+
+        static string KeyName(int vk)
+        {
+            if (vk >= 0x30 && vk <= 0x39 || vk >= 0x41 && vk <= 0x5A) return ((char)vk).ToString();
+            if (vk >= 0x60 && vk <= 0x69) return "Num " + (vk - 0x60);
+            if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x6F);
+            switch (vk)
+            {
+                case 0x09: return "Tab"; case 0x13: return "Pause"; case 0x14: return "Caps Lock"; case 0x20: return "Space";
+                case 0x21: return "Page Up"; case 0x22: return "Page Down"; case 0x23: return "End"; case 0x24: return "Home";
+                case 0x2C: return "Print Screen"; case 0x2D: return "Insert"; case 0x2E: return "Delete";
+                case 0x6A: return "Num *"; case 0x6B: return "Num +"; case 0x6D: return "Num -"; case 0x6E: return "Num ."; case 0x6F: return "Num /";
+                case 0x90: return "Num Lock"; case 0x91: return "Scroll Lock";
+                case 0xBA: return ";"; case 0xBB: return "="; case 0xBC: return ","; case 0xBD: return "-"; case 0xBE: return "."; case 0xBF: return "/";
+                case 0xC0: return "`"; case 0xDB: return "["; case 0xDC: return "\\"; case 0xDD: return "]"; case 0xDE: return "'";
+            }
+            return ((Keys)vk).ToString();
+        }
+
+        // "rb+right" -> "R1 + ►"; "" for none.
+        public static string PadName(string spec)
+        {
+            if (string.IsNullOrEmpty(spec)) spec = DefaultPad;
+            if (spec == "off") return "";
+            var words = new List<string>();
+            foreach (string part in spec.Split('+'))
+                switch (part)
+                {
+                    case "lb": words.Add("L1"); break;
+                    case "rb": words.Add("R1"); break;
+                    case "left": words.Add("◄"); break;
+                    case "right": words.Add("►"); break;
+                    case "up": words.Add("▲"); break;
+                    case "down": words.Add("▼"); break;
+                    default: words.Add(part.ToUpperInvariant()); break;
+                }
+            return string.Join(" + ", words.ToArray());
+        }
+    }
+
     public class MenuOverlay : Form
     {
         [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; public PT(int x, int y) { X = x; Y = y; } }
@@ -210,9 +312,30 @@ namespace Manual6
             return "";
         }
 
+        // Where the car asked for stands: loading, or why it did not come and what to do about it.
+        string CarSaid(string word, string title, string about)
+        {
+            switch (word)
+            {
+                case "loading": return L("جاري تحميل " + title + "… انتظر شوي.", "Loading " + title + "… wait a little.");
+                case "made": return L("طلعت " + title + ".", title + " is here.");
+                case "world": return L("ادخل عالم اللعبة أول، وبعدها اختر السيارة.", "Enter the game's world first, then pick the car.");
+                case "noturn": return L("اللعبة ما ردت: انتظر لين تخلص شاشة التحميل أو اطلع من قائمة اللعبة، وجرّب مرة ثانية.", "The game did not answer: wait for its loading screen, or leave its own menu, and try again.");
+                case "slow": return L("السيارة ما تحمّلت في وقتها. جرّب مرة ثانية.", "The car did not load in time. Try again.");
+                case "notmade": return L("اللعبة ما طلّعت السيارة هنا. رح لمكان واسع وجرّب مرة ثانية.", "The game did not make the car here. Go to an open place and try again.");
+                case "missing": return L("ملفات السيارة " + about + " ناقصة. سكّر اللعبة وافتح صفحة سياراتي في البرنامج واضغط صلّحها.", "Files of the car " + about + " are missing. Close the game, open My cars in the program and press Mend.");
+                case "tables": return L("ملفات السيارات المستقلة قديمة أو ناقصة. سكّر اللعبة وافتح صفحة سياراتي في البرنامج واضغط صلّحها.", "The new cars' files are old or incomplete. Close the game, open My cars in the program and press Mend.");
+                case "path": return L("مسار مجلد اللانشر طويل أو فيه حروف غير إنجليزية. انقله لمسار قصير مثل C:\\Games.", "The runner's folder path is too long or not in English letters. Move it to a short one like C:\\Games.");
+                case "othermod": return L("فيه مود سيارات ثاني ماخذ مكان السيارات المستقلة. وقّفه وشغّل اللعبة مرة ثانية.", "Another car mod has taken the new cars' place in the game. Turn it off and start the game again.");
+                case "nohook": return L("ما قدر المود يشتغل مع هاللعبة: يمكن نسخة ثانية أو فيه مود ثاني متعارض معه.", "The mod could not hook this game: another build, or another mod in its way.");
+            }
+            return word;
+        }
+
         // One line about the selected row, under the rows.
         string Hint(string row)
         {
+            if (CarRow(row) >= 0 && Get("carsaid") != "") return CarSaid(Get("carsaid"), Get("cartitle"), Get("carabout"));
             if (CarRow(row) >= 0) return L("Enter أو A يطلّع الموتر. Backspace أو B يرجع.", "Enter or A brings the car. Backspace or B goes back.");
             switch (row)
             {
@@ -950,9 +1073,14 @@ namespace Manual6
                 yy += HINT;
 
                 // Footer: the keys, then the pad's.
-                KeyLine(g, yy + 8, new[] { "Home", "▲ ▼", "◄ ►", "Enter", "Esc" },
+                string openKey = MenuOpener.KeyName(Get("openkey")), openPad = MenuOpener.PadName(Get("openpad"));
+                if (openKey == "") KeyLine(g, yy + 8, new[] { "▲ ▼", "◄ ►", "Enter", "Esc" },
+                    new[] { L("اختيار", "pick"), L("تغيير", "change"), L("دخول", "open"), L("رجوع", "back") });
+                else KeyLine(g, yy + 8, new[] { openKey, "▲ ▼", "◄ ►", "Enter", "Esc" },
                     new[] { L("إغلاق", "close"), L("اختيار", "pick"), L("تغيير", "change"), L("دخول", "open"), L("رجوع", "back") });
-                KeyLine(g, yy + 34, new[] { "R1 + ◄", Ar ? "✕" : "A  ✕", Ar ? "○" : "B  ○" },
+                if (openPad == "") KeyLine(g, yy + 34, new[] { Ar ? "✕" : "A  ✕", Ar ? "○" : "B  ○" },
+                    new[] { L("دخول وتغيير", "open / change"), L("رجوع", "back") });
+                else KeyLine(g, yy + 34, new[] { openPad, Ar ? "✕" : "A  ✕", Ar ? "○" : "B  ○" },
                     new[] { L("فتح وإغلاق", "open / close"), L("دخول وتغيير", "open / change"), L("رجوع", "back") });
             }
             return bmp;

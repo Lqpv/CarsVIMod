@@ -1,4 +1,5 @@
-//! The in-game menu. Home or R1 + Left open and close it (`MANUAL6_MENU_KEY`: another virtual-key code);
+//! The in-game menu. A key (Home) and buttons of the pad (R1 + Right) open and close it, both chosen in the program
+//! (menu.ini: `openkey=`, `openpad=`, see [`Opener`]; `MANUAL6_MENU_KEY`: a virtual-key code that goes before it);
 //! while it is open the arrow keys or the D-pad pick a row and change it, Enter or A changes it too, and
 //! Escape, Backspace or B close it. Neither the keys nor the pad's buttons the menu uses reach the game
 //! while it is open (larp turns the arrows into the D-pad, whose Up is the phone), nor after it closed while
@@ -221,6 +222,11 @@ impl Ini {
         }
     }
 
+    /// When the file was last written.
+    fn time(&self) -> Option<std::time::SystemTime> {
+        std::fs::metadata(self.path()?).and_then(|m| m.modified()).ok()
+    }
+
     fn save(&self) {
         let Some(path) = self.path() else { return };
         if let Some(dir) = path.parent() {
@@ -247,6 +253,10 @@ struct Menu {
     state_dirty: bool,
     gauge_dirty: bool,
     look_dirty: bool,
+    /// A car was asked for from this opening of the menu, which closes when it comes.
+    waiting: bool,
+    /// menu.ini's time as last read or written here: another one means the program changed it.
+    look_time: Option<std::time::SystemTime>,
 }
 
 /// The app's language (settings.txt `Lang=`): the menu's until it is given one.
@@ -266,7 +276,16 @@ fn cycle(i: usize, n: usize, dir: i32) -> usize {
 
 impl Menu {
     fn new() -> Self {
-        let m = Self::with(Ini::load("gauge.ini"), Ini::load("menu.ini"));
+        let mut m = Self::with(Ini::load("gauge.ini"), Ini::load("menu.ini"));
+        m.look_time = m.look.time();
+        m.apply();
+        m
+    }
+
+    /// menu.ini's settings given to the parts of the mod they are for.
+    fn apply(&self) {
+        let m = self;
+        set_opener(&Opener::read(&m.look));
         manual_gearbox::tc::LEVEL.store(m.tc_level(), Relaxed);
         manual_gearbox::launch::PERCENT.store(m.launch(), Relaxed);
         manual_gearbox::set_quick_shift(m.quick_shift());
@@ -277,7 +296,48 @@ impl Menu {
         manual_gearbox::susp::set_on(m.height(), m.wheel_pos());
         manual_gearbox::arabic::set_on(m.garage_ar());
         manual_gearbox::susp::apply_language();
-        m
+    }
+
+    /// Now and then: menu.ini changed by the program is taken at once, with the game running.
+    fn reread(&mut self) {
+        let time = self.look.time();
+        if self.look_dirty || time.is_none() || time == self.look_time {
+            return;
+        }
+        let fresh = Ini::load("menu.ini");
+        self.look_time = time;
+        if fresh.lines.is_empty() || fresh.lines == self.look.lines {
+            return;
+        }
+        self.look = fresh;
+        self.apply();
+        self.state_dirty = true;
+        tracing::info!("manual6: menu.ini was changed from outside: taken");
+    }
+
+    /// Writes menu.ini. How the menu opens is the program's to say: what the file has of it now stays.
+    fn save_look(&mut self) {
+        let disk = Ini::load("menu.ini");
+        for key in ["openkey", "openpad"] {
+            if let Some(v) = disk.get(key).map(str::to_owned) {
+                self.look.set(key, &v);
+            }
+        }
+        self.look.save();
+        self.look_time = self.look.time();
+        set_opener(&Opener::read(&self.look));
+    }
+
+    /// The car asked for came: the menu gets out of the way.
+    fn tick(&mut self) {
+        if self.open && self.waiting && crate::cars::menu::said().word == "made" {
+            self.waiting = false;
+            self.open = false;
+            self.page = Page::Main;
+            self.sel = 0;
+            OPEN.store(false, Relaxed);
+            self.state_dirty = true;
+        }
     }
 
     /// The garage's rows in Arabic (off unless menu.ini says `garagear=1`).
@@ -331,7 +391,7 @@ impl Menu {
     }
 
     fn with(gauge: Ini, look: Ini) -> Self {
-        Self { open: false, sel: 0, page: Page::Main, gauge, look, state_dirty: true, gauge_dirty: false, look_dirty: false }
+        Self { open: false, sel: 0, page: Page::Main, gauge, look, state_dirty: true, gauge_dirty: false, look_dirty: false, waiting: false, look_time: None }
     }
 
     fn rows(&self) -> &'static [Row] {
@@ -351,9 +411,9 @@ impl Menu {
                 Nav::Up if n > 0 => self.sel = cycle(self.sel.min(n - 1), n, -1),
                 Nav::Down if n > 0 => self.sel = cycle(self.sel.min(n - 1), n, 1),
                 Nav::Ok | Nav::Right if n > 0 => {
-                    // The car comes before the player, the player in its seat: the menu gets out of the way.
+                    // The menu stays, saying how it goes; once the car is there it gets out of the way (`tick`).
                     crate::cars::menu::spawn(self.sel.min(n - 1));
-                    self.open = false;
+                    self.waiting = true;
                 }
                 Nav::Back => {
                     self.page = Page::Main;
@@ -388,6 +448,8 @@ impl Menu {
             Nav::Toggle if !self.open => {
                 // gauge.ini may have changed since (ManualVI.exe, a hand edit).
                 self.gauge = Ini::load("gauge.ini");
+                crate::cars::menu::hush();
+                self.waiting = false;
                 self.open = true;
                 self.page = Page::Main;
                 self.sel = 0;
@@ -646,6 +708,11 @@ impl Menu {
         );
         let mut text = text;
         let titles = crate::cars::menu::titles();
+        let opener = Opener::read(&self.look);
+        text.push_str(&format!("openkey={}\r\nopenpad={}\r\n", opener.key_text(), opener.pad_text()));
+        let said = crate::cars::menu::said();
+        let line = |t: &str| t.replace(['\r', '\n'], " ");
+        text.push_str(&format!("carsaid={}\r\ncarabout={}\r\ncartitle={}\r\n", said.word, line(&said.about), line(&said.title)));
         text.push_str(&format!("carscount={}\r\ncarsready={}\r\n", titles.len(), u8::from(crate::cars::menu::ready())));
         if self.page == Page::Cars {
             // A window of the list round the chosen car; the display's rows are car0, car1 ... of that window.
@@ -699,10 +766,124 @@ const DOWN: u32 = 0x80;
 const LEFT: u32 = 0x100;
 const RIGHT: u32 = 0x200;
 const RB: u32 = 0x800;
-/// Hidden from the game while the menu is open.
+/// Hidden from the game while the menu is open (and the buttons that open it).
 const OURS: u32 = A | B | UP | DOWN | LEFT | RIGHT | RB;
-/// Opens and closes the menu: R1 + Left.
-const COMBO: u32 = RB | LEFT;
+/// The pad's buttons by their names in menu.ini.
+const BUTTONS: [(&str, u32); 14] = [
+    ("lb", 0x400),
+    ("rb", RB),
+    ("l3", 0x1000),
+    ("r3", 0x2000),
+    ("view", 0x2),
+    ("menu", 0x1),
+    ("a", A),
+    ("b", B),
+    ("x", 0x10),
+    ("y", 0x20),
+    ("up", UP),
+    ("down", DOWN),
+    ("left", LEFT),
+    ("right", RIGHT),
+];
+
+// ---- What opens the menu --------------------------------------------------------------------------------
+/// Ctrl, Shift, Alt held with the key.
+const HOLDS: [(&str, i32, i32); 3] = [("ctrl", 1, 0x11), ("shift", 2, 0x10), ("alt", 4, 0x12)];
+const HOME: i32 = 0x24;
+/// R1 + Right. (R1 + Left opens other mods' menus.)
+const COMBO: u32 = RB | RIGHT;
+
+/// The key and the pad's buttons that open and close the menu. menu.ini: `openkey=24` (a virtual-key code in hex),
+/// `openkey=ctrl+75`, `openpad=rb+right`; `off` for none. Should both be off, the key is Home: the menu always
+/// opens some way.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Opener {
+    /// 0: none.
+    key: i32,
+    /// Of [`HOLDS`].
+    holds: i32,
+    pad: u32,
+}
+
+impl Opener {
+    fn read(look: &Ini) -> Self {
+        let (mut key, holds) = look.get("openkey").and_then(Self::key_of).unwrap_or((HOME, 0));
+        let pad = look.get("openpad").and_then(Self::pad_of).unwrap_or(COMBO);
+        if key == 0 && pad == 0 {
+            key = HOME;
+        }
+        Self { key, holds: if key == 0 { 0 } else { holds }, pad }
+    }
+
+    /// `None`: not a key this menu can open with (the arrows and the like work it).
+    fn key_of(text: &str) -> Option<(i32, i32)> {
+        let text = text.to_ascii_lowercase();
+        if text == "off" {
+            return Some((0, 0));
+        }
+        let (mut key, mut holds) = (0, 0);
+        for part in text.split('+').map(str::trim) {
+            match HOLDS.iter().find(|h| h.0 == part) {
+                Some(h) => holds |= h.1,
+                None => key = i32::from_str_radix(part.trim_start_matches("0x"), 16).ok()?,
+            }
+        }
+        // (from 7: the mouse's buttons are not keys)
+        ((7..0xFF).contains(&key) && !KEYS.iter().any(|k| k.0 == key) && !HOLDS.iter().any(|h| h.2 == key)).then_some((key, holds))
+    }
+
+    /// `None`: not such buttons. One button alone would open it by accident all the time.
+    fn pad_of(text: &str) -> Option<u32> {
+        let text = text.to_ascii_lowercase();
+        if text == "off" {
+            return Some(0);
+        }
+        let bits = text.split('+').map(str::trim).try_fold(0, |all, part| BUTTONS.iter().find(|b| b.0 == part).map(|b| all | b.1))?;
+        (bits.count_ones() >= 2).then_some(bits)
+    }
+
+    fn key_text(self) -> String {
+        if self.key == 0 {
+            return "off".into();
+        }
+        let mut text = String::new();
+        for h in HOLDS.iter().filter(|h| self.holds & h.1 != 0) {
+            text.push_str(h.0);
+            text.push('+');
+        }
+        format!("{text}{:x}", self.key)
+    }
+
+    fn pad_text(self) -> String {
+        let names: Vec<&str> = BUTTONS.iter().filter(|b| self.pad & b.1 != 0).map(|b| b.0).collect();
+        if names.is_empty() { "off".into() } else { names.join("+") }
+    }
+}
+
+/// The pad's buttons that open the menu, all together (0: none).
+static OPEN_PAD: AtomicU32 = AtomicU32::new(COMBO);
+static TOGGLE_HOLDS: AtomicI32 = AtomicI32::new(0);
+
+fn set_opener(o: &Opener) {
+    let (key, holds) = env_key().map_or((o.key, o.holds), |k| (k, 0));
+    TOGGLE_KEY.store(key, Relaxed);
+    TOGGLE_HOLDS.store(holds, Relaxed);
+    if OPEN_PAD.swap(o.pad, Relaxed) != o.pad {
+        tracing::info!(buttons = %o.pad_text(), "manual6: the pad's buttons that open the menu");
+    }
+}
+
+/// `MANUAL6_MENU_KEY`, a virtual-key code.
+fn env_key() -> Option<i32> {
+    let v = std::env::var("MANUAL6_MENU_KEY").or_else(|_| std::env::var("MANUAL6_DRIVE_KEY")).ok()?;
+    let v = v.trim();
+    v.strip_prefix("0x").map_or_else(|| v.parse().ok(), |h| i32::from_str_radix(h, 16).ok())
+}
+
+/// The pad's buttons that open the menu (for the log).
+pub fn open_pad() -> u32 {
+    OPEN_PAD.load(Relaxed)
+}
 
 /// Held D-pad directions repeat after this, then this often.
 const REPEAT_AFTER: Duration = Duration::from_millis(400);
@@ -716,7 +897,7 @@ struct PadState {
     swallow: u32,
     /// Buttons held when the menu opened: no navigation until let go.
     ignore: u32,
-    /// When R1 + Left last opened or closed it: a second press of it this soon is not taken (another mod's
+    /// When the pad's buttons last opened or closed it: a second press of it this soon is not taken (another mod's
     /// reading of the same pad can come between ours, without the buttons).
     toggled: Option<Instant>,
 }
@@ -732,7 +913,9 @@ pub fn pad(bits: u32, now: Instant) -> u32 {
     p.swallow &= bits;
     p.ignore &= bits;
     let mut navs = Vec::new();
-    if bits & COMBO == COMBO && pressed & COMBO != 0 {
+    let combo = open_pad();
+    let ours = OURS | combo;
+    if combo != 0 && bits & combo == combo && pressed & combo != 0 {
         if p.toggled.is_none_or(|t| now.duration_since(t) >= TOGGLE_AGAIN) {
             navs.push(Nav::Toggle);
             p.toggled = Some(now);
@@ -772,25 +955,33 @@ pub fn pad(bits: u32, now: Instant) -> u32 {
             m.open
         });
         if !open {
-            p.swallow = bits & OURS;
+            p.swallow = bits & ours;
         }
     }
-    if is_open() { OURS | p.swallow } else { p.swallow }
+    if is_open() { ours | p.swallow } else { p.swallow }
 }
 
 // ---- Keys kept from the game ----------------------------------------------------------------------------
 /// The menu's keys: the one that opens it, then VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_BACK.
-static TOGGLE_KEY: AtomicI32 = AtomicI32::new(0x24);
+static TOGGLE_KEY: AtomicI32 = AtomicI32::new(HOME);
 const KEYS: [(i32, Nav); 7] =
     [(0x26, Nav::Up), (0x28, Nav::Down), (0x25, Nav::Left), (0x27, Nav::Right), (0x0D, Nav::Ok), (0x1B, Nav::Back), (0x08, Nav::Back)];
 /// Menu keys still held since it was open (bit i: `KEYS[i]`).
 static KEYS_HELD: AtomicU32 = AtomicU32::new(0);
 
+/// Whether those of Ctrl, Shift and Alt are held.
+fn holds_down(holds: i32) -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    // SAFETY: a plain query.
+    HOLDS.iter().filter(|h| holds & h.1 != 0).all(|h| unsafe { GetAsyncKeyState(h.2) } as u16 & 0x8000 != 0)
+}
+
 /// Whether larp must read this key as up: the menu's key always, the others while the menu is open or
 /// since, while still held.
 pub fn hides_key(vk: i32) -> bool {
-    if vk == TOGGLE_KEY.load(Relaxed) {
-        return true;
+    if vk != 0 && vk == TOGGLE_KEY.load(Relaxed) {
+        // (with Ctrl, Shift or Alt asked for: the key alone is the game's)
+        return holds_down(TOGGLE_HOLDS.load(Relaxed));
     }
     KEYS.iter().position(|&(k, _)| k == vk).is_some_and(|i| is_open() || KEYS_HELD.load(Relaxed) & (1 << i) != 0)
 }
@@ -800,22 +991,17 @@ pub fn hides_key(vk: i32) -> bool {
 pub fn start() {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    let toggle = std::env::var("MANUAL6_MENU_KEY")
-        .or_else(|_| std::env::var("MANUAL6_DRIVE_KEY"))
-        .ok()
-        .and_then(|v| {
-            let v = v.trim().to_owned();
-            v.strip_prefix("0x").map_or_else(|| v.parse().ok(), |h| i32::from_str_radix(h, 16).ok())
-        })
-        .unwrap_or(0x24);
-    TOGGLE_KEY.store(toggle, Relaxed);
     // menu.ini's settings for the mod (traction control) from the start, before the menu is ever opened.
-    with_menu(|m| tracing::info!(level = m.tc_level(), "manual6: traction control"));
-    tracing::info!(key = format_args!("{toggle:#x}"), "manual6: menu key (and R1 + Left on the pad)");
+    with_menu(|m| {
+        tracing::info!(level = m.tc_level(), "manual6: traction control");
+        let o = Opener::read(&m.look);
+        tracing::info!(key = %o.key_text(), pad = %o.pad_text(), "manual6: what opens the menu");
+    });
     let keys = KEYS;
     let _ = std::thread::Builder::new().name("manual6-menu".into()).spawn(move || {
         with_menu(|m| m.write_state());
         let mut was_toggle = false;
+        let mut looked = Instant::now();
         let mut height_line = String::new();
         let mut held: [Option<(Instant, Instant)>; 7] = [None; 7];
         loop {
@@ -863,7 +1049,8 @@ pub fn start() {
                 }
             }
             let mut navs = Vec::new();
-            let t = down(toggle);
+            let toggle = TOGGLE_KEY.load(Relaxed);
+            let t = toggle != 0 && down(toggle) && holds_down(TOGGLE_HOLDS.load(Relaxed));
             if t && !was_toggle {
                 navs.push(Nav::Toggle);
             }
@@ -890,13 +1077,18 @@ pub fn start() {
                 for nav in navs {
                     m.press(nav);
                 }
+                m.tick();
+                if now.duration_since(looked) >= Duration::from_millis(700) {
+                    looked = now;
+                    m.reread();
+                }
                 if m.gauge_dirty {
                     m.gauge_dirty = false;
                     m.gauge.save();
                 }
                 if m.look_dirty {
                     m.look_dirty = false;
-                    m.look.save();
+                    m.save_look();
                 }
                 // While open, the car's layout and the gearbox may change from elsewhere: kept fresh.
                 if m.state_dirty || m.open {
@@ -972,18 +1164,22 @@ mod tests {
     }
 
     #[test]
-    fn r1_and_left_open_and_close_and_keep_their_buttons() {
+    fn the_pads_buttons_open_and_close_and_keep_their_buttons() {
         let _turn = turn();
         // Another test may have left the shared flag open (its menu's press sets it).
         OPEN.store(false, Relaxed);
-        *MENU.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        // (a menu of the test's own: the user's menu.ini may say other buttons)
+        *MENU.lock().unwrap_or_else(|e| e.into_inner()) = Some(menu(false, Page::Main, ""));
+        set_opener(&Opener { key: HOME, holds: 0, pad: COMBO });
         let t = Instant::now();
         let at = |ms| t + Duration::from_millis(ms);
         assert_eq!(pad(RB, at(0)), 0, "R1 alone reaches the game");
-        assert_eq!(pad(RB | LEFT, at(10)) & (RB | LEFT), RB | LEFT, "the combo opens it");
+        assert_eq!(pad(RB | LEFT, at(5)), 0, "R1 + Left is another mod's");
+        pad(RB, at(8));
+        assert_eq!(pad(RB | RIGHT, at(10)) & (RB | RIGHT), RB | RIGHT, "the combo opens it");
         assert!(is_open());
-        // Left still held: no change before it is let go, even past the repeat.
-        assert_eq!(pad(RB | LEFT, at(900)) & UP, UP, "the D-pad is hidden while open");
+        // Right still held: no change before it is let go, even past the repeat.
+        assert_eq!(pad(RB | RIGHT, at(900)) & UP, UP, "the D-pad is hidden while open");
         assert_eq!(with_menu(|m| m.sel), 0);
         pad(0, at(950));
         pad(DOWN, at(1000));
@@ -995,6 +1191,38 @@ mod tests {
         assert_eq!(pad(0, at(1200)), 0);
         assert_eq!(pad(UP, at(1250)), 0, "closed: the D-pad is the game's");
         assert!(hides_key(0x24) && !hides_key(0x26));
+        // Other buttons, then none.
+        set_opener(&Opener { key: 0x75, holds: 0, pad: 0x3000 });
+        assert!(!hides_key(0x24) && hides_key(0x75));
+        assert_eq!(pad(RB | RIGHT, at(2000)), 0);
+        assert_eq!(pad(0x3000, at(2100)) & 0x3000, 0x3000);
+        assert!(is_open());
+        pad(0, at(2200));
+        pad(0x3000, at(3000));
+        assert!(!is_open());
+        set_opener(&Opener { key: HOME, holds: 0, pad: 0 });
+        pad(0, at(3100));
+        assert_eq!(pad(0xFFFF, at(4000)), 0, "no buttons chosen: nothing opens it");
+        assert!(!is_open());
+        set_opener(&Opener { key: HOME, holds: 0, pad: COMBO });
+    }
+
+    #[test]
+    fn what_opens_the_menu_is_read_from_menu_ini() {
+        let read = |t: &str| {
+            let o = Opener::read(&Ini { name: "menu.ini", lines: t.lines().map(str::to_owned).collect() });
+            (o.key_text(), o.pad_text())
+        };
+        let is = |t: &str, k: &str, p: &str| assert_eq!(read(t), (k.to_string(), p.to_string()), "{t}");
+        is("", "24", "rb+right");
+        is("openkey=75\nopenpad=l3+r3", "75", "l3+r3");
+        is("openkey=Ctrl+Shift+4D\nopenpad=LB+Up", "ctrl+shift+4d", "lb+up");
+        is("openkey=off", "off", "rb+right");
+        is("openpad=off", "24", "off");
+        is("openkey=off\nopenpad=off", "24", "off");
+        // the keys that work the menu, one button alone, and nonsense: the usual ones
+        is("openkey=26\nopenpad=rb", "24", "rb+right");
+        is("openkey=zz\nopenpad=foo+rb", "24", "rb+right");
     }
 
     #[test]

@@ -15,7 +15,6 @@ namespace Czft
     class Solid
     {
         public Color Colour; public double[] P, N; public int[] T;
-        public bool Off;                    // not drawn: a piece of the game car the user took out
         public float[] UV;                  // u v a vertex (v down), or null
         public int Tex = -1;                // the picture it draws with (tex\<number>.pic of the work folder), or -1
         public byte Kind;                   // 0 plain, 1 paint, 2 glass, 3 lamp, 4 a picture with holes
@@ -89,23 +88,17 @@ namespace Czft
         public List<Solid> Solids = new List<Solid>();
         // The collision shape (Collide.cs) and how it shows: 0 not, 1 over the body, 2 alone.
         public List<Solid> Hit = new List<Solid>(); public int HitMode;
-        // The groups (Bay.Group) of the first solids, which are what stays of the game car, and the hiding of those
-        // the user took out.
-        public List<string> Kept = new List<string>();
-        // The new body's solids start at ModelFrom; NoModel leaves them out, to see what stays of the game car.
-        public int ModelFrom = int.MaxValue; public bool NoModel;
+        // How many of the first solids are the game car's own (its engine); the new body's start at ModelFrom.
+        public int Kept, ModelFrom = int.MaxValue;
         // The model's pieces by number: the panel each moves with, the panel being shown, the lamp each is, and the
         // lamps switched on in the picture.
-        public string[] Tags, LampKind; public bool[] Cover; public string Show; public HashSet<string> Lit;
+        public string[] Tags, LampKind; public bool[] Cover; public string Show; public HashSet<string> Lit; public HashSet<int> Marks;      // (the pieces a note of the check is about: red, the rest dimmed)
         static readonly Dictionary<string, Color> LampGlow = new Dictionary<string, Color> {
             { "head", Color.FromArgb(255, 246, 220) }, { "stop", Color.FromArgb(255, 36, 28) }, { "rev", Color.FromArgb(240, 244, 255) }, { "ind", Color.FromArgb(255, 168, 24) } };
         // The whole game car as it is, and Whole: the picture shows it in place of the new body and of what stays.
         public List<Solid> Stock = new List<Solid>(); public bool Whole;
-        bool Shown(int k) { return Whole && Stock.Count > 0 ? k >= Kept.Count && k < ModelFrom : !(NoModel && k >= ModelFrom); }
-        // Edit: the pieces the user took out still show, red and see-through, so a click brings them back.
-        public bool Edit;
+        bool Shown(int k) { return !Whole || Stock.Count == 0 || (k >= Kept && k < ModelFrom); }
         public Shot Last;                       // the camera of the last picture: to find what a click is on
-        static readonly Color Gone = Color.FromArgb(120, 235, 70, 70);
 
         // The box of the collision shape's body (the green pieces), or false without one.
         public bool HitBox(out double[] lo, out double[] hi)
@@ -122,18 +115,15 @@ namespace Czft
             return any;
         }
 
-        // The piece of the game car under a point of the last picture (its number among the solids), or -1: nothing
-        // there, or the new body is in front of it.
+        // What is under a point of the last picture: its number among the solids, or -1.
         public int Pick(double px, double py)
         {
             if (Last == null || HitMode == 2 || (Whole && Stock.Count > 0)) return -1;
             double[] o, d; Last.Ray(px, py, out o, out d);
             double best = double.MaxValue; int hit = -1;
-            for (int k = 0; k < Solids.Count && !(NoModel && k >= ModelFrom); k++)
+            for (int k = 0; k < Solids.Count; k++)
             {
-                var s = Solids[k]; bool kept = k < Kept.Count;
-                if (s.Off && !(kept && Edit)) continue;
-                if (!kept && s.Colour.A < 255) continue;            // glass does not hide what is behind it
+                var s = Solids[k];
                 double[] P = s.P; int[] T = s.T;
                 for (int t = 0; t + 2 < T.Length; t += 3)
                 {
@@ -150,14 +140,10 @@ namespace Czft
                     double v = f * (d[0] * qx + d[1] * qy + d[2] * qz);
                     if (v < 0 || u + v > 1) continue;
                     double dist = f * (e2x * qx + e2y * qy + e2z * qz);
-                    if (dist > 0.01 && dist < best) { best = dist; hit = kept ? k : -1; }
+                    if (dist > 0.01 && dist < best) { best = dist; hit = k; }
                 }
             }
             return hit;
-        }
-        public void Hide(HashSet<string> dropped)
-        {
-            for (int k = 0; k < Kept.Count && k < Solids.Count; k++) Solids[k].Off = dropped.Contains(Kept[k]);
         }
         // The game car's engine room (Bay.cs): the first solids are what stays of the game car, kept here as they
         // stand in the game car, and set again with every change of the user's.
@@ -239,6 +225,12 @@ namespace Czft
         {
             int own = k - ModelFrom;
             if (own >= 0 && Show != null && Tags != null && own < Tags.Length && Tags[own] == Show) { shot.Draw(s.P, s.N, s.T, Color.FromArgb(70, 225, 130)); return; }
+            if (own >= 0 && Marks != null)
+            {
+                if (Marks.Contains(own)) { shot.Glow = true; shot.Draw(s.P, s.N, s.T, Color.FromArgb(240, 64, 64)); shot.Glow = false; return; }
+                shot.Dim = 0.35; try { Put2(shot, k, s, colour); } finally { shot.Dim = 1; }
+                return;
+            }
             if (own >= 0 && Lit != null && Lit.Count > 0)
             {
                 string lk = LampKind != null && own < LampKind.Length ? LampKind[own] : null;
@@ -254,7 +246,7 @@ namespace Czft
 
         void Put2(Shot shot, int k, Solid s, Color colour)
         {
-            if (k < ModelFrom || Plain || s.Colour.R == 240 && s.Colour.G == 70) { shot.Draw(s.P, s.N, s.T, colour); return; }
+            if (k < ModelFrom || Plain) { shot.Draw(s.P, s.N, s.T, colour); return; }
             Skin skin = null;
             if (s.UV != null && s.Tex >= 0) Skins.TryGetValue(s.Tex, out skin);
             if (s.Kind == Solid.Paint)
@@ -312,15 +304,14 @@ namespace Czft
             }
             // what is see-through (a colour with alpha: the glass) goes on last, so the cabin shows behind it and the
             // outlines are those of the solid pieces
-            if (HitMode != 2) for (int k = 0; k < Solids.Count; k++) { var s = Solids[k]; if (Shown(k) && s.Colour.A == 255 && !s.Off) Put(shot, k, s, k < Kept.Count && NoModel ? Color.FromArgb(150, 156, 172) : s.Colour); }
+            if (HitMode != 2) for (int k = 0; k < Solids.Count; k++) { var s = Solids[k]; if (Shown(k) && s.Colour.A == 255) Put(shot, k, s, s.Colour); }
             if (HitMode != 2 && Whole) foreach (var s in Stock) if (s.Colour.A == 255) shot.Draw(s.P, s.N, s.T, s.Colour);
             if (HitMode == 2) foreach (var s in Hit) if (s.Colour.A > 100) shot.Draw(s.P, s.N, s.T, Color.FromArgb(255, s.Colour));
             if (HitMode != 2) DrawPlates(shot);
             shot.Outline();
             shot.Floor(Ground, Lo, Hi);
-            if (HitMode != 2) for (int k = 0; k < Solids.Count; k++) { var s = Solids[k]; if (Shown(k) && s.Colour.A < 255 && !s.Off) Put(shot, k, s, s.Colour); }
+            if (HitMode != 2) for (int k = 0; k < Solids.Count; k++) { var s = Solids[k]; if (Shown(k) && s.Colour.A < 255) Put(shot, k, s, s.Colour); }
             if (HitMode != 2 && Whole) foreach (var s in Stock) if (s.Colour.A < 255) shot.Draw(s.P, s.N, s.T, s.Colour);
-            if (Edit && HitMode != 2 && !(Whole && Stock.Count > 0)) for (int k = 0; k < Kept.Count && k < Solids.Count; k++) { var s = Solids[k]; if (s.Off) shot.Draw(s.P, s.N, s.T, Gone); }
             if (HitMode == 1) foreach (var s in Hit) shot.Draw(s.P, s.N, s.T, s.Colour);
             Last = shot;
             if (lines != null && BoxLo != null)

@@ -12,6 +12,7 @@ namespace Czft
     class Note
     {
         public string Level, Tag, Text; public double Cost;
+        public int[] Of; public string[] Fixes; public double[] Look;      // SelfCheck.cs: the pieces it is about, what one press can do, where to look from
     }
 
     // A model's measures in metres, with its front known: what the judgement needs of it.

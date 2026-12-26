@@ -41,7 +41,7 @@
 
 ### البرنامج
 
-- **الرئيسية**: تثبيت المود وتحديثه وحذفه، ومجلد اللانشر، والسجل.
+- **الرئيسية**: تثبيت المود وتحديثه وحذفه، ومجلد اللانشر، و**سوّ تقرير**: ملف نصي صغير فيه السجلات وحال سياراتك، بدون اسمك، ترسله أنت لمن يساعدك. البرنامج ما يرسل شي لحاله.
 - **المميزات**: معاينة لمنيو المود مثل ما يطلع في اللعبة. حرّك الماوس على الصفوف واقرا شرح كل خيار، واضغط عليه تجربه. معاينة بس، ما تغيّر شي في لعبتك.
 - **العداد**: شكل عداد القير (عدادين، دائري، رقمي، رياضي، بسيط) ولونه (6 ألوان) وحجمه ووضوحه، وتسحبه لأي مكان في الشاشة.
   التغيير ينحفظ على طول، وإذا اللعبة شغالة يتغير فيها خلال ثانية.
@@ -56,6 +56,8 @@
   - **المعرض**: سيارات مجرّبة بصورها وملاحظاتها من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom). تختار السيارة،
     ينزل موديلها هي بس، وينفتح في قسم التركيب بإعداداته. المعرض فيه الموديل وإعداداته فقط، والبرنامج يبني السيارة على لعبتك.
 - **التحديثات**: وش تغيّر في كل نسخة.
+- **الإعدادات**: مجلد اللانشر، ومجلد ملفات اللعبة، وخيار التركيب المتقدم.
+- **دليل المصمم**: شرح لمصممين السيارات في Blender وغيره: الأسماء والمقاسات والأنوار والأبواب والداخلية، ملفات PDF تتحمّل من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom/tree/main/guide).
 
 التلبيسات والملصقات تبان في اللعبة بعد ما تشغّلها من جديد.
 
@@ -74,7 +76,7 @@
 الباقي اختياري تحت **«تعديلات إضافية»**: المقاس والاتجاه، مكان لوحة الأرقام، التصادم، قطع سيارة اللعبة، أجزاء الموتر،
 الأنوار، والفحص.
 
-**في اللعبة:** افتح منيو المود (R1 + ← أو Home) وأول صف فيه **«سياراتي المركّبة»**: اختر السيارة وتطلع وأنت راكبها.
+**في اللعبة:** افتح منيو المود (R1 + → أو Home، وتغيّرها من صفحة المميزات) وأول صف فيه **«سياراتي المركّبة»**: اختر السيارة وتطلع وأنت راكبها.
 
 **وش يسوي من نفسه:** يلقى عجلات الموتر ويشيلها (اللعبة تركّب عجلاتها)، يعرف وحدة القياس والاتجاه، يخلي الموتر على مقاسه
 الحقيقي وينقل عجلات سيارة اللعبة لمكانها فيه، يوزع القطع (صبغ يتلون من الكراج، بلاستيك، زجاج، أنوار، داخلية)، يخلي
@@ -86,7 +88,7 @@
   وحدة من تلبيسات اللعبة (فيه 24 مكان).
 - الأنوار، ونزول زجاج الأبواب، وتعديلات الكراج على السيارات المركّبة لسا تتحسن وما تضبط على كل موتر.
 - الدراجات مو من ضمنها.
-- للمتقدمين: فيه خيار في إعدادات التركيب (الترس) يكتب السيارة داخل ملف اللعبة نفسه مع حفظ نسخة لترجيعه. فيه احتمال يخرب
+- للمتقدمين: فيه خيار في صفحة «الإعدادات» يكتب السيارة داخل ملف اللعبة نفسه مع حفظ نسخة لترجيعه. فيه احتمال يخرب
   ملف اللعبة، فخل عندك نسخة من ملفات اللعبة قبل ما تستخدمه.
 - ملفات الشغل والإعدادات في مجلد `data` جنب البرنامج. إذا صار خطأ، التفاصيل في `data\last-run.log`.
 
@@ -98,13 +100,13 @@
 | B | دائرة | قير لفوق |
 | X | مربع | قير لتحت |
 | LB | L1 | الكلتش |
-| RB + ← | R1 + ← | المنيو داخل اللعبة (أو Home في الكيبورد) |
+| RB + → | R1 + → | المنيو داخل اللعبة (أو Home في الكيبورد)، وتختار غيرها من صفحة المميزات في البرنامج |
 
 يشتغل مع يد إكس بوكس، ومع يد DualSense و DualShock 4 (سلك أو بلوتوث)، ومع أي يد يقراها اللانشر عن طريق SDL.
 
 ### المنيو داخل اللعبة
 
-R1 + ← أو Home. كل خيارات المود فيه:
+R1 + → أو Home، وتختار أزرار ثانية من صفحة المميزات في البرنامج. كل خيارات المود فيه:
 
 - **السيارات**: سياراتي المركّبة.
 - **القيادة**: نوع الدفع، القير العادي، التبديل السريع، التحكم بالجر (TC)، لانش كنترول، مساعد التفحيط للخلف.
@@ -119,7 +121,7 @@ R1 + ← أو Home. كل خيارات المود فيه:
 - **عداد القير**: عداد فوق اللعبة وأنت سايق، فيه القير والسرعة (الحقيقية من فيزياء اللعبة) والـ rpm والبنزين ونوع الدفع، ويشتغل
   مع ملء الشاشة. شكله ولونه وحجمه ووضوحه ومكانه ووحدة السرعة تغيّرها من صفحة العداد في المنيو أو في البرنامج. يطلع وأنت راكب سيارة ويختفي لما تنزل أو توقف اللعبة (للحين
   ممكن يرمش أحياناً أو يتأخر في الاختفاء، وبنصلحه في تحديث جاي).
-- **المنيو داخل اللعبة** (R1 + ← أو Home): كل خيار له أيقونة وتحت الخيارات سطر يشرح الخيار اللي أنت عليه. فيه نوع الدفع، وتشغيل
+- **المنيو داخل اللعبة** (R1 + → أو Home): كل خيار له أيقونة وتحت الخيارات سطر يشرح الخيار اللي أنت عليه. فيه نوع الدفع، وتشغيل
   القير العادي وإطفاؤه، وزر "العداد ولوحة الأداء" يفتح صفحة العداد ومعها إعدادات لوحة الأداء، وزر "إعدادات المنيو" فيه
   مكان المنيو (يسار، بالنص، يمين) وحجمه، واللغة (عربي أو إنجليزي) آخر خيار في الصفحة الرئيسية (✕ أو Enter يدخل، ○ أو Esc يرجع). وهو مفتوح، أزراره ما توصل للعبة (ما يطلع الجوال).
 - **التحكم بالجر (TC)** (من المنيو: خفيف، متوسط، قوي): إذا العجلات اللي تدفع زحلقت، يخفف ضغطة RT لين تمسك. لمبة
@@ -255,7 +257,7 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
 
 ### The app
 
-- **Home**: install, update and remove the mod; the runner's folder; the log.
+- **Home**: install, update and remove the mod; the runner's folder; and **Report**: one small text file with the logs and the state of your cars, without your name, for you to send to whoever helps. The app sends nothing by itself.
 - **Features**: a preview of the mod's menu as it shows in the game. Move the mouse over the rows to read each option's
   note and click one to try it. A preview only: nothing changes in your game.
 - **Gauge**: the gear gauge's style (dual, round, digital, sport, minimal), colour (6), size and opacity, dragged to any
@@ -274,6 +276,8 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
     Pick a car: only its model is downloaded, and it opens in Install with its settings. The showroom holds the model and
     its settings only; the program builds the car on your own game.
 - **Updates**: what changed in each version.
+- **Settings**: the runner's folder, the game's files, and the advanced way of installing.
+- **Designers**: guides for people who draw cars in Blender and other 3D programs (names, sizes, lamps, doors, cabin), PDF files downloaded from the [CarsVIMod showroom](https://github.com/Lqpv/CarsVIMod-Showroom/tree/main/guide).
 
 Liveries and stickers show in the game after it is started again.
 
@@ -292,7 +296,7 @@ Liveries and stickers show in the game after it is started again.
 The rest is optional under **"More adjustments"**: size and direction, the number plate's place, collision, the game
 car's parts, the model's parts, lights, and the check.
 
-**In the game:** open the mod's menu (R1 + Left, or Home); its first row is **"My installed cars"**: pick one and it
+**In the game:** open the mod's menu (R1 + Right, or Home; change them on the app's Features page); its first row is **"My installed cars"**: pick one and it
 appears with you in the driver's seat.
 
 **What it does by itself:** finds the model's wheels and leaves them out (the game fits its own), works out the unit and
@@ -307,7 +311,7 @@ ties the body to the crash cage so it dents as the game's cars do.
 - Lights, door windows winding down and garage tuning on installed cars are still being improved and do not come out
   right on every model.
 - No bikes.
-- For advanced users: an option in the install settings (the gear button) writes the car inside the game's own file,
+- For advanced users: an option on the Settings page writes the car inside the game's own file,
   with a backup to restore it. It can break the game file, so keep a copy of the game files before using it.
 - Working files and settings are in the `data` folder beside the app. When something fails, the details are in
   `data\last-run.log`.
@@ -320,14 +324,14 @@ ties the body to the crash cage so it dents as the game's cars do.
 | B | Circle | Gear up |
 | X | Square | Gear down |
 | LB | L1 | Clutch |
-| RB + ← | R1 + ← | The in-game menu (or Home on the keyboard) |
+| RB + → | R1 + → | The in-game menu (or Home on the keyboard); pick others on the app's Features page |
 
 Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itself (USB or Bluetooth), and with any pad the runner reads through SDL.
 
 - **Gear gauge**: drawn over the game (full screen too) while you drive: gear, speed (the real one, from the game's physics), rpm, throttle
   and drive layout. Style, colours, size, opacity, place and speed unit are set on the menu's gauge page or the app's. It shows in a car and hides on foot or while the game is paused (it may
   still flicker now and then or hide late; a later update will fix that). `MANUAL6_OVERLAY=0` turns it off.
-- **In-game menu** (R1 + ← or Home): every row has an icon, and a line under the rows says what the selected one
+- **In-game menu** (R1 + → or Home): every row has an icon, and a line under the rows says what the selected one
   does. Drive layout, manual gearbox on / off, "Gauge and performance", which opens the gauge's page with the
   performance panel's settings, "Menu settings": the menu's place (left, centre, right) and size, and the language
   (Arabic or English) as the last row of the main page (A / ✕ or Enter opens, B / ○ or Escape goes back). While it is open its buttons do not reach the game

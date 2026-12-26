@@ -86,18 +86,31 @@ namespace Czft
             double y = front ? lamp.Hi[1] : lamp.Lo[1];
             if (plan.Pieces == null) return y;
             double face = y;
+            // (a cover or a frame, a hand's width at most: a spare wheel on the boot reached into a tail lamp's width and
+            // that lamp's light started a quarter of a metre behind the car, on one side only)
             foreach (Piece q in plan.Pieces)
+            {
+                if (q.Role == "wheel" || q.Role == "drop") continue;
                 for (int i = 0; i < q.Verts; i++)
                 {
                     double px = q.P[i * 3], py = q.P[i * 3 + 1], pz = q.P[i * 3 + 2];
                     if (px < lamp.Lo[0] - 0.03 || px > lamp.Hi[0] + 0.03 || pz < lamp.Lo[2] - 0.03 || pz > lamp.Hi[2] + 0.03) continue;
-                    if (front ? (py > y && py < face + 0.3) : (py < y && py > face - 0.3)) y = py;
+                    if (front ? (py > y && py < face + 0.12) : (py < y && py > face - 0.12)) y = py;
                 }
+            }
             return y;
         }
         public static LightPlan Plan;
         public const uint LightRow = 0x689f5ca3;
         const uint Reversing = 0x179ee099;
+
+        /// <summary>the kind of lamp a row of light belongs to by the name of the bone it stands at, running lights and markers too</summary>
+        static string RowKind(string bone)
+        {
+            string kind = Kind(bone); if (kind != null) return kind;
+            if (bone.StartsWith("drlight")) return bone.Contains("r") && System.Text.RegularExpressions.Regex.IsMatch(bone, "_[lrm]r[0-9]?$") ? "stop" : "head";
+            return bone.StartsWith("marker") ? "ind" : null;
+        }
 
         static Box3 ModelLamp(Dictionary<string, Box3> model, string kind, string word, char side, bool front)
         {
@@ -143,7 +156,11 @@ namespace Czft
                     if (dist < near) { near = dist; bone = kv.Key; }
                 }
                 if (bone == null) continue;
-                Box3 lamp = ModelLamp(plan.Model, Kind(bone), Word(bone), Side(x), y > 0);
+                string rowKind = RowKind(bone); Box3 lamp = ModelLamp(plan.Model, rowKind, Word(bone), Side(x), y > 0);
+                // (a lamp the model has not got shines from its head or tail lamp, not from where the game car's stood; so does
+                // a reversing lamp that lights the bed of a pickup from the cab)
+                Box3 main = ModelLamp(plan.Model, y > 0 ? "head" : "stop", y > 0 ? "headlight" : "taillight", Side(x), y > 0);
+                if (Side(x) != 'm' && main != null && (lamp == null || (rowKind == "rev" && y < 0 && lamp.Lo[1] > main.Hi[1] + 0.6))) lamp = main;
                 if (lamp == null) continue;
                 double nx = (lamp.Lo[0] + lamp.Hi[0]) / 2, ny = y > 0 ? Outside(plan, lamp, true) + 0.02 : Outside(plan, lamp, false) - 0.02, nz = (lamp.Lo[2] + lamp.Hi[2]) / 2;
                 Zft.PutF(d, at, nx); Zft.PutF(d, at + 4, ny); Zft.PutF(d, at + 8, nz); Zft.PutF(d, at + 12, nx);

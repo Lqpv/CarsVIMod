@@ -9,7 +9,7 @@ for %%I in ("%CSC%") do set NET=%%~dpI
 set NET=%NET:~0,-1%
 "%CSC%" /nologo /target:winexe /optimize+ /codepage:65001 /out:"%~dp0CarsVIMod.exe" /win32icon:"%~dp0CarsVIMod.ico" /main:CarsVI.Program /resource:"%~dp0shifter.png",shifter.png ^
   /resource:"%~dp0fonts\IBMPlexSansArabic-Regular.ttf",IBMPlexSansArabic-Regular.ttf /resource:"%~dp0fonts\IBMPlexSansArabic-SemiBold.ttf",IBMPlexSansArabic-SemiBold.ttf /resource:"%~dp0fonts\IBMPlexSansArabic-Bold.ttf",IBMPlexSansArabic-Bold.ttf ^
-  /resource:"%~dp0cars.json",cars.json ^
+  /resource:"%~dp0cars.json",cars.json /resource:"%~dp0czft\scratchvocab.bin",scratchvocab.bin ^
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll ^
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.VisualBasic.dll ^
   /r:"%NET%\WPF\PresentationCore.dll" /r:"%NET%\WPF\PresentationFramework.dll" /r:"%NET%\WPF\WindowsBase.dll" /r:"%NET%\WPF\WindowsFormsIntegration.dll" /r:System.Xaml.dll ^
