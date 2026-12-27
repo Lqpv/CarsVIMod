@@ -30,6 +30,13 @@ namespace Czft
         double[] scale;      // picture widths a metre, a triangle
         Dictionary<long, List<int>> grid = new Dictionary<long, List<int>>();
         public int Count { get { return scale.Length; } }
+        /// <summary>a triangle: its corners (9), their places on the picture (6), the way it looks (3) and its panel's paint number</summary>
+        /// (slot: 30 the liveries' places, 29 or 31 those of the wraps; not a number where the part has none)
+        public void Triangle(int k, int slot, double[] corners, double[] places, double[] normal, out int number)
+        {
+            Array.Copy(p, k * 9, corners, 0, 9); Array.Copy(slot == Slot ? uv : more[Array.IndexOf(Sets, slot)], k * 6, places, 0, 6); Array.Copy(nrm, k * 3, normal, 0, 3);
+            number = double.IsNaN(look[k * 6]) ? 0 : (int)((uint)look[k * 6] >> 24);
+        }
 
         static long Key(int x, int y, int z) { return (long)(uint)(x + 4096) | ((long)(uint)(y + 4096) << 16) | ((long)(uint)(z + 4096) << 32); }
         static int C(double v) { return (int)Math.Floor(v / Cell); }

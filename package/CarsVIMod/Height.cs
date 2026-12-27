@@ -8,7 +8,8 @@
 // The "Wheel Position" row's two entries (end 3 and 4) get two squares: how far each axle is moved
 // forward (more) or back. So do the "Camber" row's (end 5 and 6; `camber_front=`, `camber_rear=` and their
 // `set_` twins, tenths of a degree, less than nothing leans the tops in) and the "Wheel Spacing" row's
-// (end 7 and 8; `space_front=`, `space_rear=`, centimetres out).
+// (end 7 and 8; `space_front=`, `space_rear=`, centimetres out), and the "Tire Size" row's (end 9 and 10;
+// `size_front=`, `size_rear=`, centimetres on the tyre's radius).
 // Copyright (c) 2026 Lqpv, see LICENSE.
 
 using System;
@@ -27,6 +28,7 @@ namespace Manual6
         public bool Shown, Car;
         public int Front, Rear, End, SetFront, SetRear, AxleFront, AxleRear, SetAxleFront, SetAxleRear;
         public int CamberFront, CamberRear, SetCamberFront, SetCamberRear, SpaceFront, SpaceRear, SetSpaceFront, SetSpaceRear;
+        public int SizeFront, SizeRear, SetSizeFront, SetSizeRear;
 
         // The file's line: `key=value` words; what is missing or unreadable stays 0.
         public static HeightState Parse(string line)
@@ -58,6 +60,10 @@ namespace Manual6
                     case "space_rear": s.SpaceRear = v; break;
                     case "set_space_front": s.SetSpaceFront = v; break;
                     case "set_space_rear": s.SetSpaceRear = v; break;
+                    case "size_front": s.SizeFront = v; break;
+                    case "size_rear": s.SizeRear = v; break;
+                    case "set_size_front": s.SetSizeFront = v; break;
+                    case "set_size_rear": s.SetSizeRear = v; break;
                 }
             }
             return s;
@@ -94,7 +100,7 @@ namespace Manual6
         // and the name under it.
         const float Side = 110, Gap = 10, StripLeft = 33, StripTop = 708, Pad = 6, Bar = 16, Hint = 190;
         // The lowest and the highest a car is set, centimetres (as manual6.dll keeps them).
-        const int Lowest = -25, Highest = 25, AxleMost = 50, CamberMost = 150, SpaceMost = 30;
+        const int Lowest = -25, Highest = 25, AxleMost = 50, CamberMost = 150, SpaceMost = 30, SizeLeast = -10, SizeMost = 20;
 
         readonly string file;
         readonly Rectangle screen;
@@ -200,15 +206,15 @@ namespace Manual6
                 g.ScaleTransform(k, k);
                 g.TranslateTransform(Pad, Pad);
                 var white = Color.FromArgb(255, 255, 255, 255);
-                // The heights' three entries (kind 0), or the two of the wheel position (1), the camber (2) or
-                // the wheel spacing (3).
-                int kind = state.End >= 7 ? 3 : state.End >= 5 ? 2 : state.End >= 3 ? 1 : 0;
+                // The heights' three entries (kind 0), or the two of the wheel position (1), the camber (2),
+                // the wheel spacing (3) or the tyre size (4).
+                int kind = state.End >= 9 ? 4 : state.End >= 7 ? 3 : state.End >= 5 ? 2 : state.End >= 3 ? 1 : 0;
                 int count = kind == 0 ? 3 : 2, shown = kind == 0 ? state.End : state.End - (1 + 2 * kind);
-                int front = new[] { state.Front, state.AxleFront, state.CamberFront, state.SpaceFront }[kind];
-                int rear = new[] { state.Rear, state.AxleRear, state.CamberRear, state.SpaceRear }[kind];
-                int setFront = new[] { state.SetFront, state.SetAxleFront, state.SetCamberFront, state.SetSpaceFront }[kind];
-                int setRear = new[] { state.SetRear, state.SetAxleRear, state.SetCamberRear, state.SetSpaceRear }[kind];
-                int high = new[] { Highest, AxleMost, CamberMost, SpaceMost }[kind], low = kind == 0 ? Lowest : -high;
+                int front = new[] { state.Front, state.AxleFront, state.CamberFront, state.SpaceFront, state.SizeFront }[kind];
+                int rear = new[] { state.Rear, state.AxleRear, state.CamberRear, state.SpaceRear, state.SizeRear }[kind];
+                int setFront = new[] { state.SetFront, state.SetAxleFront, state.SetCamberFront, state.SetSpaceFront, state.SetSizeFront }[kind];
+                int setRear = new[] { state.SetRear, state.SetAxleRear, state.SetCamberRear, state.SetSpaceRear, state.SetSizeRear }[kind];
+                int high = new[] { Highest, AxleMost, CamberMost, SpaceMost, SizeMost }[kind], low = kind == 0 ? Lowest : kind == 4 ? SizeLeast : -high;
                 string unit = kind == 2 ? "DEG" : "CM";
                 Func<int, string> figure = v => kind == 2 ? HeightState.Deg(v) : HeightState.Cm(v);
                 // A figure shown but not set yet.

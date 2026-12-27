@@ -47,19 +47,17 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.5.1", UpdatesDate = "2026-12-27";
+        public const string UpdatesVersion = "1.6.0", UpdatesDate = "2026-12-27";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "يدين السواق", "تمسك دركسون السيارة اللي تضيفها نفسه، بمكانه وميلانه وحجمه، بدل ما تمسك الهوا." },
-                new[] { "أنوار LED", "سيارتك تاخذ إضاءة LED من اللعبة إذا المصمم كتب .led بعد اسم اللمبة." },
-                new[] { "أنوار النهار", "شريط النهار صار لمبة لحالها، بالاسمين drlight_lf و drlight_rf." },
-                new[] { "الفرامل", "لمبات الرفرف ولمبات باب الشنطة تولّع كلها مع بعض لما تدعس فرامل." } } },
+                new[] { "حجم التاير", "خانة جديدة في قسم العجلات بالقراج: تكبّر التاير أو تصغّره والجنط على مقاسه، الأمامي والخلفي." },
+                new[] { "الأغلفة والطلاءات", "الأغلفة المختارة والطلاءات القابلة للتخصيص تركب صح على السيارات اللي تضيفها." },
+                new[] { "الرخصة", "ممنوع البيع والتجارة بالمود أو كوده، إلا بخطاب رسمي PDF موقّع من المطور Lqpv." } } },
             { "en", new[] {
-                new[] { "Driver's hands", "Hold the added car's own steering wheel, at its place, lean and size, instead of the air." },
-                new[] { "LED lamps", "Your car gets the game's LED light when the designer writes .led after a lamp's name." },
-                new[] { "Daytime lamps", "The daytime strip is a lamp of its own, named drlight_lf and drlight_rf." },
-                new[] { "Brakes", "The lamps on the body and those on the boot lid all light together when you brake." } } },
+                new[] { "Tyre size", "A new row in the garage's Wheels tab makes the tyre bigger or smaller, front and rear; the rim stays." },
+                new[] { "Wraps and liveries", "The curated wraps and customizable liveries now sit right on the cars you add." },
+                new[] { "Licence", "No selling or commercial use of the mod or its code without a PDF letter signed by its developer, Lqpv." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -250,7 +248,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.5.1";
+        public const string AppVersion = "1.6.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -1421,7 +1419,7 @@ namespace ManualVI
         // The mod's menu as it shows in the game, answering the mouse: a row under the pointer is the chosen one, a
         // click does what the row does in the game (on a copy of the settings: nothing in the game changes).
         static readonly string[] MenuRows = { "cars", "drive", "manual", "quickshift", "tc", "launch", "slideaid", "garage", "garagepage", "gauge", "menu", "menulang" };
-        static readonly string[] MenuGarage = { "kits", "free", "anycar", "height", "wheelpos" };
+        static readonly string[] MenuGarage = { "kits", "free", "anycar", "height", "wheelpos", "tyresize" };
         static readonly string[] MenuGauge = { "show", "style", "theme", "size", "opacity", "units", "perfshow", "perfpower", "perfreset", "place", "gaugex", "gaugey" };
         static readonly string[] MenuOwn = { "menusize", "menuplace", "menux", "menuy", "garagear" };
         static readonly string[] MenuCars = { "car0", "car1", "car2" };
@@ -1440,7 +1438,7 @@ namespace ManualVI
             if (menuState == null)
             {
                 menuState = new Dictionary<string, string>();
-                foreach (string kv in "drive=0,car=AWD,manual=1,quickshift=1,tc=0,launch=0,slide=1,kits=1,free=1,anycar=1,height=1,wheelpos=1,place=br,menuplace=right,menusize=100,menudx=0,menudy=0,garage=1,garagear=1,carscount=3,carsready=1".Split(','))
+                foreach (string kv in "drive=0,car=AWD,manual=1,quickshift=1,tc=0,launch=0,slide=1,kits=1,free=1,anycar=1,height=1,wheelpos=1,tyresize=1,place=br,menuplace=right,menusize=100,menudx=0,menudy=0,garage=1,garagear=1,carscount=3,carsready=1".Split(','))
                     menuState[kv.Split('=')[0]] = kv.Split('=')[1];
             }
             if (menuLang == null) menuLang = lang;
@@ -1490,7 +1488,7 @@ namespace ManualVI
                 case "perfshow": menuSet.Perf = !menuSet.Perf; break;
                 case "perfpower": menuSet.Power = !menuSet.Power; break;
                 case "menuplace": menuState["menuplace"] = Next(new[] { "left", "center", "right" }, get("menuplace")); break;
-                case "manual": case "quickshift": case "slideaid": case "kits": case "free": case "anycar": case "height": case "wheelpos": case "garagear":
+                case "manual": case "quickshift": case "slideaid": case "kits": case "free": case "anycar": case "height": case "wheelpos": case "tyresize": case "garagear":
                 {
                     string k = row == "slideaid" ? "slide" : row;
                     menuState[k] = get(k) == "1" ? "0" : "1";

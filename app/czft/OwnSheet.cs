@@ -1,5 +1,7 @@
-// OwnSheet.cs: where the user's livery and the window stickers lie on a car made from its own files.
-// The livery (vertex slot 30) is one square picture. Each painted triangle looks to one side of the car, and lies on
+// OwnSheet.cs: where the liveries and the window stickers lie on a car made from its own files.
+// The livery (vertex slot 30) is one square picture. The car lies on the sheet of the game car it is made from
+// (GameSheet.cs), so the garage's own liveries sit on it as they do on that car, and the livery editor reads the same
+// places from the car's file. Where that sheet cannot be told, the car has one of its own (cars made before 1.5.2 too): each painted triangle looks to one side of the car, and lies on
 // that side's view of the car: the front and the rear in the top row, then the right, the roof and the left, all at one
 // scale. The livery editor draws on the same views (CarModel.cs, CarPlan.Unfold), so what is drawn there is what the
 // game shows, on every painted face, with nothing carried from the game car's body.
@@ -15,8 +17,12 @@ namespace Czft
 {
     class OwnSheet
     {
-        /// <summary>the car made last has its livery on a sheet of its own (kept in its car.txt: sheet=1)</summary>
-        public static bool Made;
+        /// <summary>the car made last: 2 = it lies on its game car's sheet, 1 = on a sheet of its own, 0 = on none (car.txt: sheet=)</summary>
+        public static int Made;
+        /// <summary>the game car's sheet, and the model's measures; null: the car's own six views</summary>
+        public GameSheet Game; public GameSheet.Size Size;
+        /// <summary>the game car's plan for the picture wraps (slot 29); null: not told</summary>
+        public GameSheet Wraps; const int WrapSlot = 29, Mirror = 16;
         const int Top = 0, Bottom = 1, Left = 2, Right = 3, Front = 4, Rear = 5, None = 6;
         public const uint Blank = 13 | 8169 << 16;              // the blank corner, for what wears no livery
         const double Gap = 0.08;
@@ -49,6 +55,7 @@ namespace Czft
         uint At(int view, double x, double y, double z)
         {
             double u, v;
+            if (Game != null) { if (view == None) return Blank; Game.At(view & 15, view >= Mirror, Size, x, y, z, out u, out v); return Pack(u, v); }
             switch (view)
             {
                 case Top: u = xl + hi[1] - y; v = yTop + hi[0] - x; break;
@@ -110,8 +117,8 @@ namespace Czft
         }
 
         /// <summary>Lays a painted geometry on the sheet (slot 30, four bytes). worn: the vertices that wear the livery.
-        /// normals: which way each vertex's surface looks, out of the car. A vertex where two views meet is made twice.</summary>
-        public void Lay(Part q, bool[] worn, double[] normals)
+        /// numbers: each vertex's paint number (its panel). normals: which way each vertex's surface looks, out of the car. A vertex where two views meet is made twice.</summary>
+        public void Lay(Part q, bool[] worn, double[] normals, int[] numbers = null)
         {
             int nv = q.Count, nt = q.Tris.Length / 3; int[] T = q.Tris; double[] P = q.Points; if (!any || nt == 0) return;
             var view = new int[nt]; var norm = new double[nt * 3]; var spots = new Dictionary<Tuple<int, int, int>, int>(); var spot = new int[nv];
@@ -137,6 +144,7 @@ namespace Czft
             {
                 int a = T[t * 3], b = T[t * 3 + 1], c = T[t * 3 + 2], v = view[t]; double cx = (P[a * 3] + P[b * 3] + P[c * 3]) / 3, cy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3;
                 if (v == Bottom || v == Left && cx > midX + W * 0.15 || v == Right && cx < midX - W * 0.15 || v == Front && cy < midY || v == Rear && cy > midY) view[t] = None;
+                else if (Game != null) { int number = numbers == null ? 0 : numbers[a]; view[t] = Game.Of(v, number, norm[t * 3], norm[t * 3 + 2], cx - midX, W / 2); if (number >= 0x45 && number <= 0x48) view[t] |= Mirror; }
             }
             var first = new int[nv]; var twin = new Dictionary<long, int>(); var from = new List<int>(); var at = new List<uint>(); for (int i = 0; i < nv; i++) { first[i] = -1; at.Add(Blank); }
             var tris = (int[])T.Clone();
@@ -146,7 +154,7 @@ namespace Czft
                     int i = T[t * 3 + e], v = view[t], now;
                     if (first[i] == -1) { first[i] = v; at[i] = At(v, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); }
                     if (first[i] == v) continue;
-                    if (!twin.TryGetValue((long)i * 8 + v, out now)) { twin[(long)i * 8 + v] = now = nv + from.Count; from.Add(i); at.Add(At(v, P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); }
+                    if (!twin.TryGetValue((long)i * 32 + v, out now)) { twin[(long)i * 32 + v] = now = nv + from.Count; from.Add(i); at.Add(At(v, P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); }
                     tris[t * 3 + e] = now;
                 }
             if (from.Count > 0)
@@ -161,6 +169,13 @@ namespace Czft
                 q.Points = p; q.Count = nv + from.Count;
             }
             q.Tris = tris; Buffer.BlockCopy(at.ToArray(), 0, q.Raw[LiverySurface.Slot], 0, at.Count * 4);
+            // the picture wraps' plan, where a vertex wears one (the faces inside keep the even spread the dirt had)
+            if (Game == null || Wraps == null || !q.Slots.ContainsKey(WrapSlot) || q.Slots[WrapSlot].Size != 4) return;
+            for (int t = 0; t < nt; t++)
+            {
+                int side = view[t]; if (side == None || !Wraps.Has(side & 15)) continue;
+                for (int e = 0; e < 3; e++) { int i = tris[t * 3 + e]; double u, w; Wraps.At(side & 15, side >= Mirror, Size, q.Points[i * 3], q.Points[i * 3 + 1], q.Points[i * 3 + 2], out u, out w); BitConverter.GetBytes(Pack(u, w)).CopyTo(q.Raw[WrapSlot], i * 4); }
+            }
         }
     }
 

@@ -4,7 +4,8 @@
 //! ([`AXLE_CARRIERS`]: front, rear). How an axle is moved: see [`axles`]. Two more rows come with that one,
 //! made the same way: "Camber" (the wheels' tilt) and "Wheel Spacing" (how far out the wheels sit), each
 //! with a front and a rear entry; what they do to the car is in `camber.rs`. The tab is given its rows by a
-//! node of the game's with as many ([`THREE_ROWS`] to [`SIX_ROWS`]).
+//! node of the game's with as many ([`THREE_ROWS`] to [`SIX_ROWS`]). One more row, "Tire Size", is in the
+//! Wheels tab, before the rim styles (its rows and ours in a longer node's answer, [`ELEVEN_ROWS`]): see `tyres.rs`.
 //!
 //! The garage's rows are a tree of the game's data, read by its script through one native ([`TREE`]: menu,
 //! path of keys, 0 -> the node's children, each a key, a kind and flags). The script is given one more
@@ -92,29 +93,51 @@ const SPACE_ROW: u32 = 0x83aa_7def;
 pub(crate) const SPACE_CATEGORY: u32 = 0x8d64_8da9;
 pub(crate) const SPACE_CARRIERS: [u32; 2] = [0xc446_1c66, 0x7b8b_89a1];
 const SPACE_ITEMS: [u32; 2] = [0x0708_c65d, 0xe9c1_877e];
+/// The "Tire Size" row (`MENU_TIRE_SIZE`), in the Wheels tab, its category, and two more such wheel kits
+/// (front, rear) with their shop items. What it does to the car: `tyres.rs`. It has a switch of its own.
+const TYRE_ROW: u32 = 0x37aa_566f;
+pub(crate) const TYRE_CATEGORY: u32 = 0x3573_aed5;
+pub(crate) const TYRE_CARRIERS: [u32; 2] = [0xb5b2_c564, 0xb486_e4f6];
+const TYRE_ITEMS: [u32; 2] = [0xfd7d_b6d5, 0xe345_109f];
+/// The Wheels tab.
+const WHEELS_TAB: u32 = 0xa899_4901;
+/// The tab's rim style row: ours goes before it. (Every row of the tab is needed: the unshown one after the
+/// rim styles holds their sizes, and without it that row is gone.)
+const RIM_STYLE: u32 = 0x8b72_8e2f;
+/// Rows nobody sees, to fill the borrowed answer up: no name, no entries, no children.
+const FILL_ROWS: [u32; 2] = [0x37aa_5670, 0x37aa_5671];
+/// What a row with one list is, and its flags, as "Wheel Kits" is.
+const LIST_ROW: [u32; 2] = [0x5ab6_9bd4, 0x20];
 /// Every entry of the rows (0..3 the heights', 3..5 the wheel position's, 5..7 the camber's, 7..9 the
-/// spacing's), and their shop items.
-const ENTRIES: [u32; 9] = [
+/// spacing's, 9..11 the tyre size's), and their shop items.
+const ENTRIES: [u32; 11] = [
     CARRIERS[0], CARRIERS[1], CARRIERS[2], AXLE_CARRIERS[0], AXLE_CARRIERS[1],
     CAMBER_CARRIERS[0], CAMBER_CARRIERS[1], SPACE_CARRIERS[0], SPACE_CARRIERS[1],
+    TYRE_CARRIERS[0], TYRE_CARRIERS[1],
 ];
-const ENTRY_ITEMS: [u32; 9] = [
+const ENTRY_ITEMS: [u32; 11] = [
     CARRIER_ITEMS[0], CARRIER_ITEMS[1], CARRIER_ITEMS[2], AXLE_ITEMS[0], AXLE_ITEMS[1],
     CAMBER_ITEMS[0], CAMBER_ITEMS[1], SPACE_ITEMS[0], SPACE_ITEMS[1],
+    TYRE_ITEMS[0], TYRE_ITEMS[1],
 ];
-/// Our rows, each with its category, in the order the tab shows them.
+/// Our rows of the "Pro Builds" tab, each with its category, in the order the tab shows them.
 const ROWS: [(u32, u32); 4] = [(ROW, CATEGORY), (AXLE_ROW, AXLE_CATEGORY), (CAMBER_ROW, CAMBER_CATEGORY), (SPACE_ROW, SPACE_CATEGORY)];
 /// The category of a row of ours.
 fn category_of(row: u32) -> u32 {
-    ROWS.iter().find(|r| r.0 == row).map_or(CATEGORY, |r| r.1)
+    if row == TYRE_ROW { TYRE_CATEGORY } else { ROWS.iter().find(|r| r.0 == row).map_or(CATEGORY, |r| r.1) }
 }
 /// Whether a category is one of our rows'.
 pub(crate) fn is_category(category: u32) -> bool {
-    ROWS.iter().any(|r| r.1 == category)
+    category == TYRE_CATEGORY || ROWS.iter().any(|r| r.1 == category)
 }
-/// Whether a row of ours is on: the heights' by its own switch, the others by the wheel position's.
+/// Whether a row of ours is on: the heights' and the tyre size's by their own switches, the others by the
+/// wheel position's.
 fn row_on(row: u32) -> bool {
-    if row == ROW { HEIGHT_ON.load(Relaxed) } else { AXLES_ON.load(Relaxed) }
+    match row {
+        ROW => HEIGHT_ON.load(Relaxed),
+        TYRE_ROW => TYRES_ON.load(Relaxed),
+        _ => AXLES_ON.load(Relaxed),
+    }
 }
 /// The garage's menu for cars, its lobby, the "Pro Builds" tab and the "Wheel Kits" row; a node with three
 /// rows (the lobby, "Cosmetics", "Underglow"), whose answer is made the tab's.
@@ -128,21 +151,31 @@ const THREE_ROWS: [u32; 3] = [LOBBY, 0xe7ff_feee, 0xd37a_1f45];
 const FOUR_ROWS: [u32; 3] = [LOBBY, 0xbb56_efe1, 0x8f1b_641f];
 const FIVE_ROWS: [u32; 3] = [LOBBY, 0xa38d_597f, 0x000c_0b84];
 const SIX_ROWS: [u32; 3] = [LOBBY, 0xbb56_efe1, 0x17ea_1263];
-/// The two rows on (the mod's menu: `height=0` / `wheelpos=0` in menu.ini turn them off). Off, the row is
+/// The node with eleven rows (the interior's tab), for the Wheels tab's eight, ours and two that fill it up;
+/// and one with none.
+const ELEVEN_ROWS: [u32; 2] = [LOBBY, 0xa38d_597f];
+const NO_ROWS: [u32; 2] = [0xe7ff_feee, 0xdf39_0187];
+/// The rows on (the mod's menu: `height=0` / `wheelpos=0` / `tyresize=0` in menu.ini turn them off; the
+/// tyre size's also only with the game's code as known). Off, the row is
 /// not offered and the car is brought back to its own figures.
 static HEIGHT_ON: AtomicBool = AtomicBool::new(true);
 static AXLES_ON: AtomicBool = AtomicBool::new(true);
+static TYRES_ON: AtomicBool = AtomicBool::new(false);
+static TYRES_ASKED: AtomicBool = AtomicBool::new(true);
+static TYRES_KNOWN: AtomicBool = AtomicBool::new(false);
 
 /// From the menu.
-pub(crate) fn set_on(height: bool, axles: bool) {
+pub(crate) fn set_on(height: bool, axles: bool, tyres: bool) {
     HEIGHT_ON.store(height, Relaxed);
     AXLES_ON.store(axles, Relaxed);
+    TYRES_ASKED.store(tyres, Relaxed);
+    TYRES_ON.store(tyres && TYRES_KNOWN.load(Relaxed), Relaxed);
 }
 
 /// The entries the garage is given among the wheel kits (those of the rows on), or those of one of our
 /// categories.
 pub(crate) fn entries_for(asked: u32) -> Vec<u32> {
-    let lists: [(u32, &[u32]); 4] = [(ROW, &CARRIERS), (AXLE_ROW, &AXLE_CARRIERS), (CAMBER_ROW, &CAMBER_CARRIERS), (SPACE_ROW, &SPACE_CARRIERS)];
+    let lists: [(u32, &[u32]); 5] = [(ROW, &CARRIERS), (AXLE_ROW, &AXLE_CARRIERS), (CAMBER_ROW, &CAMBER_CARRIERS), (SPACE_ROW, &SPACE_CARRIERS), (TYRE_ROW, &TYRE_CARRIERS)];
     let mut out = Vec::new();
     for (row, list) in lists {
         if row_on(row) && (!is_category(asked) || asked == category_of(row)) {
@@ -173,6 +206,8 @@ const VIEWER: u32 = 0x4A8_6900;
 const LAST_VEHICLE: u64 = 0x450_1530;
 /// (vehicle, out): the list of all the vehicle has on.
 const INSTALLED: u64 = 0x4A8_44F0;
+/// The slots of a car's wear on its rims and tyres, each with the part that stands for none.
+const WHEEL_WEAR: [(u64, u32); 2] = [(0x3695_85aa, 0x94b4_b4bc), (0x2c29_ea96, 0x94dd_81f3)];
 const VEHICLE_KIT: u64 = 0x4A8_29C0;
 /// The game's own way of setting a suspension's ride height offset (suspension, metres): it writes the
 /// offset, then works out again the lengths the springs go by. Its first bytes: `vmovss [rcx + 0x48], xmm1`
@@ -201,6 +236,9 @@ const AXLE_MOST: i32 = 50;
 const CAMBER_MOST: i32 = 150;
 const CAMBER_PRESS: i32 = 5;
 const SPACE_MOST: i32 = 30;
+/// The most a tyre's radius is made smaller and bigger, centimetres.
+const TYRE_LEAST: i32 = -10;
+const TYRE_MOST: i32 = 20;
 /// How fast a wheel's offset is brought to its figure, metres a second.
 const RATE: f32 = 0.25;
 /// The time of the last step, milliseconds.
@@ -242,23 +280,29 @@ static CAMBER: [AtomicI32; 2] = [const { AtomicI32::new(0) }; 2];
 static SET_CAMBER: [AtomicI32; 2] = [const { AtomicI32::new(0) }; 2];
 static SPACE: [AtomicI32; 2] = [const { AtomicI32::new(0) }; 2];
 static SET_SPACE: [AtomicI32; 2] = [const { AtomicI32::new(0) }; 2];
-/// Every model's heights, wheel positions, cambers and spacings.
+/// The model's tyre sizes (centimetres on the radius, more is bigger), shown and set.
+static TYRE: [AtomicI32; 2] = [const { AtomicI32::new(0) }; 2];
+static SET_TYRE: [AtomicI32; 2] = [const { AtomicI32::new(0) }; 2];
+/// Every model's heights, wheel positions, cambers, spacings and tyre sizes.
 static SAVED: Mutex<Option<HashMap<u32, (i32, i32)>>> = Mutex::new(None);
 static SAVED_AXLES: Mutex<Option<HashMap<u32, (i32, i32)>>> = Mutex::new(None);
 static SAVED_CAMBER: Mutex<Option<HashMap<u32, (i32, i32)>>> = Mutex::new(None);
 static SAVED_SPACE: Mutex<Option<HashMap<u32, (i32, i32)>>> = Mutex::new(None);
+static SAVED_TYRE: Mutex<Option<HashMap<u32, (i32, i32)>>> = Mutex::new(None);
 /// The texts given: the rows' and the entries'. Each object is the game's table of functions, then the
 /// characters.
-static OBJECTS: [[AtomicU64; 2]; 13] =
-    [const { [const { AtomicU64::new(0) }; 2] }; 13];
-static LABELS: [&[u8]; 13] = [
+static OBJECTS: [[AtomicU64; 2]; 16] =
+    [const { [const { AtomicU64::new(0) }; 2] }; 16];
+static LABELS: [&[u8]; 16] = [
     b"Suspensions\0", b"Front\0", b"Rear\0", b"Front & Rear\0", b"Wheel Position\0", b"Front\0", b"Rear\0",
     b"Camber\0", b"Front\0", b"Rear\0", b"Wheel Spacing\0", b"Front\0", b"Rear\0",
+    b"Tire Size\0", b"Front\0", b"Rear\0",
 ];
 /// The same in Arabic (the menu's "garage in Arabic"; shown with an Arabic translation mod's font).
-const LABELS_AR: [&str; 13] = [
+const LABELS_AR: [&str; 16] = [
     "ارتفاع السيارة", "الأمامي", "الخلفي", "الأمامي والخلفي", "مكان الكفرات", "الأمامي", "الخلفي",
     "ميلان الكفرات", "الأمامي", "الخلفي", "تباعد الكفرات", "الأمامي", "الخلفي",
+    "حجم التاير", "الأمامي", "الخلفي",
 ];
 static LABELS_AR_SHAPED: std::sync::OnceLock<Vec<&'static [u8]>> = std::sync::OnceLock::new();
 
@@ -281,9 +325,10 @@ pub(crate) fn apply_language() {
 }
 /// The dictionary the "Pro Builds" tab's name was last found in (the garage's own texts).
 static DICTIONARY: AtomicU64 = AtomicU64::new(0);
-const KEYS: [u32; 13] = [
+const KEYS: [u32; 16] = [
     ROW, CARRIER_ITEMS[0], CARRIER_ITEMS[1], CARRIER_ITEMS[2], AXLE_ROW, AXLE_ITEMS[0], AXLE_ITEMS[1],
     CAMBER_ROW, CAMBER_ITEMS[0], CAMBER_ITEMS[1], SPACE_ROW, SPACE_ITEMS[0], SPACE_ITEMS[1],
+    TYRE_ROW, TYRE_ITEMS[0], TYRE_ITEMS[1],
 ];
 /// A path of ours, laid out as the script's arrays of numbers (its first words copied from one of theirs).
 static OUR_PATH: [AtomicU64; 8] = [const { AtomicU64::new(0) }; 8];
@@ -293,7 +338,7 @@ thread_local! {
     /// and the label's place for its dictionary (0 none).
     static ASKED: Cell<(u64, u32, u8, u64)> = const { Cell::new((0, 0, 0, 0)) };
     /// The tree's call in flight on this thread: what is asked (1 the tab's rows, 2 our row's children,
-    /// 3 our list's), its path, and which of our rows.
+    /// 3 our list's, 4 the Wheels tab's rows), its path, and which of our rows.
     static NODE: Cell<(u8, u64, u32)> = const { Cell::new((0, 0, 0)) };
     /// The native called just before this one asked what the car has as its wheel kit; and the list
     /// being made now is the one asked right after that.
@@ -325,6 +370,11 @@ pub(crate) fn install() {
         HOOKED.store(2, Relaxed);
         tracing::warn!("ride height: off (the game's code is not the one known)");
         return;
+    }
+    TYRES_KNOWN.store(super::tyres::install(), Relaxed);
+    TYRES_ON.store(TYRES_ASKED.load(Relaxed) && TYRES_KNOWN.load(Relaxed), Relaxed);
+    if !TYRES_KNOWN.load(Relaxed) {
+        tracing::warn!("tyre size: off (the game's code is not the one known)");
     }
     load();
     for (object, label) in OBJECTS.iter().zip(LABELS) {
@@ -372,7 +422,7 @@ fn hook_text() {
 /// shown, the heights in centimetres, the entry shown (0 front, 1 rear, 2 both), whether the car is known.
 pub(crate) fn state_line() -> String {
     format!(
-        "shown={} front={} rear={} end={} car={} set_front={} set_rear={} axle_front={} axle_rear={} set_axle_front={} set_axle_rear={} camber_front={} camber_rear={} set_camber_front={} set_camber_rear={} space_front={} space_rear={} set_space_front={} set_space_rear={}",
+        "shown={} front={} rear={} end={} car={} set_front={} set_rear={} axle_front={} axle_rear={} set_axle_front={} set_axle_rear={} camber_front={} camber_rear={} set_camber_front={} set_camber_rear={} space_front={} space_rear={} set_space_front={} set_space_rear={} size_front={} size_rear={} set_size_front={} set_size_rear={}",
         u8::from(shown()),
         FRONT.load(Relaxed),
         REAR.load(Relaxed),
@@ -391,12 +441,16 @@ pub(crate) fn state_line() -> String {
         SPACE[0].load(Relaxed),
         SPACE[1].load(Relaxed),
         SET_SPACE[0].load(Relaxed),
-        SET_SPACE[1].load(Relaxed)
+        SET_SPACE[1].load(Relaxed),
+        TYRE[0].load(Relaxed),
+        TYRE[1].load(Relaxed),
+        SET_TYRE[0].load(Relaxed),
+        SET_TYRE[1].load(Relaxed)
     )
 }
 
 /// Whether an entry (0 front, 1 rear, 2 both heights; 3 front, 4 rear wheel position; 5, 6 camber; 7, 8
-/// wheel spacing) has a figure set.
+/// wheel spacing; 9, 10 tyre size) has a figure set.
 fn active(end: usize) -> bool {
     let (front, rear) = (SET_FRONT.load(Relaxed) != 0, SET_REAR.load(Relaxed) != 0);
     match end {
@@ -406,7 +460,8 @@ fn active(end: usize) -> bool {
         3 => SET_AXLE_FRONT.load(Relaxed) != 0,
         4 => SET_AXLE_REAR.load(Relaxed) != 0,
         5 | 6 => SET_CAMBER[end - 5].load(Relaxed) != 0,
-        _ => SET_SPACE[(end - 7).min(1)].load(Relaxed) != 0,
+        7 | 8 => SET_SPACE[end - 7].load(Relaxed) != 0,
+        _ => SET_TYRE[(end - 9).min(1)].load(Relaxed) != 0,
     }
 }
 
@@ -493,21 +548,28 @@ fn node_pre(args: u64, argc: u32) {
     let Some(path) = peek::<u64>(args + 8) else { return };
     let Some((len, at)) = array(path) else { return };
     let key = |i: u64| peek::<u32>(at + 4 * i).unwrap_or(0);
-    if !(2..=4).contains(&len) || key(0) != LOBBY || key(1) != PRO_BUILDS {
+    if !(2..=4).contains(&len) || key(0) != LOBBY || !matches!(key(1), PRO_BUILDS | WHEELS_TAB) {
         return;
     }
+    let wheels = key(1) == WHEELS_TAB;
     let row = key(2);
-    let ours = ROWS.iter().any(|r| r.0 == row) && row_on(row);
+    let ours = if wheels { row == TYRE_ROW } else { ROWS.iter().any(|r| r.0 == row) } && row_on(row);
     let asked = match len {
+        2 if wheels => 4,
         2 => 1,
         3 if ours => 2,
+        3 if wheels && FILL_ROWS.contains(&row) => 5,
         4 if ours && key(3) == category_of(row) => 3,
         _ => return,
     };
     // SAFETY: the script's own path, read just above; set back after the call.
     unsafe {
-        if asked >= 2 {
+        if matches!(asked, 2 | 3) {
+            ((at + 4) as *mut u32).write_unaligned(PRO_BUILDS);
             ((at + 8) as *mut u32).write_unaligned(WHEEL_KITS);
+        }
+        if asked == 5 {
+            ((at + 4) as *mut [u32; 2]).write_unaligned(NO_ROWS);
         }
         if asked == 3 {
             ((at + 12) as *mut u32).write_unaligned(WHEEL_KIT);
@@ -526,7 +588,8 @@ fn node_post(args: u64, ret: u64, retc: u32) {
     let at = path + ARRAY_DATA;
     // SAFETY: the script's path, changed before this call.
     unsafe {
-        if asked >= 2 {
+        if matches!(asked, 2 | 3 | 5) {
+            ((at + 4) as *mut u32).write_unaligned(if row == TYRE_ROW || asked == 5 { WHEELS_TAB } else { PRO_BUILDS });
             ((at + 8) as *mut u32).write_unaligned(row);
         }
         if asked == 3 {
@@ -538,8 +601,8 @@ fn node_post(args: u64, ret: u64, retc: u32) {
     }
     let answer = peek::<u64>(ret).unwrap_or(0);
     match asked {
-        1 => {
-            if let Some(ours) = with_row(args, path, answer) {
+        1 | 4 => {
+            if let Some(ours) = if asked == 1 { with_row(args, path, answer) } else { wheels_row(args, path, answer) } {
                 // SAFETY: the native's answer slot, the interpreter's, right after the call.
                 unsafe { (ret as *mut u64).write_unaligned(ours) };
             }
@@ -552,6 +615,61 @@ fn node_post(args: u64, ret: u64, retc: u32) {
         }
         _ => {}
     }
+}
+
+/// The Wheels tab's rows with ours after the tyre styles: the game's answer for a node with more rows, each
+/// made one of these. Nothing (the tab as it is) when the game has no such answer, or with the row off.
+fn wheels_row(args: u64, path: u64, answer: u64) -> Option<u64> {
+    if !row_on(TYRE_ROW) {
+        return None;
+    }
+    let old = children(answer)?.iter().map(|(at, _)| Some((peek::<[u32; 4]>(*at)?, peek::<u8>(*at + HIDDEN)?))).collect::<Option<Vec<Child>>>()?;
+    let wanted = with_tyres(&old)?;
+    let ours = answer_of(args, path, &ELEVEN_ROWS)?;
+    let made = children(ours)?;
+    if made.len() != wanted.len() {
+        return None;
+    }
+    for ((at, _), (row, hidden)) in made.iter().zip(wanted) {
+        // SAFETY: the children just made for our call, read just above.
+        unsafe {
+            (*at as *mut [u32; 4]).write_unaligned(row);
+            ((*at + HIDDEN) as *mut u8).write(hidden);
+        }
+    }
+    Some(ours)
+}
+
+/// A child of the tree whole: its key, kind, flags and group, and whether it is passed over (a byte at
+/// [`HIDDEN`]).
+type Child = ([u32; 4], u8);
+const HIDDEN: u64 = 0x10;
+
+fn with_tyres(rows: &[Child]) -> Option<Vec<Child>> {
+    let place = rows.iter().position(|(r, _)| r[0] == RIM_STYLE)?;
+    if rows.iter().any(|(r, _)| r[0] == TYRE_ROW) {
+        return None;
+    }
+    let row = |key, hidden| ([key, LIST_ROW[0], LIST_ROW[1], 0], hidden);
+    let mut new = rows.to_vec();
+    new.insert(place, row(TYRE_ROW, 0));
+    new.extend(FILL_ROWS.map(|key| row(key, 1)));
+    Some(new)
+}
+
+/// The game's own answer for another node of the tree, made anew.
+fn answer_of(args: u64, path: u64, node: &[u32]) -> Option<u64> {
+    // Our path: the first words of the script's (what an array of numbers is), then the node's keys.
+    for i in 0..5 {
+        OUR_PATH[i].store(peek::<u64>(path + 8 * i as u64)?, Relaxed);
+    }
+    let n = node.len() as u64;
+    let key = |i: usize| u64::from(node.get(i).copied().unwrap_or(0));
+    OUR_PATH[1].store(n | n << 32, Relaxed);
+    OUR_PATH[5].store(key(0) | key(1) << 32, Relaxed);
+    OUR_PATH[6].store(key(2), Relaxed);
+    let mut call = [peek::<u64>(args)?, OUR_PATH.as_ptr() as u64, peek::<u64>(args + 16).unwrap_or(0)];
+    Some(super::shop::call_with(base() + u64::from(TREE), &mut call)[0])
 }
 
 /// The tab's rows (two) and ours after them: the game's answer for a node with as many rows, each made one
@@ -569,16 +687,7 @@ fn with_row(args: u64, path: u64, answer: u64) -> Option<u64> {
         3 => FIVE_ROWS,
         _ => SIX_ROWS,
     };
-    // Our path: the first words of the script's (what an array of numbers is), then the node's keys.
-    for i in 0..5 {
-        OUR_PATH[i].store(peek::<u64>(path + 8 * i as u64)?, Relaxed);
-    }
-    let n = node.len() as u64;
-    OUR_PATH[1].store(n | n << 32, Relaxed);
-    OUR_PATH[5].store(u64::from(node[0]) | u64::from(node[1]) << 32, Relaxed);
-    OUR_PATH[6].store(u64::from(node[2]), Relaxed);
-    let mut call = [peek::<u64>(args)?, OUR_PATH.as_ptr() as u64, peek::<u64>(args + 16).unwrap_or(0)];
-    let ours = super::shop::call_with(base() + u64::from(TREE), &mut call)[0];
+    let ours = answer_of(args, path, &node)?;
     let made = children(ours)?;
     if made.len() != rows.len() + our_rows.len() {
         return None;
@@ -622,12 +731,18 @@ pub(crate) fn native_pre(handler: u32, args: u64, argc: u32) {
 
 /// An entry's parts, just answered: the list becomes all the car has on (the game's own list of it, made
 /// in the answer's place), so that the garage finds the entry on the car already: showing it changes
-/// nothing, and it reads "Applied" with no price.
-fn own_parts(out: u64) {
+/// nothing, and it reads "Applied" with no price. `wheels`: an entry among the
+/// wheels, where the garage names whatever is on a car with worn wheels "Restore": there it keeps its own
+/// name, front or rear, and reads "Not owned" till the wheels are restored.
+fn own_parts(out: u64, wheels: bool) {
     let b = base();
     let Some(asked) = peek::<u64>(out) else { return };
     let vehicle = super::shop::call_with(b + LAST_VEHICLE, &mut [0; 2]);
     if vehicle[0] == 0 {
+        return;
+    }
+    let on = |slot: u64| super::shop::call_with(b + IN_SLOT, &mut [vehicle[0], vehicle[1], slot])[0] as u32;
+    if wheels && WHEEL_WEAR.iter().any(|&(slot, none)| ![0, none].contains(&on(slot))) {
         return;
     }
     super::shop::call_with(b + INSTALLED, &mut [vehicle[0], vehicle[1], out]);
@@ -665,6 +780,7 @@ pub(crate) fn native_post(handler: u32, args: u64, ret: u64, argc: u32, retc: u3
     model_now();
     #[cfg(feature = "shop-diag")]
     test::asked();
+    super::tyres::show(ms());
     if WRITTEN.swap(false, Relaxed) {
         wake();
     }
@@ -677,7 +793,7 @@ pub(crate) fn native_post(handler: u32, args: u64, ret: u64, argc: u32, retc: u3
         TREE => node_post(args, ret, retc),
         PARTS => {
             if ENTRIES.iter().position(|k| *k == arg(0) as u32).is_some_and(active) {
-                own_parts(arg(1));
+                own_parts(arg(1), TYRE_CARRIERS.contains(&(arg(0) as u32)));
             }
         }
         VIEWER => {
@@ -735,7 +851,7 @@ fn model_now() {
     if kit != MODEL.load(Relaxed) || !known {
         let kept = |m: &Mutex<Option<HashMap<u32, (i32, i32)>>>| m.lock().ok().and_then(|s| s.as_ref().and_then(|s| s.get(&kit).copied())).unwrap_or((0, 0));
         let ((front, rear), (axle_front, axle_rear)) = (kept(&SAVED), kept(&SAVED_AXLES));
-        for (saved, shown, set) in [(&SAVED_CAMBER, &CAMBER, &SET_CAMBER), (&SAVED_SPACE, &SPACE, &SET_SPACE)] {
+        for (saved, shown, set) in [(&SAVED_CAMBER, &CAMBER, &SET_CAMBER), (&SAVED_SPACE, &SPACE, &SET_SPACE), (&SAVED_TYRE, &TYRE, &SET_TYRE)] {
             let (f, r) = kept(saved);
             for (i, v) in [f, r].into_iter().enumerate() {
                 shown[i].store(v, Relaxed);
@@ -779,6 +895,7 @@ fn nudge(by: i32) {
             v.store((v.load(Relaxed) + by * CAMBER_PRESS).clamp(-CAMBER_MOST, CAMBER_MOST), Relaxed);
         }
         7 | 8 => moved(&SPACE[usize::from(end - 7)], -SPACE_MOST, SPACE_MOST),
+        9 | 10 => moved(&TYRE[usize::from(end - 9)], TYRE_LEAST, TYRE_MOST),
         _ => {
             if end != 1 {
                 moved(&FRONT, LOWEST, HIGHEST);
@@ -798,8 +915,14 @@ fn confirm() {
     let end = usize::from(END.load(Relaxed));
     let was = active(end);
     if end >= 5 {
-        let path: fn() -> Option<std::path::PathBuf> = if end < 7 { camber_file } else { space_file };
-        let (shown, set, saved) = if end < 7 { (&CAMBER, &SET_CAMBER, &SAVED_CAMBER) } else { (&SPACE, &SET_SPACE, &SAVED_SPACE) };
+        let path: fn() -> Option<std::path::PathBuf> = if end < 7 { camber_file } else if end < 9 { space_file } else { tyre_file };
+        let (shown, set, saved) = if end < 7 {
+            (&CAMBER, &SET_CAMBER, &SAVED_CAMBER)
+        } else if end < 9 {
+            (&SPACE, &SET_SPACE, &SAVED_SPACE)
+        } else {
+            (&TYRE, &SET_TYRE, &SAVED_TYRE)
+        };
         for i in 0..2 {
             set[i].store(shown[i].load(Relaxed), Relaxed);
         }
@@ -894,7 +1017,7 @@ fn look_again() {
             tap(if right { 0x27 } else { 0x25 }) && wait(shown)
         };
         // The next entry is to the right, but for the last of a row's.
-        let last = matches!(end, 2 | 4 | 6 | 8);
+        let last = matches!(end, 2 | 4 | 6 | 8 | 10);
         if self::shown() && go(!last, false) {
             nap(150);
             go(last, true);
@@ -1020,6 +1143,7 @@ pub(crate) fn step(drivetrain: u64) {
         for i in 0..2 {
             CAMBER[i].store(SET_CAMBER[i].load(Relaxed), Relaxed);
             SPACE[i].store(SET_SPACE[i].load(Relaxed), Relaxed);
+            TYRE[i].store(SET_TYRE[i].load(Relaxed), Relaxed);
         }
     }
     axles(first);
@@ -1029,6 +1153,10 @@ pub(crate) fn step(drivetrain: u64) {
     let camber = (figure(&CAMBER[0], 10.0), figure(&CAMBER[1], 10.0));
     let spacing = (figure(&SPACE[0], 100.0), figure(&SPACE[1], 100.0));
     if super::camber::step(first, holder, fragment(first), camber, spacing, ms()) {
+        WRITTEN.store(true, Relaxed);
+    }
+    let size = |i: usize| if TYRES_ON.load(Relaxed) { TYRE[i].load(Relaxed) as f32 / 100.0 } else { 0.0 };
+    if super::tyres::step(holder, (size(0), size(1)), ms()) {
         WRITTEN.store(true, Relaxed);
     }
     let (front, rear) = if HEIGHT_ON.load(Relaxed) { (FRONT.load(Relaxed), REAR.load(Relaxed)) } else { (0, 0) };
@@ -1240,6 +1368,11 @@ fn space_file() -> Option<std::path::PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("ManualVI").join("spacing.ini"))
 }
 
+/// Centimetres on the tyre's radius, front and rear.
+fn tyre_file() -> Option<std::path::PathBuf> {
+    std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("ManualVI").join("tyresize.ini"))
+}
+
 /// A line per model: `<model, hex>=<front> <rear>` (centimetres).
 fn parse(text: &str) -> HashMap<u32, (i32, i32)> {
     parse_in(text, LOWEST, HIGHEST)
@@ -1278,6 +1411,9 @@ fn load() {
     }
     if let Ok(mut s) = SAVED_SPACE.lock() {
         *s = Some(read(space_file, SPACE_MOST));
+    }
+    if let Ok(mut s) = SAVED_TYRE.lock() {
+        *s = Some(tyre_file().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| parse_in(&t, TYRE_LEAST, TYRE_MOST)).unwrap_or_default());
     }
 }
 
@@ -1320,6 +1456,21 @@ mod tests {
         assert_eq!(toward(0.245, 0.25, 0.01), 0.25);
         assert_eq!(toward(0.1, 0.1, 0.0), 0.1);
         assert_eq!(toward(0.1, 0.2, 0.0), 0.1);
+    }
+
+    #[test]
+    fn the_wheels_tab_keeps_all_its_rows_beside_ours() {
+        let rows: Vec<Child> = [(0xa9fa_15da, 0), (0x90fa_1f1d, 0), (RIM_STYLE, 0), (0x39d5_e253, 0), (0x1f70_789a, 0), (0xc736_7dff, 1), (0x08de_36eb, 0), (0x50d7_e3fe, 0)].map(|(k, hidden)| ([k, 0x89ba_4f9a, 0, k ^ 1], hidden)).to_vec();
+        let new = with_tyres(&rows).unwrap();
+        // As many as the borrowed answer has, ours before the rim styles, the game's own whole and in order.
+        assert_eq!(new.len(), 11);
+        assert_eq!(new[2], ([TYRE_ROW, LIST_ROW[0], LIST_ROW[1], 0], 0));
+        let ours = |k: u32| k == TYRE_ROW || FILL_ROWS.contains(&k);
+        assert_eq!(new.iter().filter(|(r, _)| !ours(r[0])).copied().collect::<Vec<_>>(), rows);
+        // Already there, or no such place: left as it is.
+        assert_eq!(with_tyres(&new), None);
+        assert_eq!(with_tyres(&rows[..2]), None);
+        assert!(is_category(category_of(TYRE_ROW)) && category_of(SPACE_ROW) == SPACE_CATEGORY);
     }
 
     #[test]
@@ -1407,6 +1558,14 @@ pub(crate) mod test {
             set[i].store(v, Relaxed);
         }
         tracing::info!(camber, front, rear, "camber: figures given by the test");
+    }
+    /// The tyre sizes (centimetres) set at once (not kept).
+    pub(crate) fn tyres(front: i32, rear: i32) {
+        for (i, v) in [front, rear].into_iter().enumerate() {
+            super::TYRE[i].store(v, Relaxed);
+            super::SET_TYRE[i].store(v, Relaxed);
+        }
+        tracing::info!(front, rear, "tyre size: figures given by the test");
     }
     static SEEN: std::sync::Mutex<Option<std::collections::HashSet<(u32, u8)>>> = std::sync::Mutex::new(None);
 

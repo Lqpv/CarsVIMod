@@ -61,6 +61,7 @@ pub(crate) mod shop;
 pub(crate) mod kits;
 pub(crate) mod free;
 pub(crate) mod susp;
+mod tyres;
 pub(crate) mod camber;
 pub(crate) mod livery;
 pub(crate) mod stickers;

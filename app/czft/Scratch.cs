@@ -58,7 +58,9 @@ namespace Czft
                 if (Helper.IsMatch(b.Name) || owners.Contains(b.Name.ToLowerInvariant()) || (moved.Contains(b.Name) && b.Name.StartsWith("plate_")))
                     plan.Placed.Add(new PlacedBone { Name = b.Name, Parent = b.Parent >= 0 ? placed[b.Parent].Name : null, Pos = b.Pos, Rot = b.Rot });
 
-            Panes(Engine.LoadStock(donorNear), plan);
+            Stock stock = Engine.LoadStock(donorNear); Panes(stock, plan);
+            double[] fw, rw; double fy = was.TryGetValue("wheel_lf", out fw) ? fw[1] : 0, ry = was.TryGetValue("wheel_lr", out rw) ? rw[1] : 0;
+            LiverySurface body = LiverySurface.Of(stock.Parts); plan.Sheet = GameSheet.Of(body, LiverySurface.Slot, fy, ry); plan.Wraps = GameSheet.Of(body, 29, fy, ry);
 
             // the engine, seated under this model's bonnet, with its bones
             var motor = new Dictionary<string, List<ScratchCar.Own>[]>();

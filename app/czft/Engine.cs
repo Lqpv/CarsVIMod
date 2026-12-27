@@ -600,13 +600,13 @@ namespace Czft
         static double[] ExhaustExtra = new double[3];
         // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
         // installed again. A car with a lower number, or none, was made the old way.
-        internal const int MakeNow = 5;
+        internal const int MakeNow = 6;
 
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {
             var sb = new StringBuilder();
             try { sb.Append("source=" + Str(ReadJson(Path.Combine(work, "probe_result.json")), "source") + "\r\n"); } catch { }
-            sb.Append("car=" + carName + "\r\nbuild=" + MakeNow + "\r\n"); if (OwnSheet.Made) sb.Append("sheet=1\r\n");
+            sb.Append("car=" + carName + "\r\nbuild=" + MakeNow + "\r\n"); if (OwnSheet.Made > 0) sb.Append("sheet=" + OwnSheet.Made + "\r\n");
             if (GarageZones.Looks.Count > 0) sb.Append("looks=" + string.Join(",", GarageZones.Looks.OrderBy(k => k.Key).Select(k => k.Key.ToString("x") + ":" + k.Value)) + "\r\n");      // (for the livery page's view)
             if (job.ContainsKey("flip") && (bool)job["flip"]) sb.Append("flip=1\r\n");
             if (job.ContainsKey("size")) sb.Append("size=" + ((int)Math.Round(Num(job["size"]) * 100)).ToString() + "\r\n");

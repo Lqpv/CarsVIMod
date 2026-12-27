@@ -15,9 +15,16 @@ in this repository, and their art.
   وتستخدمها مجاناً لنفسك، وتقرأ الكود المصدري. والملفات اللي تطلعها بالبرنامج من مودلاتك لك.
 - ممنوع بدون إذن مكتوب من صاحب المود:
   - تعيد نشر المود أو البرنامج أو ترفعهم في مكان ثاني أو تحطهم في حزمة مودات.
-  - تبيعهم أو تستخدمهم في شي تجاري.
   - تعدّلهم وتنشر النسخة المعدّلة.
-  - تاخذ من الكود وتحطه في مشروع ثاني.
+  - تاخذ من الكود أو من مصادر المود وتحطه في مشروع ثاني.
+- التجارة والبيع ممنوعين على الجميع، حتى على اللي معه إذن:
+  - أي إذن بنسخ الكود أو المصادر أو تعديلها أو نشرها هو إذن غير تجاري فقط، حتى لو ما انكتب فيه هذا الشي.
+  - ما يجوز بيع المود أو كوده أو مصادره، ولا أي مود أو عمل ثاني فيه شي منها أو مبني عليها، بأي طريقة كانت:
+    بيع مباشر، اشتراك، وصول مبكر مدفوع، محتوى للداعمين فقط، حزمة أو خدمة أو سيرفر بفلوس، روابط ربحية، أو غيرها.
+  - الاستثناء الوحيد: خطاب إذن رسمي بصيغة PDF، صادر من مطور المود نفسه (Lqpv) وموقّع منه، ومكتوب فيه اسم
+    الشخص المسموح له، والشي المسموح فيه بالتحديد، والاستخدام التجاري المسموح، والتاريخ.
+  - أي خطاب من شخص ثاني ما له قيمة، حتى لو كان معه إذن من المطور أو قال إنه يمثله.
+  - الرسائل والمحادثات والإيميلات والكلام الشفهي ما تعتبر إذن تجاري. والإذن لصاحبه فقط وما ينتقل لغيره.
 - المود "كما هو" بدون أي ضمان، وصاحبه مو مسؤول عن أي ضرر.
 - إذا اختلف هذا الملخص عن النص الإنجليزي تحت، النص الإنجليزي هو المعتمد.
 
@@ -34,18 +41,39 @@ English
    may not:
    a. redistribute, re-upload or mirror the software, or include it in a mod
       pack or any other bundle;
-   b. sell it, or use it in or for anything commercial;
-   c. modify it and distribute the modified version;
-   d. copy any part of its source code into another project.
+   b. modify it and distribute the modified version;
+   c. copy any part of its source code or other source material into another
+      project.
 
-3. Links. You may link to https://github.com/Lqpv/CarsVIMod.
+3. No commercial use, with or without permission under section 2.
+   a. Nobody may sell the software, its source code or its other source
+      material, or any mod or other work that contains, or is derived from, any
+      part of them, or use any of these commercially in any way. This includes
+      direct sale, subscriptions, paid early access, content for paying
+      supporters only, paid bundles, services or servers, and links or downloads
+      that earn money.
+   b. Any permission to copy, modify, publish or otherwise use the software, its
+      source code or its other source material is for non-commercial use only,
+      whether or not the permission says so.
+   c. The only exception is an official letter of permission: a PDF document
+      issued and signed by the developer of the mod and copyright holder, Lqpv,
+      in person, that names the person permitted and states exactly what is
+      covered, the commercial use allowed and the date. A letter from anyone
+      else is not valid, even from someone who has permission from the developer
+      or claims to act for them. Messages, chats, emails and spoken words are not commercial
+      permission.
+   d. Every permission is for the person it was given to and may not be passed on
+      or transferred.
 
-4. Third parties. GTA VI and its names belong to their owners. CarsVIMod is not
+4. Links. You may link to https://github.com/Lqpv/CarsVIMod.
+
+5. Third parties. GTA VI and its names belong to their owners. CarsVIMod is not
    affiliated with or endorsed by them, nor by the authors of the game's runners.
 
-5. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+6. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
    EXPRESS OR IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY
    CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM OR IN CONNECTION WITH THE
    SOFTWARE OR ITS USE.
 
-6. Breach. This license ends at once if you break its terms.
+7. Breach. This license, and any permission given under it, ends at once if you
+   break its terms.

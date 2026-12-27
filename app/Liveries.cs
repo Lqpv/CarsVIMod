@@ -32,6 +32,8 @@ namespace ManualVI
         public uint Look;
         public ulong Picture, Mask;
 
+        // A Czft car whose file holds its livery places: 2 = on its game car's sheet, 1 = on a sheet of its own.
+        public int Sheet;
         // A car put in the game by Czft: its title, its model's file, and the game car whose livery it wears.
         // (A game car that Czft replaced has only the model's file.)
         public string Title, Model, Donor;
@@ -330,12 +332,12 @@ namespace ManualVI
                         string txt = Path.Combine(dir, "car.txt");
                         string[] models = Directory.GetFiles(dir, "*_hi.zft");
                         if (!File.Exists(txt) || models.Length == 0) continue;
-                        string donor = null, title = null; bool own = false;
+                        string donor = null, title = null; bool own = false; int sheet = 0;
                         foreach (string raw in File.ReadAllLines(txt, Encoding.UTF8))
                         {
                             if (raw.StartsWith("donor=")) donor = raw.Substring(6).Trim();
                             else if (raw.StartsWith("title=")) title = raw.Substring(6).Trim();
-                            else if (raw.Trim() == "sheet=1") own = true;
+                            else if (raw.Trim() == "sheet=1" || raw.Trim() == "sheet=2") { own = true; sheet = raw.Trim()[6] - '0'; }
                         }
                         string folder = Path.GetFileName(dir);
                         if (string.IsNullOrEmpty(title)) title = folder;
@@ -347,7 +349,7 @@ namespace ManualVI
                         // (Czft gives each of a new car's own things a name of its own: the car's name, a line, and
                         // the game car's name for the thing as eight hex digits.)
                         mine.Add(new LiveryCar { Name = id.ToString(), Title = title, Model = models[0], Donor = g.Name, Mod = Joaat(folder.ToLowerInvariant() + "_" + g.Mod.ToString("x8")), Shared = g.Mod, File = g.File, Offset = g.Offset, Packed = g.Packed,
-                            Size = g.Size, Place = g.Place, Own = own && g.Look != 0,
+                            Size = g.Size, Place = g.Place, Own = own && g.Look != 0, Sheet = sheet,
                             Look = own && g.Look != 0 ? Joaat(folder.ToLowerInvariant() + "_" + g.Look.ToString("x8")) : g.Look, Picture = g.Picture, Mask = g.Mask });
                     }
                 }
@@ -378,12 +380,32 @@ namespace ManualVI
                 // (A car installed again has its livery on a sheet of its own now: its picture goes as it was drawn.)
                 foreach (var c in Cars.Where(c => c.Own && Has(c)).ToList())
                 {
-                    if (File.Exists(OwnMarkOf(c)) && new FileInfo(OwnMarkOf(c)).Length == 1 || !File.Exists(OwnMarkOf(c))) continue;
-                    using (var was = new Bitmap(new MemoryStream(File.ReadAllBytes(PngOf(c))))) Save(c, was, File.Exists(ClearMarkOf(c)), null);
+                    if (!File.Exists(OwnMarkOf(c)) || new FileInfo(OwnMarkOf(c)).Length == c.Sheet) continue;
+                    using (var was = new Bitmap(new MemoryStream(File.ReadAllBytes(PngOf(c)))))
+                    {
+                        bool clear = File.Exists(ClearMarkOf(c));
+                        if (c.Sheet != 2) { Save(c, was, clear, null); continue; }
+                        // (Installed again on its game car's sheet: the picture, drawn on the car's own views, goes along with the body.)
+                        string why; CarMesh body = CarMesh.Load(c, null, out why); if (body == null || !body.Own) continue;
+                        using (var now = CarPlan.FromViews(body, was, S)) if (Save(c, now, clear, null) == null) { FlatDesignAway(c); if (File.Exists(CarPictureOf(c))) File.Delete(CarPictureOf(c)); }
+                    }
                 }
                 WriteList();
             }
             catch { }
+        }
+
+        // A kept design whose items lie on the sheet itself, not on the car, is of the sheet it was drawn on: the picture stays, as one.
+        static void FlatDesignAway(LiveryCar c)
+        {
+            string file = Path.Combine(DesignDir(c), "design.json"); if (!File.Exists(file)) return; bool flat = true;
+            try
+            {
+                var all = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = 1 << 26 }.Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
+                flat = (string)all["background"] == "file"; foreach (Dictionary<string, object> o in (System.Collections.IEnumerable)all["items"]) if (!o.ContainsKey("at")) flat = true;
+            }
+            catch { }
+            if (flat) Directory.Delete(DesignDir(c), true);
         }
 
         // The cars whose picture the game gets: one for each livery of the game (a Czft car and its game car share
@@ -625,7 +647,7 @@ namespace ManualVI
                     b.Save(tmpPng, ImageFormat.Png);
                     if (File.Exists(png)) File.Delete(png);
                     File.Move(tmpPng, png);
-                    if (game != null || car.Own) File.WriteAllBytes(OwnMarkOf(car), new byte[car.Own ? 1 : 0]);
+                    if (game != null || car.Own) File.WriteAllBytes(OwnMarkOf(car), new byte[car.Own ? car.Sheet : 0]);
                     else if (File.Exists(OwnMarkOf(car))) File.Delete(OwnMarkOf(car));
                     if (game != null)
                         using (var g = Graphics.FromImage(b))

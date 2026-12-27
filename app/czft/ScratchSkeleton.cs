@@ -30,6 +30,8 @@ namespace Czft
         public Dictionary<string, double[]> Discs = new Dictionary<string, double[]>();
         /// <summary>the game car's wheel suspension, whole: every bone from the chassis to the wheels, in that car's space, a parent before its children</summary>
         public List<PlacedBone> Suspension = new List<PlacedBone>();
+        /// <summary>the game car's livery sheet; null: not told</summary>
+        public GameSheet Sheet, Wraps;
         public string Donor = "dorado";                                         // the game car whose records the car uses
 
         /// <summary>from the parsed job.json (JavaScriptSerializer)</summary>

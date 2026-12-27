@@ -761,6 +761,34 @@ namespace ManualVI
             return res;
         }
 
+        // A picture drawn on the six views a new car's own sheet had (sheet=1), for the same car on its game car's sheet: the
+        // views are laid again as they were (OwnSheet.cs), and every triangle takes its piece of the picture along.
+        public static System.Drawing.Bitmap FromViews(CarMesh mesh, System.Drawing.Bitmap was, int side)
+        {
+            var pieces = new List<Czft.Piece>(); foreach (var part in mesh.Parts) if (part.Kind == CarPart.Body && !part.Loose) pieces.Add(new Czft.Piece { P = part.P.Select(v => (double)v).ToArray(), T = part.I });
+            var views = new Czft.OwnSheet(pieces); var there = new CarMesh();
+            foreach (var part in mesh.Parts)
+            {
+                if (part.Kind != CarPart.Body || part.Loose) continue; int n = part.P.Length / 3, nt = part.I.Length / 3;
+                var q = new Czft.Part { Count = n, Points = part.P.Select(v => (double)v).ToArray(), Tris = (int[])part.I.Clone(), Slots = new SortedDictionary<int, Czft.Slot> { { Czft.LiverySurface.Slot, new Czft.Slot { Size = 4, Fmt = 38 } } } };
+                q.Raw[Czft.LiverySurface.Slot] = new byte[n * 4]; var worn = new bool[n]; for (int i = 0; i < n; i++) worn[i] = true;
+                views.Lay(q, worn, part.N.Select(v => (double)v).ToArray()); byte[] raw = q.Raw[Czft.LiverySurface.Slot];
+                var to = new CarPart { Kind = CarPart.Body, P = new float[nt * 9], N = new float[nt * 9], T = new float[nt * 6], G = new float[nt * 6], I = new int[nt * 3], Inner = new bool[nt], Rip = new bool[nt], Doubt = new bool[nt] };
+                for (int t = 0; t < nt; t++)
+                {
+                    bool none = false;
+                    for (int c = 0; c < 3; c++)
+                    {
+                        int k = t * 3 + c, a = part.I[k], b = q.Tris[k]; uint at = BitConverter.ToUInt32(raw, b * 4); if (at == Czft.OwnSheet.Blank) none = true; to.I[k] = k;
+                        to.T[k * 2] = (at & 0xffff) / 8192f; to.T[k * 2 + 1] = (at >> 16) / 8192f; to.G[k * 2] = part.T[a * 2]; to.G[k * 2 + 1] = part.T[a * 2 + 1];
+                    }
+                    to.Inner[t] = none || part.Inner != null && part.Inner[t];
+                }
+                there.Parts.Add(to);
+            }
+            return ToGame(there, was, side, true);
+        }
+
         // A pixel of a picture between its four nearest (colours already weighed by their cover).
         static int Sample(int[] px, int w, int h, float u, float v)
         {

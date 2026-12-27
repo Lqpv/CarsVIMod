@@ -59,6 +59,8 @@ enum Row {
     Height,
     /// The garage's wheel position row and the positions set (menu.ini `wheelpos=0`: off, the cars' own).
     WheelPos,
+    /// The garage's tyre size row and the sizes set (menu.ini `tyresize=0`: off, the cars' own).
+    TyreSize,
     /// The performance panel on / off, its power and torque on / off, and a reset of the figures: on the gauge's page.
     PerfShow,
     /// The engine's power and torque in the panel (gauge.ini `power=0`: hidden).
@@ -106,7 +108,7 @@ const MAIN: [Row; 12] = [
     Row::MenuLang,
 ];
 /// The garage's page.
-const GARAGE_ROWS: [Row; 5] = [Row::Kits, Row::Free, Row::AnyCar, Row::Height, Row::WheelPos];
+const GARAGE_ROWS: [Row; 6] = [Row::Kits, Row::Free, Row::AnyCar, Row::Height, Row::WheelPos, Row::TyreSize];
 const MENU_ROWS: [Row; 5] = [Row::MenuSize, Row::MenuPlace, Row::MenuX, Row::MenuY, Row::GarageAr];
 /// The moves' range in steps; a step is half a percent of the screen (Gauges.cs, Menu.cs).
 const NUDGE: i32 = 80;
@@ -293,7 +295,7 @@ impl Menu {
         manual_gearbox::kits::set_on(m.kits());
         manual_gearbox::free::set_on(m.free());
         manual_gearbox::free::set_any_car(m.any_car());
-        manual_gearbox::susp::set_on(m.height(), m.wheel_pos());
+        manual_gearbox::susp::set_on(m.height(), m.wheel_pos(), m.tyre_size());
         manual_gearbox::arabic::set_on(m.garage_ar());
         manual_gearbox::susp::apply_language();
     }
@@ -353,6 +355,11 @@ impl Menu {
     /// The garage's wheel position (on unless menu.ini says `wheelpos=0`).
     fn wheel_pos(&self) -> bool {
         self.look.get("wheelpos") != Some("0")
+    }
+
+    /// The garage's tyre size (on unless menu.ini says `tyresize=0`).
+    fn tyre_size(&self) -> bool {
+        self.look.get("tyresize") != Some("0")
     }
 
     /// The backward slide's helpers on (on unless menu.ini says `slide=0`).
@@ -542,12 +549,16 @@ impl Menu {
                 tracing::info!(on, "manual6: garages take any vehicle (menu)");
                 return;
             }
-            Row::Height | Row::WheelPos => {
-                let key = if row == Row::Height { "height" } else { "wheelpos" };
+            Row::Height | Row::WheelPos | Row::TyreSize => {
+                let key = match row {
+                    Row::Height => "height",
+                    Row::WheelPos => "wheelpos",
+                    _ => "tyresize",
+                };
                 let on = self.look.get(key) == Some("0");
                 self.look.set(key, if on { "1" } else { "0" });
                 self.look_dirty = true;
-                manual_gearbox::susp::set_on(self.height(), self.wheel_pos());
+                manual_gearbox::susp::set_on(self.height(), self.wheel_pos(), self.tyre_size());
                 tracing::info!(on, key, "manual6: a garage row of ours (menu)");
                 return;
             }
@@ -679,7 +690,7 @@ impl Menu {
     fn write_state(&self) {
         let (wanted, own) = (drive::WANTED.load(Relaxed), drive::OWN.load(Relaxed));
         let text = format!(
-            "open={}\r\npage={}\r\nsel={}\r\nrows={}\r\ndrive={}\r\ncar={}\r\nmanual={}\r\nquickshift={}\r\ntc={}\r\nlaunch={}\r\nslide={}\r\nkits={}\r\nfree={}\r\nanycar={}\r\nheight={}\r\nwheelpos={}\r\nplace={}\r\nlang={}\r\nmenuplace={}\r\nmenusize={}\r\nmenudx={}\r\nmenudy={}\r\ngarage={}\r\ngaragear={}\r\n",
+            "open={}\r\npage={}\r\nsel={}\r\nrows={}\r\ndrive={}\r\ncar={}\r\nmanual={}\r\nquickshift={}\r\ntc={}\r\nlaunch={}\r\nslide={}\r\nkits={}\r\nfree={}\r\nanycar={}\r\nheight={}\r\nwheelpos={}\r\ntyresize={}\r\nplace={}\r\nlang={}\r\nmenuplace={}\r\nmenusize={}\r\nmenudx={}\r\nmenudy={}\r\ngarage={}\r\ngaragear={}\r\n",
             u8::from(self.open),
             format!("{:?}", self.page).to_lowercase(),
             self.sel,
@@ -697,6 +708,7 @@ impl Menu {
             u8::from(self.any_car()),
             u8::from(self.height()),
             u8::from(self.wheel_pos()),
+            u8::from(self.tyre_size()),
             self.gauge.place().map_or("custom", |i| PLACES[i]),
             self.lang(),
             MENU_PLACES[self.look.pick("place", &MENU_PLACES, 0)],

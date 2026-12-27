@@ -79,7 +79,14 @@ namespace Czft
             GarageZones.Split(pieces); bumpers = Fitting.BumpersOf(pieces); S = new ScratchSkeleton(V, pieces, job, donor); foreach (var kv in S.Above) bumpers[kv.Key] = kv.Value; Notes.AddRange(S.Notes);
             zones = GarageZones.Of(pieces, S.PieceBone, sheet, onSheet, Notes);
             plan = new BodyZones(pieces); if (!plan.HasRoof) Notes.Add("the car has no roof of its own to paint");
-            own = new OwnSheet(pieces.Where(p => p.Role == "paint" || p.Role == "paintdoor")); windows = new WindowSheet(pieces, S.PieceBone, Notes); OwnSheet.Made = own.Any;
+            own = new OwnSheet(pieces.Where(p => p.Role == "paint" || p.Role == "paintdoor")); windows = new WindowSheet(pieces, S.PieceBone, Notes); OwnSheet.Made = own.Any ? 1 : 0;
+            if (own.Any && job.Sheet != null)
+            {
+                var xs = new List<double>(); var ys = new List<double>(); var zs = new List<double>(); foreach (Piece p in pieces) if (p.Role == "paint" || p.Role == "paintdoor") for (int i = 0; i < p.Verts; i++) { xs.Add(Math.Abs(p.P[i * 3])); ys.Add(p.P[i * 3 + 1]); zs.Add(p.P[i * 3 + 2]); }
+                own.Size = GameSheet.Size.Of(xs, ys, zs, job.FrontAxle, job.RearAxle); if (own.Size != null) { own.Game = job.Sheet; own.Wraps = job.Wraps; OwnSheet.Made = 2; }
+            }
+            Notes.Add(own.Wraps != null ? "picture wraps: on the game car's plan: " + job.Wraps.Told : "picture wraps: the game car's plan could not be told");
+            Notes.Add(OwnSheet.Made == 2 ? "liveries: on the game car's sheet: " + job.Sheet.Told : "liveries: the game car's sheet could not be told, the car has one of its own");
             seams = new Stitching(pieces, S.PieceBone, p => (p.Role == "interior" || p.Role == "seats" || p.Role == "doorinner") && !(p.Image >= 0 && onSheet.Contains(p.Image)));
             Notes.Add(string.Format("the leather's seams: {0} seats, {1} steering wheel, {2} door cards", seams.Seats, seams.Wheels, seams.Cards));
             col = new ScratchCollision(V, S, pieces, wheelRadius, job.Discs);
@@ -194,7 +201,8 @@ namespace Czft
                 for (int i = 0; i < nv; i++) for (int k = 0; k < 3; k++) normals[i * 3 + k] = one[i][k]; CarModel.Normalise(normals);
             }
             var worn = new bool[nv]; foreach (Run r in runs) if (r.Skin) for (int i = r.First; i < r.First + r.Count; i++) worn[i] = true;
-            own.Lay(q, worn, normals);
+            var numbers = new int[nv]; foreach (Run r in runs) for (int i = r.First; i < r.First + r.Count; i++) numbers[i] = r.Number;
+            own.Lay(q, worn, normals, numbers);
             foreach (Run r in runs) if (r.Skin) for (int i = r.First; i < r.First + r.Count; i++) q.Raw[24][i * 4] = q.Raw[24][i * 4 + 1] = q.Raw[24][i * 4 + 2] = 0;
             for (int i = nv; i < q.Count; i++) q.Raw[24][i * 4] = q.Raw[24][i * 4 + 1] = q.Raw[24][i * 4 + 2] = 0;
             if (q.Count > 65000) return;                        // (too many for the game's 16-bit numbers: left without)

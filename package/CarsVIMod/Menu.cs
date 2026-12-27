@@ -269,6 +269,7 @@ namespace Manual6
                 case "anycar": return L("أي سيارة تدخل الكراج", "Any vehicle in garages");
                 case "height": return L("ارتفاع السيارة", "Ride height");
                 case "wheelpos": return L("مكان الكفرات", "Wheel position");
+                case "tyresize": return L("حجم التاير", "Tire size");
                 case "gauge": return L("العداد ولوحة الأداء", "Gauge and performance");
                 case "menu": return L("إعدادات المنيو", "Menu settings");
                 case "menulang": return L("اللغة", "Language");
@@ -300,7 +301,7 @@ namespace Manual6
             {
                 case "cars": return L("السيارات", "CARS");
                 case "drive": case "manual": case "quickshift": case "tc": case "launch": case "slideaid": return L("القيادة", "DRIVING");
-                case "garagepage": case "garage": case "kits": case "free": case "anycar": case "height": case "wheelpos": return L("الكراج", "GARAGE");
+                case "garagepage": case "garage": case "kits": case "free": case "anycar": case "height": case "wheelpos": case "tyresize": return L("الكراج", "GARAGE");
                 case "gauge": case "menu": case "menulang": return L("الإعدادات", "SETTINGS");
                 case "show": case "style": case "theme": case "size": case "opacity": case "units": return L("العداد", "GAUGE");
                 case "perfshow": case "perfpower": case "perfreset": return L("لوحة الأداء", "PERFORMANCE PANEL");
@@ -362,6 +363,7 @@ namespace Manual6
                 case "anycar": return L("شغّال: الكراج يقبل أي سيارة، حتى سيارات الشرطة والجيش. طافي: مثل اللعبة الأصلية.", "On: garages take any vehicle, police and army ones too. Off: as in the game.");
                 case "height": return L("شغّال: خانة Suspensions في الكراج والارتفاع اللي ثبّته. طافي: تختفي الخانة والسيارة ترجع لارتفاعها الأصلي.", "On: the garage's Suspensions row and the heights you set. Off: the row is gone and cars are back at their own height.");
                 case "wheelpos": return L("شغّال: خانات Wheel Position و Camber و Wheel Spacing في الكراج واللي ثبّته فيها. طافي: تختفي الخانات والكفرات ترجع لمكانها وميلانها الأصلي.", "On: the garage's Wheel Position, Camber and Wheel Spacing rows and what you set in them. Off: the rows are gone and wheels are back in their own place and tilt.");
+                case "tyresize": return L("شغّال: خانة Tire Size في قسم الكفرات بالكراج، تكبّر التاير وتصغّره والجنط على مقاسه. طافي: تختفي الخانة والتاير يرجع لحجمه الأصلي.", "On: the Tire Size row in the garage's Wheels tab, which makes the tires bigger or smaller round the same rims. Off: the row is gone and the tires are back at their own size.");
                 case "garagepage": return L("كل التعديلات، والمجاني، وأي سيارة، وارتفاع السيارة ومكان الكفرات.", "All options, free garage, any vehicle, ride height and wheel position.");
                 case "gauge": return L("شكل العداد ولونه ومكانه، ولوحة الأداء.", "The gauge's style, colour and place, and the performance panel.");
                 case "menu": return L("حجم هالمنيو ومكانه على الشاشة.", "This menu's size and place on the screen.");
@@ -386,7 +388,7 @@ namespace Manual6
 
         static bool IsToggle(string row)
         {
-            return row == "manual" || row == "quickshift" || row == "slideaid" || row == "kits" || row == "free" || row == "anycar" || row == "height" || row == "wheelpos" || row == "show" || row == "perfshow" || row == "perfpower" || row == "garagear";
+            return row == "manual" || row == "quickshift" || row == "slideaid" || row == "kits" || row == "free" || row == "anycar" || row == "height" || row == "wheelpos" || row == "tyresize" || row == "show" || row == "perfshow" || row == "perfpower" || row == "garagear";
         }
 
         static bool IsPage(string row) { return row == "gauge" || row == "menu" || row == "cars" || row == "garagepage"; }
@@ -675,6 +677,13 @@ namespace Manual6
                         g.DrawLine(pen, 3, 4.6f, 17, 4.6f);
                         g.DrawLines(pen, new[] { new PointF(5.4f, 2.4f), new PointF(3, 4.6f), new PointF(5.4f, 6.8f) });
                         g.DrawLines(pen, new[] { new PointF(14.6f, 2.4f), new PointF(17, 4.6f), new PointF(14.6f, 6.8f) });
+                        break;
+                    case "tyresize":
+                        // A tyre round its rim, and an arrow each way out of it.
+                        g.DrawEllipse(pen, 4.4f, 4.4f, 11.2f, 11.2f);
+                        g.DrawEllipse(pen, 7.6f, 7.6f, 4.8f, 4.8f);
+                        g.DrawLines(pen, new[] { new PointF(14.6f, 2.4f), new PointF(17.6f, 2.4f), new PointF(17.6f, 5.4f) });
+                        g.DrawLines(pen, new[] { new PointF(5.4f, 17.6f), new PointF(2.4f, 17.6f), new PointF(2.4f, 14.6f) });
                         break;
                     case "gauge":
                         g.DrawArc(pen, 2.6f, 4.2f, 14.8f, 14.8f, 160, 220);

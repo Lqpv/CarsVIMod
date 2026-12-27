@@ -111,7 +111,7 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **السيارات**: سياراتي المركّبة.
 - **القيادة**: نوع الدفع، القير العادي، التبديل السريع، التحكم بالجر (TC)، لانش كنترول، مساعد التفحيط للخلف.
 - **الكراج**: قائمة تعديل الكراج (تفتح الكراج وين ما كنت)، وتحتها **خيارات الكراج**: كل تعديلات الكراج، تعديلات الكراج
-  مجانية، أي سيارة تدخل الكراج، ارتفاع السيارة، مكان الكفرات.
+  مجانية، أي سيارة تدخل الكراج، ارتفاع السيارة، مكان الكفرات، حجم التاير.
 - **الإعدادات**: العداد ولوحة الأداء، إعدادات المنيو، اللغة.
 
 لون المنيو من لون العداد، والأبيض هو الأساسي.
@@ -169,9 +169,13 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **تباعد الكفرات (Wheel Spacing) من قائمة الكراج**: خانة Wheel Spacing تحتها، الأمامي والخلفي. فوق يطلّع الكفرات
   لبرا سنتيمتر كل ضغطة (مثل السبيسر)، وتحت يدخّلها، لين 30 سم لكل جهة. الكفرات تنتقل في الشكل وفي الفيزياء مع بعض
   (عرض السيارة على الأرض يتغير فعلاً)، وينحفظ لكل موديل سيارة.
-- **تشغيل وإطفاء الارتفاع ومكان الكفرات** (من المنيو، قسم الكراج): خيار "ارتفاع السيارة" وخيار "مكان الكفرات". لو
-  طفيت واحد تختفي خانته من الكراج والسيارات ترجع لارتفاعها أو مكان كفراتها الأصلي، واللي ثبّته ما ينمسح: يرجع لما
-  تشغّله. الاثنين شغّالين من البداية. خيار "مكان الكفرات" يشغّل ويطفّي معه خانتي Camber و Wheel Spacing.
+- **حجم التاير (Tire Size) من قائمة الكراج**: خانة في تبويب WHEELS تحت Tire Style، الأمامي والخلفي. فوق يكبّر التاير
+  سنتيمتر من نصف قطره كل ضغطة وتحت يصغّره، من 10 سم أصغر لين 20 سم أكبر، والجنط يبقى على مقاسه. السيارة ترتفع
+  وتنزل معه، وينحفظ لكل موديل سيارة. لو كفرات السيارة متآكلة يبقى مكتوب Not owned لين تسوي لها استعادة، والمقاس
+  شغّال ومحفوظ.
+- **تشغيل وإطفاء الارتفاع ومكان الكفرات وحجم التاير** (من المنيو، قسم الكراج): خيار "ارتفاع السيارة" وخيار "مكان
+  الكفرات" وخيار "حجم التاير". لو طفيت واحد تختفي خانته من الكراج والسيارات ترجع لوضعها الأصلي، واللي ثبّته ما ينمسح: يرجع لما
+  تشغّله. الثلاثة شغّالين من البداية. خيار "مكان الكفرات" يشغّل ويطفّي معه خانتي Camber و Wheel Spacing.
 - **الأداء** (من المنيو): لوحة جنب العداد فيها وقت 0-100 كم/س (أو 0-60 ميل/س) من الوقوف مع أفضل وقت، وأعلى
   سرعة، وقوة G الحين وأعلى قيمة. تشغّلها وتطفيها وتصفّر أرقامها من صفحة العداد ولوحة الأداء في المنيو.
 - **الحصان والعزم** (من صفحة العداد ولوحة الأداء في المنيو): خانة جنب العداد فيها حصان المكينة وعزمها (نيوتن متر) الحين وأعلى
@@ -211,7 +215,12 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 ### الرخصة
 
 كل الحقوق محفوظة © 2026 Lqpv (شوف ملف `LICENSE`). مسموح تنزّل الإصدارات الرسمية من هنا وتستخدمها مجاناً لنفسك، والملفات
-اللي تطلعها بالبرنامج من مودلاتك لك. ممنوع تعيد نشره أو ترفعه في مكان ثاني أو تبيعه أو تنشر نسخة معدّلة منه بدون إذن.
+اللي تطلعها بالبرنامج من مودلاتك لك. ممنوع تعيد نشره أو ترفعه في مكان ثاني أو تنشر نسخة معدّلة منه
+أو تاخذ من كوده بدون إذن مكتوب.
+
+**ممنوع البيع والاستخدام التجاري بأي طريقة كانت، حتى على اللي معه إذن بنسخ الكود أو المصادر.** الاستثناء الوحيد خطاب إذن رسمي
+بصيغة PDF صادر من مطور المود نفسه (Lqpv) وموقّع منه، ومكتوب فيه الاستخدام التجاري المسموح. أي خطاب من غيره ما له قيمة، والرسائل والمحادثات ما تكفي.
+
 GTA VI وأسماؤها لأصحابها، والمود مو تابع لهم.
 
 خط البرنامج هو IBM Plex Sans Arabic (حقوقه لشركة IBM)، وهو برخصة SIL Open Font License 1.1: شوف
@@ -386,9 +395,13 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
 - **Wheel spacing from the garage's own list**: a Wheel Spacing row under it, Front and Rear. Up moves those wheels
   out a centimetre a press (as spacers do), down moves them in, up to 30 cm either way. The wheels move in the look
   and in the physics alike (the car's track really changes), and it is kept per car model.
-- **Ride height and wheel position on / off** (in the menu, Garage section): the "Ride height" and "Wheel position"
-  switches. Turn one off and its row is gone from the garage and cars are back at their own height or wheel
-  position; what you set is not lost and comes back when you turn it on. Both are on to begin with. The "Wheel
+- **Tyre size from the garage's own list**: a Tire Size row in the WHEELS tab under Tire Style, Front and Rear. Up
+  makes the tyre bigger, a centimetre of its radius a press, down makes it smaller, from 10 cm less to 20 cm more; the
+  rim keeps its size. The car rises and sinks with it, and it is kept per car model. On a car with worn wheels the
+  row reads Not owned until the wheels are restored; the size is set and kept all the same.
+- **Ride height, wheel position and tyre size on / off** (in the menu, Garage section): the "Ride height", "Wheel
+  position" and "Tire size" switches. Turn one off and its row is gone from the garage and cars are back as they
+  were; what you set is not lost and comes back when you turn it on. All are on to begin with. The "Wheel
   position" switch turns the Camber and Wheel Spacing rows on and off with it.
 - **Performance** (in the menu): a panel by the gauge with the time from a standstill to 100 km/h (or 60 mph) and
   the best, the top speed, and the G force now and its peak. Turned on / off and reset on the menu's "Gauge and performance" page.
@@ -468,8 +481,14 @@ Game file format notes from vicerpf (MIT, Ethan Aldrich).
 ### License
 
 All rights reserved, © 2026 Lqpv (see `LICENSE`). Free to download from here and use for yourself; the files you make
-with the app from your own models are yours. No redistributing, re-uploading, selling or publishing modified versions
-without permission. GTA VI and its names belong to their owners; CarsVIMod is not affiliated with or endorsed by them.
+with the app from your own models are yours. No redistributing, re-uploading, publishing modified versions or
+copying the code without written permission.
+
+**No selling and no commercial use in any way, even for those permitted to copy the code or other source material.** The
+only exception is an official letter of permission: a PDF issued and signed by the mod's developer, Lqpv, in person, that
+states the commercial use allowed. A letter from anyone else is not valid. Messages and chats are not enough.
+
+GTA VI and its names belong to their owners; CarsVIMod is not affiliated with or endorsed by them.
 
 The app's typeface is IBM Plex Sans Arabic (© IBM Corp.), under the SIL Open Font License 1.1: see
 `app/fonts/OFL.txt`.
