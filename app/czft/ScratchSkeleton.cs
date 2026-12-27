@@ -455,6 +455,19 @@ namespace Czft
             // ---- parents
             List<string> names = Sorted();
             foreach (string n in names) { PlacedBone b; Parent[n] = hung.TryGetValue(n, out b) ? b.Parent : ParentOf(n, custom); }
+            // the rear plate rides what it is on: a lid that opens takes it along, a bumper does not
+            {
+                double[] at; List<Piece> lid;
+                if (Parent.ContainsKey("plate_r") && Parent.ContainsKey("boot") && hinge.TryGetValue("plate_r", out at) && ByBone.TryGetValue("boot", out lid) && lid.Count > 0)
+                {
+                    double[] l, h; BoxOf(lid, out l, out h);
+                    bool on = at[0] > l[0] && at[0] < h[0] && at[2] > l[2] && at[2] < h[2] && at[1] < h[1] && at[1] > l[1] - 0.12;
+                    string was = Parent["plate_r"]; if (!on && was != null && Starts(was, "boot")) Parent["plate_r"] = "chassis";
+                    if (Parent["plate_r"] != was) Notes.Add("the rear plate is not on the lid: it stays with the body");
+                }
+                Tailgate = FindTailgate();
+                if (Tailgate != null) Notes.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "a pickup's tailgate: hinged at its foot, {0:0.00} {1:0.00}, opens downwards", Tailgate[1], Tailgate[2]));
+            }
             foreach (string n in names)                         // no loops: a chain that does not reach the root hangs on the root
             {
                 var seen = new HashSet<string>(); string cur = n;
@@ -506,7 +519,8 @@ namespace Czft
             foreach (string n in names)
             {
                 List<Piece> ps; ByBone.TryGetValue(n, out ps);
-                if (hinge.ContainsKey(n)) at0[n] = hinge[n];
+                if (n == "boot" && Tailgate != null) at0[n] = Tailgate;
+                else if (hinge.ContainsKey(n)) at0[n] = hinge[n];
                 else if (n.Length == 8 && Starts(n, "wheel") && wheel.ContainsKey(n.Substring(6))) at0[n] = wheel[n.Substring(6)];
                 else if (n == "plate_f" || n == "plate_r") { double[] c = fromStock(n) ?? new[] { 0.0, 0.0, az + 0.4 }; at0[n] = new[] { 0.0, n == "plate_f" ? hi[1] : lo[1], c[2] }; }
                 else if (ps != null && ps.Count > 0)
@@ -610,8 +624,14 @@ namespace Czft
                     if (n == "boot" && ByBone.TryGetValue(n, out ps) && ps.Count > 0)      // a rear door hinged at its side edge swings about the upright axis, away from the car
                     {
                         double[] l, h; BoxOf(ps, out l, out h); double w = h[0] - l[0], a = 0;
+                        if (Tailgate != null)                   // (the stock lids turn up: the same turn the other way, until it lies flat)
+                        {
+                            for (int k = 0; k < 3; k++) a += least[k] + most[k];
+                            least = new[] { a > 0 ? -1.5 : 0.0, 0.0, 0.0 }; most = new[] { a > 0 ? 0.0 : 1.5, 0.0, 0.0 }; a = 0;
+                        }
                         for (int k = 0; k < 3; k++) a = Math.Max(a, Math.Max(Math.Abs(least[k]), Math.Abs(most[k])));
-                        if (w > 0.3 && Pos[n][0] - l[0] < 0.2 * w) { least = new[] { 0.0, 0.0, -a }; most = new double[3]; }
+                        if (Tailgate != null) { }
+                        else if (w > 0.3 && Pos[n][0] - l[0] < 0.2 * w) { least = new[] { 0.0, 0.0, -a }; most = new double[3]; }
                         else if (w > 0.3 && h[0] - Pos[n][0] < 0.2 * w) { least = new double[3]; most = new[] { 0.0, 0.0, a }; }
                     }
                     Joints.Add(new ZwJoint { BoneHash = ScratchCar.Joaat(n), Min = M.Floats(least), Max = M.Floats(most) });
@@ -658,6 +678,23 @@ namespace Czft
         public static double[] Facing(double[] P) { double[,] C; M.Covariance(Whole(P), out C); return M.Unit(M.Eigen(C)[0]); }
 
         static double[] Whole(double[] P) { return P.Length % 3 == 0 ? P : P.Take(P.Length / 3 * 3).ToArray(); }
+
+        double[] Tailgate;                                      // where a pickup's tailgate turns; null on any other car
+
+        // A pickup's tailgate: a panel that stands across the car's tail, much taller than deep, with nothing of the car
+        // above it for a good way forward (behind a hatch or an estate's lower door there is the roof).
+        double[] FindTailgate()
+        {
+            List<Piece> lid; if (!ByBone.TryGetValue("boot", out lid) || lid.Count == 0) return null;
+            double[] l, h; BoxOf(lid, out l, out h); double w = h[0] - l[0], deep = h[1] - l[1], tall = h[2] - l[2];
+            if (w < 1.0 || Math.Abs(l[0] + h[0]) > 0.2 * w || tall < 0.3 || deep > 0.35 || tall < 1.5 * deep) return null;
+            int above = 0;
+            foreach (var kv in ByBone) if (kv.Key != "boot") foreach (Piece p in kv.Value) for (int i = 0; i < p.P.Length; i += 3) if (p.P[i + 2] > h[2] + 0.15 && p.P[i + 1] < h[1] + 0.7) above++;
+            if (above > 20) return null;
+            double y0 = double.MaxValue, y1 = double.MinValue;
+            foreach (Piece p in lid) for (int i = 0; i < p.P.Length; i += 3) if (p.P[i + 2] < l[2] + 0.05) { y0 = Math.Min(y0, p.P[i + 1]); y1 = Math.Max(y1, p.P[i + 1]); }
+            return new[] { 0.0, (y0 + y1) / 2, l[2] + 0.02 };
+        }
 
         string ParentOf(string n, Dictionary<string, string> custom)
         {

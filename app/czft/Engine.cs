@@ -600,7 +600,7 @@ namespace Czft
         static double[] ExhaustExtra = new double[3];
         // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
         // installed again. A car with a lower number, or none, was made the old way.
-        internal const int MakeNow = 6;
+        internal const int MakeNow = 7;
 
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {

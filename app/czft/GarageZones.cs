@@ -225,6 +225,7 @@ namespace Czft
                 var of = box.Keys.Where(p => !res.ContainsKey(p) && (p.Role == "trim" || Skin(p)) && looks[p] != Look.None && (on[p] == (ahead_ ? "bumper_f" : "bumper_r") || Regex2(p.Name, "bumper") && Mid(box[p], 1) > middle == ahead_)).ToList();
                 double paint = of.Where(p => looks[p] == Look.Paint).Sum(p => Area(p)), chrome = of.Where(p => looks[p] == Look.Chrome || looks[p] == Look.Metal).Sum(p => Area(p)), black = of.Where(p => looks[p] == Look.Black).Sum(p => Area(p));
                 Look l = chrome > 0.12 && chrome > paint && chrome > 0.5 * black ? Look.Chrome : black > 0.2 && black > 4 * (paint + chrome) ? Look.Black : Look.None; if (l == Look.None) continue;
+                if (l == Look.Black) { bumped += (ahead_ ? " front " : " rear ") + "black, as the model has it"; continue; }     // (no black among the garage's finishes: with the number the game picks one itself, chrome as a rule)
                 int n = ahead_ ? BumperF : BumperR; Looks[n] = l; bumped += (ahead_ ? " front " : " rear ") + l;
                 foreach (Piece p in of) if (looks[p] == l || l == Look.Chrome && looks[p] == Look.Metal) give(p, n);
             }
@@ -244,7 +245,8 @@ namespace Czft
                 foreach (Piece p in box.Keys)
                     if (Skin(p) && on[p] == "bodyshell" && !res.ContainsKey(p) && AtGrille(box[p], half, front, low, high, 0.92) && Size(box[p], 0) > 0.6 * half && ahead.Seen(p, 0.10) > 0.35 && dark.Any(d => Mid(box[d], 2) > box[p].Lo[2] && Mid(box[d], 2) < box[p].Hi[2])) bright.Add(p);
             foreach (Piece p in dark) if (two) give(p, Grille); if (two) Looks[Grille] = Look.Black;
-            foreach (Piece p in bright) { int n = two ? GrilleDetail : Grille; give(p, n); if (!Looks.ContainsKey(n) || looks[p] == Look.Chrome) Looks[n] = looks[p]; }
+            foreach (Piece p in bright) { int n = two ? GrilleDetail : Grille; if (two && looks[p] == Look.Paint) continue; give(p, n);       // (painted bars are the body's skin: under this number they came out silver)
+                if (!Looks.ContainsKey(n) || looks[p] == Look.Chrome) Looks[n] = looks[p]; }
             notes.Add(string.Format("the garage's finishes: mirrors {0} ({1}; {2} with a mirror's glass), handles {3} ({4}), grille {5} and {6} bright, badges {7}, bright strips {8}, exhaust tips {9}, the cabin's trim {10}, bumpers{11}", mirrors, shell, glass, handles, grip, two ? dark.Count : 0, bright.Count, badges, strips, tips, inner, bumped == "" ? " painted" : bumped));
             return res;
         }

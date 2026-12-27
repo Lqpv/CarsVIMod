@@ -994,10 +994,15 @@ namespace Czft
         {
             List<Blk> l = blocks.Where(b => b.Phys == phys && b.Key != "root").ToList(); l.Sort(Compare); if (!phys) l.Insert(0, byKey["root"]);
             int pos = 0; foreach (Blk b in l) pos = Up(pos, b.Align) + b.Size;
-            int line = pos & ~0xFFFF; pos = 0; List<Blk> late = new List<Blk>();
-            foreach (Blk b in l) { int at = Up(pos, b.Align); if (at + b.Size <= line) { b.At = at; pos = at + b.Size; } else late.Add(b); }
-            pos = line; foreach (Blk b in late) { b.At = Up(pos, b.Align); pos = b.At + b.Size; }
-            return Up(pos, 16);
+            for (int line = pos & ~0xFFFF; ; line += 0x10000)
+            {
+                pos = 0; List<Blk> late = new List<Blk>();
+                foreach (Blk b in l) { int at = Up(pos, b.Align); if (at + b.Size <= line) { b.At = at; pos = at + b.Size; } else late.Add(b); }
+                pos = line; foreach (Blk b in late) { b.At = Up(pos, b.Align); pos = b.At + b.Size; }
+                // (the gap before the line makes the whole longer: past the next 64 KiB the game would draw its line there, through
+                // a block, and what lies behind it is not in memory where the pointer says)
+                int end = Up(pos, 16); if ((end & ~0xFFFF) == line) return end;
+            }
         }
         static int Up(int pos, int align) { return (pos + align - 1) / align * align; }
 

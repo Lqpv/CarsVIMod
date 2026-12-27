@@ -47,17 +47,17 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.6.0", UpdatesDate = "2026-12-27";
+        public const string UpdatesVersion = "1.6.1", UpdatesDate = "2026-12-27";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "حجم التاير", "خانة جديدة في قسم العجلات بالقراج: تكبّر التاير أو تصغّره والجنط على مقاسه، الأمامي والخلفي." },
-                new[] { "الأغلفة والطلاءات", "الأغلفة المختارة والطلاءات القابلة للتخصيص تركب صح على السيارات اللي تضيفها." },
-                new[] { "الرخصة", "ممنوع البيع والتجارة بالمود أو كوده، إلا بخطاب رسمي PDF موقّع من المطور Lqpv." } } },
+                new[] { "كراش كسر الزجاج", "بعض السيارات المضافة كانت تكرّش اللعبة إذا انكسر زجاجها. أعد تركيب سياراتك من «سياراتي» عشان يوصلها الإصلاح." },
+                new[] { "البيك أب", "باب الصندوق ينفتح لتحت مثل الحقيقي، واللوحة تبقى مكانها على الصدام." },
+                new[] { "الصدام والشبك", "الصدام الأسود يبقى أسود، والشبك اللي بلون السيارة يبقى بلونها." } } },
             { "en", new[] {
-                new[] { "Tyre size", "A new row in the garage's Wheels tab makes the tyre bigger or smaller, front and rear; the rim stays." },
-                new[] { "Wraps and liveries", "The curated wraps and customizable liveries now sit right on the cars you add." },
-                new[] { "Licence", "No selling or commercial use of the mod or its code without a PDF letter signed by its developer, Lqpv." } } },
+                new[] { "Breaking glass", "Some added cars crashed the game when their glass broke. Reinstall your cars from My cars to get the fix." },
+                new[] { "Pickups", "The tailgate opens downwards like the real one, and the plate on the bumper stays in place." },
+                new[] { "Bumper and grille", "A black bumper stays black, and grille bars in the body colour keep that colour." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -248,7 +248,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.6.0";
+        public const string AppVersion = "1.6.1";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
