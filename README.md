@@ -487,7 +487,6 @@ copying the code without written permission.
 **No selling and no commercial use in any way, even for those permitted to copy the code or other source material.** The
 only exception is an official letter of permission: a PDF issued and signed by the mod's developer, Lqpv, in person, that
 states the commercial use allowed. A letter from anyone else is not valid. Messages and chats are not enough.
-portwatch-verify-5i4ab1rhp7wh
 
 GTA VI and its names belong to their owners; CarsVIMod is not affiliated with or endorsed by them.
 
