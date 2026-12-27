@@ -372,6 +372,7 @@ namespace Czft
                 var main = new CarRecord(data[0]); var lights = new CarRecord(data[1]);
                 main.NoBodyParts();   // the game car's bumpers, roofs and the like would sit on top of the new body
                 CarRecord.SeenFurther(data[0]);  // the garage's quality out on the road too
+                Rider.Sit(main);  // the driver sits so that the hands reach the wheel
                 GarageFit.Apply(main);  // its garage parts hang where this car's shape has them
                 CarRecord.BumpersAsBody(data[4]); CarRecord.OwnTables(data[4], name);  // its bumpers in the body's paint
                 Lamps.MoveLights(main);  // the light of its lamps comes from the model's lamps
@@ -386,6 +387,7 @@ namespace Czft
                 {
                     var rec = new CarRecord(data[r]); rec.Rename(renamed); rec.SettleMaps();
                     byte[] wide = r == 0 ? CarRecord.StylesWithBodyBumpers(CarRecord.WithLights(data[r], CarRecord.MissingLights(data[r], Lamps.Plan == null || Lamps.Plan.Model == null ? null : Lamps.Plan.Model.Where(kv => kv.Value.Count > 0).Select(kv => kv.Key)))) : data[r];
+                    if (r == 0) CarRecord.LedLights(wide, Lamps.Led);
                     if (r == 0 && LampSeam.Brake) wide = CarRecord.BrakeOnLid(wide, Record(game, dataDir, SharedLights, true, "lights"), name);
                     if (wide.Length != data[r].Length) CarRecord.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), wide);
                     else Zft.WriteLoose(Path.Combine(dir, Records[r] + ".zmt"), data[r], rsc[r]);

@@ -47,23 +47,19 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.5.0", UpdatesDate = "2026-12-27";
+        public const string UpdatesVersion = "1.5.1", UpdatesDate = "2026-12-27";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "مع مودات السيارات الثانية", "سياراتك وسيارات المودات الثانية تشتغل سوا، بدون الكراش اللي كان يصير لما ترسبن سيارة منها." },
-                new[] { "التلبيسات", "تركب صح على السيارات اللي تضيفها، والمعاينة تطابق اللعبة، والمحفوظ ما يضيع." },
-                new[] { "ملصقات الزجاج", "المعاينة بالقياس الحقيقي، وتشتغل على الزجاج الخلفي المقسوم." },
-                new[] { "لمبات باب الشنطة", "تتحرك مع الباب لما ينفتح، والباب اللي يفتح على الجنب يفتح صح." },
-                new[] { "الداخلية", "البرنامج يعتمد أسماء المصمم للدركسون والكراسي والقير بدل ما يخمنها." },
-                new[] { "تقرير المشاكل", "يجمع سجل آخر كراش وسجلات المودات الثانية." } } },
+                new[] { "يدين السواق", "تمسك دركسون السيارة اللي تضيفها نفسه، بمكانه وميلانه وحجمه، بدل ما تمسك الهوا." },
+                new[] { "أنوار LED", "سيارتك تاخذ إضاءة LED من اللعبة إذا المصمم كتب .led بعد اسم اللمبة." },
+                new[] { "أنوار النهار", "شريط النهار صار لمبة لحالها، بالاسمين drlight_lf و drlight_rf." },
+                new[] { "الفرامل", "لمبات الرفرف ولمبات باب الشنطة تولّع كلها مع بعض لما تدعس فرامل." } } },
             { "en", new[] {
-                new[] { "Beside other car mods", "Your cars and another mod's cars work together, without the crash when one of theirs was spawned." },
-                new[] { "Liveries", "Sit right on the cars you add, the preview matches the game, and saved ones are not lost." },
-                new[] { "Window stickers", "Previewed at their real size, and they work on a split rear window." },
-                new[] { "Boot lamps", "Move with the lid when it opens, and a side-hinged rear door opens the right way." },
-                new[] { "Cabin", "The designer's names for the steering wheel, seats and shifter are used, not guessed." },
-                new[] { "Problem report", "Collects the last crash record and other mods' logs." } } },
+                new[] { "Driver's hands", "Hold the added car's own steering wheel, at its place, lean and size, instead of the air." },
+                new[] { "LED lamps", "Your car gets the game's LED light when the designer writes .led after a lamp's name." },
+                new[] { "Daytime lamps", "The daytime strip is a lamp of its own, named drlight_lf and drlight_rf." },
+                new[] { "Brakes", "The lamps on the body and those on the boot lid all light together when you brake." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -254,7 +250,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.5.0";
+        public const string AppVersion = "1.5.1";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;

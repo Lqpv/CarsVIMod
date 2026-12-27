@@ -15,7 +15,7 @@ namespace Czft
         static readonly Regex Exact = new Regex(@"^((headlight|taillight|brakelight|reversinglight)_[lr]|indicator_[lr][fr])$");
 
         /// <summary>a lamp's word and nothing more, its cover's too</summary>
-        public static readonly Regex Word = new Regex(@"^((headlight|taillight|brakelight|reversinglight)_[lr]|brakelight_m|(taillight|reversinglight)_m1?|indicator_[lr][frm]|indicator_[lr]r1|foglight_[lr][fr])(_glass)?$");
+        public static readonly Regex Word = new Regex(@"^((headlight|taillight|brakelight|reversinglight)_[lr]|brakelight_m|(taillight|reversinglight)_m1?|indicator_[lr][frm]|indicator_[lr]r1|foglight_[lr][fr]|drlight_[lr]f)(_glass)?$");
 
         public static string Head(Piece p) { string n = p.Name ?? ""; int d = n.IndexOf('.'); return d < 0 ? n : n.Substring(0, d); }
 
@@ -140,7 +140,7 @@ namespace Czft
                 else if (kind == null || head.StartsWith("brakelight_m") || Math.Abs(x) < 0.12) continue;
                 else if (kind == "head" && y > mid && amber(c) && (b.Hi[0] - b.Lo[0]) * (b.Hi[2] - b.Lo[2]) < 0.5 * headSize) { name = "indicator_" + side + "f." + rest; tell("amber by the head lamp: indicator"); }
                 else if ((kind == "head" || kind == "fog") && y > mid && !double.IsNaN(headZ) && z < headZ - 0.25 && !amber(c)) { name = "foglight_" + side + "f." + rest; if (kind != "fog") tell("fog lamp by its place"); }
-                else if (kind == "fog") continue;
+                else if (kind == "fog" || kind == "drl") continue;
                 else
                 {
                     string word = kind == "head" ? "headlight_" + side : kind == "ind" ? "indicator_" + side + (y > mid ? "f" : "r") : (head.StartsWith("taillight") ? "taillight_" : head.StartsWith("brakelight") ? "brakelight_" : "reversinglight_") + side;

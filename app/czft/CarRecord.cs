@@ -358,10 +358,12 @@ namespace Czft
             var had = from[BitConverter.ToUInt32(image, place)]; CarRecord of = had.Key == image ? r : g; int n = BitConverter.ToInt32(had.Key, had.Value + 0x18); ulong p = BitConverter.ToUInt64(had.Key, had.Value + 0x20);
             int start = (int)of.Blocks[(int)(p & 0xFFFFF) - 1].At + (int)(p >> 20); var rows = new List<byte[]>();
             for (int i = 0; i < n; i++) { var row = new byte[64]; Buffer.BlockCopy(had.Key, start + i * 64, row, 0, 64); rows.Add(row); }
+            // (a lamp key lights one bone, the last row's: each lamp added takes a key of its own, one of the middle lamps the car lacks)
+            int spare = 6;
             foreach (string[] w in new[] { new[] { "taillight_l", "brakelight_l", "taillight_m" }, new[] { "taillight_r", "brakelight_r", "taillight_m1" } })
             {
                 byte[] like = rows.FirstOrDefault(x => BitConverter.ToUInt32(x, 4) == Gta5.Joaat(w[0])), own = like ?? rows.FirstOrDefault(x => BitConverter.ToUInt32(x, 4) == Gta5.Joaat(w[1])); if (own == null) return image;
-                foreach (string bone in like == null ? new[] { w[0], w[2] } : new[] { w[2] }) { var row = (byte[])own.Clone(); BitConverter.GetBytes(Gta5.Joaat(bone)).CopyTo(row, 4); rows.Add(row); }
+                foreach (string bone in like == null ? new[] { w[0], w[2] } : new[] { w[2] }) { uint key = Gta5.Joaat("brakelight_m" + spare--); rows.RemoveAll(x => BitConverter.ToUInt32(x, 0) == key); var row = (byte[])own.Clone(); BitConverter.GetBytes(key).CopyTo(row, 0); BitConverter.GetBytes(Gta5.Joaat(bone)).CopyTo(row, 4); rows.Add(row); }
             }
             // the car's list of its objects, one longer
             int root = (int)r.Blocks[r.root].At, count = BitConverter.ToInt32(image, root + 0x28); ulong lp = BitConverter.ToUInt64(image, root + 0x30); int lb = (int)(lp & 0xFFFFF) - 1;
@@ -389,6 +391,25 @@ namespace Czft
             BitConverter.GetBytes(count + 1).CopyTo(res, root + 0x28); BitConverter.GetBytes(count + 1).CopyTo(res, root + 0x2c); BitConverter.GetBytes((ulong)(blocks + 3)).CopyTo(res, root + 0x30);
             BitConverter.GetBytes(name).CopyTo(res, place);
             new CarRecord(res).Objects(); return res;
+        }
+        // The LED set of a group in place of the one with bulbs; `kinds`: which lamps are LED ("head stop fog").
+        static readonly string[,] LedSets = { { "head", "78ac02bc", "4fcd970c" }, { "stop", "f2f2c98b", "2e0e0ec9" }, { "stop", "3bfdca20", "75a1f609" }, { "fog", "00c86367", "a8c72911" } };
+        public static int LedLights(byte[] image, string kinds)
+        {
+            if (string.IsNullOrEmpty(kinds)) return 0; var r = new CarRecord(image); Shape s; int done = 0; if (!r.Shapes.TryGetValue(PartObject, out s) || s.Size != 0x50) return 0;
+            var own = new Dictionary<uint, uint>(); foreach (int at in r.ElementsOf(0x865400aa)) own[BitConverter.ToUInt32(image, at + 8)] = BitConverter.ToUInt32(image, at + 16);
+            for (int i = 0; i < LedSets.GetLength(0); i++)
+            {
+                if (Array.IndexOf(kinds.Split(' '), LedSets[i, 0]) < 0) continue; uint group = Convert.ToUInt32(LedSets[i, 1], 16), led = Convert.ToUInt32(LedSets[i, 2], 16); var bulbs = new HashSet<uint>();
+                for (int k = 0; k < LampSets.GetLength(0); k++) if (LampSets[k, 0] == LedSets[i, 1]) foreach (string n in LampSets[k, 2].Split(' ')) bulbs.Add(Convert.ToUInt32(n, 16));
+                foreach (int at in r.ElementsOf(PartObject))
+                {
+                    int first; List<uint> names = r.Names(at + 0x10, out first); if (names.Contains(led)) continue;
+                    int n = names.FindIndex(x => { uint g; return bulbs.Contains(x) || own.TryGetValue(x, out g) && g == group; }); if (n < 0) continue;
+                    BitConverter.GetBytes(led).CopyTo(image, first + n * 4); done++;
+                }
+            }
+            return done;
         }
         public static byte[] WithLights(byte[] image, params uint[] sets)
         {

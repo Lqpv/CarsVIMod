@@ -29,8 +29,15 @@ namespace Czft
             if (bone.StartsWith("reversinglight")) return "rev";
             if (bone.StartsWith("indicator")) return "ind";
             if (bone.StartsWith("foglight")) return "fog";
+            if (bone.StartsWith("drlight_") && bone.EndsWith("f")) return "drl";
             return null;
         }
+
+        // Lamps the model's maker marked as LED ("headlight_l.led"): their kinds, "head stop fog". The game's own cars have two
+        // sets of lights for each lamp, one with bulbs (warm, slow to go out) and one with LEDs, and the record names one.
+        public static string Led = "";
+        public static bool IsLed(Piece p) { return System.Text.RegularExpressions.Regex.IsMatch(p.Name ?? "", @"\.led(\b|_|$)", System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
+        public static string LedOf(List<Piece> pieces) { return string.Join(" ", pieces.Where(p => Glows(p) && IsLed(p)).Select(p => Kind(BoneOf(p))).Where(k => k != null).Distinct().OrderBy(k => k).ToArray()); }
 
         public static bool Glows(Piece q) { return q.Role == "lightinner" || q.Role == "lens" || q.Role == "emissive"; }
 

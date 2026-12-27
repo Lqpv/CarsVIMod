@@ -600,7 +600,7 @@ namespace Czft
         static double[] ExhaustExtra = new double[3];
         // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
         // installed again. A car with a lower number, or none, was made the old way.
-        internal const int MakeNow = 4;
+        internal const int MakeNow = 5;
 
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {
@@ -836,6 +836,8 @@ namespace Czft
             Dictionary<string, double[]> places = SeatFit.Places(stock, pieces, WheelAt, hints, tell, out sat);
             SeatFit.Upholster(pieces, places, sat, tell);
             { double side = 0; foreach (var p in pieces.Where(q => q.Role == "paint" || q.Role == "paintdoor")) for (int i = 0; i < p.P.Length; i += 3) side = Math.Max(side, Math.Abs(p.P[i])); if (Environment.GetEnvironmentVariable("CZFT_NOBARE") == null) SelfCheck.Bare(pieces, places, side, tell); }
+            // the driver's hands on the wheel (Rider.cs)
+            WheelAt = Rider.Meet(stock, pieces, places, WheelAt, tell);
             SelfCheck.Said(work, pieces, model, tell);
             if (model.Pictures != null && roles.ContainsKey("trim"))
             {
@@ -1069,6 +1071,8 @@ namespace Czft
             var job = new Dictionary<string, object> {
                 { "car", carName }, { "name", name }, { "wheelbase", car.Wb }, { "track", car.Track }, { "front_axle_y", car.FrontY }, { "axle_z", car.AxleZ },
                 { "box", new[] { car.Lo, car.Hi } }, { "roles", roles }, { "keep", keep }, { "alias", alias }, { "upholstery", Upholstered }, { "budget", budget }, { "flip", flip }, { "scale", scale }, { "detail", Detail }, { "lamps", LampSpec }, { "stretch", stretch }, { "size", Size } };
+            if (Rider.Layout != 0) job["layout"] = Rider.Layout.ToString("x8");
+            job["led"] = Lamps.LedOf(pieces);
             if (stockAxles != null) job["axles"] = new[] { frontY, rearY, frontHalf, rearHalf };
             // (a car that hangs a plate at an end and a model with none there: the plate starts where the game car's is)
             foreach (Bone pb in Zft.Bones(stock.Res, stock.Drawable))
@@ -2612,6 +2616,7 @@ namespace Czft
                 Prep(work, carName, job.ContainsKey("flip") && (bool)job["flip"], job.ContainsKey("stretch") && (bool)job["stretch"], job.ContainsKey("scale") ? Num(job["scale"]) : 1.0, true);
                 job = ReadJson(jobFile);
             }
+            Rider.Layout = job.ContainsKey("layout") ? Convert.ToUInt32(job["layout"].ToString(), 16) : 0; Lamps.Led = job.ContainsKey("led") ? job["led"].ToString() : "";
             string outFile = Path.Combine(work, name + ".zft");
             Say(10, Two.T("أحوّل إلى ملف اللعبة (يطول شوي)", "Converting to the game's file (takes a while)"));
             var log = new StringBuilder();

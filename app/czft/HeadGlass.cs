@@ -18,7 +18,7 @@ namespace Czft
         {
             bool pane; int made = 0; var left = new Dictionary<string, int>();
             Func<Piece, Regex, bool> lamp = (p, r) => { string b = p.Tris > 0 ? ScratchSkeleton.LampOf(p, out pane) : null; return b != null && r.IsMatch(b); };
-            var head = new Regex("^(headlight|foglight_[lr]f)"); var heads = pieces.Where(p => p.Role == "lightinner" && p.Rigid == null && lamp(p, head) && Plain(p, model)).ToList(); if (heads.Count == 0) return;
+            var head = new Regex("^(headlight|foglight_[lr]f)"); var heads = pieces.Where(p => p.Role == "lightinner" && p.Rigid == null && !Lamps.IsLed(p) && lamp(p, head) && Plain(p, model)).ToList(); if (heads.Count == 0) return;
             double all = 0; int n = 0; foreach (Piece p in pieces) for (int i = 1; i < p.P.Length; i += 3) { all += p.P[i]; n++; } double mid = all / Math.Max(1, n);
             foreach (Piece p in heads)
             {
