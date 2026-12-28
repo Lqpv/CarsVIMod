@@ -18,9 +18,10 @@ namespace Czft
     static class Runners
     {
         static readonly byte[][] Marks = { Encoding.ASCII.GetBytes("_NO_MODS"), Encoding.ASCII.GetBytes("XInputGetState"), Encoding.ASCII.GetBytes("SDL_GetGamepad") };
+        const string OwnList = "_MODS", NamedFolder = "_MODS_DIR";
         static readonly Dictionary<string, int> Known = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
-        // What the program is: 2 a runner of the family, 1 a program of the family that reads no pads (a
+        // What the program is: 3 a runner that reads one mods folder of its own (see Own), 2 a runner of the family, 1 a program of the family that reads no pads (a
         // launcher), 0 neither. The answer is kept while the file stays as it is.
         public static int Kind(string file)
         {
@@ -31,8 +32,10 @@ namespace Czft
                 string key = info.FullName + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
                 int known;
                 lock (Known) if (Known.TryGetValue(key, out known)) return known;
-                bool[] held = Holds(info.FullName, Marks);
-                known = !held[0] ? 0 : held[1] || held[2] ? 2 : 1;
+                string own = Prefix(file);
+                bool[] held = Holds(info.FullName, Marks.Concat(new[] { Encoding.ASCII.GetBytes(own + OwnList), Encoding.ASCII.GetBytes(own + NamedFolder) }).ToArray());
+                bool pads = held[1] || held[2];
+                known = held[0] ? (pads ? 2 : 1) : pads && own.Length > 2 && held[3] && !held[4] ? 3 : 0;
                 lock (Known) Known[key] = known;
                 return known;
             }
@@ -40,6 +43,26 @@ namespace Czft
         }
 
         public static bool IsRunner(string file) { return Kind(file) > 0; }
+
+        // Some runners are not of the family: they have no "_NO_MODS" but a list of the mods that are on,
+        // "<NAME>_MODS", and read them from "%LOCALAPPDATA%\<Name>\mods" only. <NAME> is the first word of the
+        // program's name ("name-engine.exe").
+        static string Prefix(string file)
+        {
+            string name = Path.GetFileNameWithoutExtension(file);
+            int n = 0;
+            while (n < name.Length && (name[n] < 128 && char.IsLetterOrDigit(name[n]))) n++;
+            return name.Substring(0, n).ToUpperInvariant();
+        }
+
+        static string OwnMods(string file)
+        {
+            string name = Prefix(file);
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), name.Substring(0, 1) + name.Substring(1).ToLowerInvariant(), "mods");
+        }
+
+        // Whether the folder's runner loads only the mods its player has switched on in it.
+        public static bool BySwitch(string dir) { return Programs(dir).Any(f => Kind(f) == 3); }
 
         // Which of the texts the file holds (read in pieces: a runner is tens of megabytes).
         static bool[] Holds(string file, byte[][] marks)
@@ -91,7 +114,18 @@ namespace Czft
                     if (kind == 2) list.Add(f); else if (kind == 1) others.Add(f);
                 }
             }
-            return list.Count > 0 ? list : others;
+            if (list.Count > 0) return list;
+            if (others.Count > 0) return others;
+            // The runners with a mods folder of their own keep their engine in "native".
+            return OwnPrograms(dir, Path.Combine(dir, "native"), Path.Combine(dir, "bin", "native"));
+        }
+
+        static List<string> OwnPrograms(params string[] dirs)
+        {
+            var list = new List<string>();
+            foreach (var d in dirs)
+                try { if (Directory.Exists(d)) list.AddRange(Directory.GetFiles(d, "*.exe").Where(f => Kind(f) == 3)); } catch { }
+            return list;
         }
 
         // The mods folder of a program in `exeDir` for the mod file `dll`: where the mod already is (both
@@ -125,7 +159,7 @@ namespace Czft
             try
             {
                 foreach (var exe in Programs(dir))
-                    foreach (var m in ModsOf(Path.GetDirectoryName(exe), dll))
+                    foreach (var m in Kind(exe) == 3 ? new List<string> { OwnMods(exe) } : ModsOf(Path.GetDirectoryName(exe), dll))
                         if (!list.Contains(m, StringComparer.OrdinalIgnoreCase)) list.Add(m);
                 if (list.Count == 0 && byHand)
                     foreach (var m in new[] { Path.Combine(dir, "bin", "mods"), Path.Combine(dir, "mods") })
@@ -153,6 +187,13 @@ namespace Czft
                 string found = Here(s) ?? Search(s, 4);
                 if (found != null) return found;
             }
+            // Where installers put programs: there are many, so only a "native" folder right in one is looked into.
+            foreach (var place in new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles) })
+            {
+                string[] subs;
+                try { subs = place != "" && Directory.Exists(place) ? Directory.GetDirectories(place) : new string[0]; } catch { continue; }
+                foreach (var d in subs) if (OwnPrograms(Path.Combine(d, "native")).Count > 0) return d;
+            }
             return "";
         }
 
@@ -165,6 +206,7 @@ namespace Czft
             {
                 if (Directory.Exists(bin) && Directory.GetFiles(bin, "*.exe").Any(IsRunner)) return dir;
                 if (Directory.Exists(Path.Combine(dir, "mods")) && Directory.GetFiles(dir, "*.exe").Any(IsRunner)) return dir;
+                if (OwnPrograms(Path.Combine(dir, "native"), Path.Combine(bin, "native")).Count > 0) return dir;
             }
             catch { }
             return null;

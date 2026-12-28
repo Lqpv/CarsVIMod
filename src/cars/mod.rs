@@ -147,8 +147,11 @@ fn start() {
     let _ = FILES.set(files);
     // SAFETY: a notification callback of the right shape, kept for the life of the process.
     unsafe { watch_modules() };
+    // Mapped before this DLL (runners that load their mods last, or whose program is the game): hooked now,
+    // before any of its code runs.
+    // SAFETY: modules of this process (the loader's lock is held: none goes meanwhile), checked before they are read.
+    unsafe { scan_modules() };
     let _ = std::thread::Builder::new().name("carloader-start".into()).spawn(|| {
-        // In case the game was mapped before this DLL.
         for _ in 0..600 {
             std::thread::sleep(std::time::Duration::from_millis(100));
             if INSTALLED.load(Relaxed) {

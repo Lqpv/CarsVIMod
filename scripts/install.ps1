@@ -57,7 +57,13 @@ function Test-Contains([string]$File, [string]$Text) {
     } finally { $stream.Dispose() }
 }
 
-# What a program is: 2 a runner of the family, 1 a program of the family that reads no pads (a launcher), 0 neither.
+# The first word of a program's name, in capitals ("name-engine.exe": NAME).
+function Get-Prefix([string]$File) {
+    return ([regex]::Match([System.IO.Path]::GetFileNameWithoutExtension($File), '^[A-Za-z0-9]*').Value).ToUpperInvariant()
+}
+
+# What a program is: 3 a runner that reads one mods folder of its own (no "_NO_MODS", but a list of the mods that
+# are on, "<NAME>_MODS"; the folder is %LOCALAPPDATA%\<Name>\mods), 2 a runner of the family, 1 a program of the family that reads no pads (a launcher), 0 neither.
 function Test-Runner([string]$File) {
     try {
         $info = Get-Item -LiteralPath $File -ErrorAction Stop
@@ -68,6 +74,11 @@ function Test-Runner([string]$File) {
             if (Test-Contains $info.FullName $RunnerMark) {
                 $kind = 1
                 foreach ($m in $PadMarks) { if (Test-Contains $info.FullName $m) { $kind = 2; break } }
+            } else {
+                $own = Get-Prefix $info.FullName
+                if ($own.Length -gt 2 -and (Test-Contains $info.FullName ($own + '_MODS')) -and -not (Test-Contains $info.FullName ($own + '_MODS_DIR'))) {
+                    foreach ($m in $PadMarks) { if (Test-Contains $info.FullName $m) { $kind = 3; break } }
+                }
             }
             $RunnerKnown[$key] = $kind
         }
@@ -88,8 +99,24 @@ function Get-Runners([string]$Dir) {
             if ($kind -eq 2) { $list += $exe.FullName } elseif ($kind -eq 1) { $others += $exe.FullName }
         }
     }
-    if ($list.Count -eq 0) { return $others }
-    return $list
+    if ($list.Count -gt 0) { return $list }
+    if ($others.Count -gt 0) { return $others }
+    return @(Get-OwnRunners $Dir)
+}
+
+# The runners with a mods folder of their own: they keep their engine in "native".
+function Get-OwnRunners([string]$Dir) {
+    foreach ($d in @($Dir, (Join-Path $Dir 'native'), (Join-Path $Dir 'bin\native'))) {
+        if (-not (Test-Path -LiteralPath $d -PathType Container)) { continue }
+        foreach ($exe in @(Get-ChildItem -LiteralPath $d -Filter '*.exe' -File -ErrorAction SilentlyContinue)) {
+            if ((Test-Runner $exe.FullName) -eq 3) { $exe.FullName }
+        }
+    }
+}
+
+function Get-OwnMods([string]$File) {
+    $name = Get-Prefix $File
+    return Join-Path $env:LOCALAPPDATA ($name.Substring(0, 1) + $name.Substring(1).ToLowerInvariant() + '\mods')
 }
 
 # The mods folder of a program in $ExeDir: where the mod already is (both places if it is in both), else the
@@ -113,7 +140,8 @@ function Get-ModsDirs([string]$Dir, [switch]$ByHand) {
     $list = @()
     if (-not $Dir -or -not (Test-Path -LiteralPath $Dir -PathType Container)) { return $list }
     foreach ($exe in @(Get-Runners $Dir)) {
-        foreach ($m in @(Get-ModsOf (Split-Path -Parent $exe))) {
+        $where = if ((Test-Runner $exe) -eq 3) { Get-OwnMods $exe } else { Get-ModsOf (Split-Path -Parent $exe) }
+        foreach ($m in @($where)) {
             if ($list -notcontains $m) { $list += $m }
         }
     }
@@ -149,11 +177,23 @@ function Find-LarpDirs {
     ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique
     foreach ($s in $starts) {
         foreach ($exe in @(Get-ChildItem -LiteralPath $s -Filter '*.exe' -Recurse -Depth 4 -File -ErrorAction SilentlyContinue)) {
+            if ($exe.Directory.Name -ieq 'native') {
+                $dir = $exe.Directory.Parent.FullName
+                if (-not $found.Contains($dir) -and (Test-Runner $exe.FullName) -eq 3) { $found.Add($dir) }
+                continue
+            }
             $inBin = $exe.Directory.Name -ieq 'bin'
             if (-not $inBin -and -not (Test-Path -LiteralPath (Join-Path $exe.Directory.FullName 'mods') -PathType Container)) { continue }
             $dir = if ($inBin) { $exe.Directory.Parent.FullName } else { $exe.Directory.FullName }
             if ($dir -like '*\target\*' -or $dir -like '*Manual6-Custom-Backup*' -or $dir -like '*\backups\*' -or $found.Contains($dir)) { continue }
             if ((Test-Runner $exe.FullName) -gt 0) { $found.Add($dir) }
+        }
+    }
+    # Where installers put programs: only a "native" folder right in one is looked into.
+    foreach ($s in @((Join-Path $env:LOCALAPPDATA 'Programs'), $env:ProgramFiles)) {
+        foreach ($d in @(Get-ChildItem -LiteralPath $s -Directory -ErrorAction SilentlyContinue)) {
+            if ($found.Contains($d.FullName) -or -not (Test-Path -LiteralPath (Join-Path $d.FullName 'native') -PathType Container)) { continue }
+            if (@(Get-ChildItem -LiteralPath (Join-Path $d.FullName 'native') -Filter '*.exe' -File -ErrorAction SilentlyContinue | Where-Object { (Test-Runner $_.FullName) -eq 3 }).Count -gt 0) { $found.Add($d.FullName) }
         }
     }
     return $found
@@ -294,6 +334,9 @@ foreach ($Mods in $ModsDirs) {
 
 Say ""
 Say "  Done. CarsVIMod is installed." Green
+if (@(Get-Runners $LarpDir | Where-Object { (Test-Runner $_) -eq 3 }).Count -gt 0) {
+    Say "  Your runner loads only the mods that are on: turn CarsVIMod on in its Mods tab." Yellow
+}
 Say "  Pad: B+X = manual on/off, B = up, X = down, LB = clutch." Gray
 Say "  Gear gauge: shown while driving; style and place in the in-game menu (R1 + Right or Home) or on the Gauge page of CarsVIMod.exe. Your cars: the first row of that menu." Gray
 Say "  Log: logs\manual6.log beside the mods folder. MANUAL6=0 turns the gearbox part off, CARSVIMOD_CARS=0 the cars, MANUAL6_OVERLAY=0 the display." Gray

@@ -18,7 +18,7 @@ use super::{base, peek};
 use super::hook::Regs;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, AtomicU64, AtomicU8, Ordering::Relaxed};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering::Relaxed};
 
 /// Where the game's code finds its TLS array: larp rewrites the game's `gs:[0x58]` reads into calls to a
 /// stub returning `gs:[0x58] + N`, N being the slot the game's image got this run (it changes with what
@@ -187,6 +187,9 @@ static GIVEN_AT: AtomicU64 = AtomicU64::new(0);
 /// Since when our copy, given its garage, is being sent away (ms; 0 when it is not), and whether its
 /// "left the zone" event is still to be given.
 static LEAVING_AT: AtomicU64 = AtomicU64::new(0);
+/// When the menu was left (ms; 0: not on the way out), and how long the way out may take.
+static EXIT_AT: AtomicU64 = AtomicU64::new(0);
+const EXIT_MS: u64 = 10_000;
 static LEAVE_OWED: AtomicU8 = AtomicU8::new(0);
 /// When the garage last would not take the car (ms; 0 once asked again).
 static REFUSED_AT: AtomicU64 = AtomicU64::new(0);
@@ -296,6 +299,11 @@ fn leave_done() {
     SCENE_CAMERA.store(0, Relaxed);
     if MOVING.swap(0, Relaxed) != 0 { VOLUMES_DROP.store(1, Relaxed); }
     tracing::info!("garage menu: closed");
+}
+
+/// Whether the garage runs for the mod's menu now.
+pub(crate) fn ours_open() -> bool {
+    MOVING.load(Relaxed) != 0
 }
 
 fn spot() -> [f32; 3] {
@@ -421,6 +429,7 @@ unsafe extern "C" fn on_native_pre(regs: *mut Regs) {
     {
         let (handler, args, _, argc, _) = native_slots(regs);
         making_pre(handler, args, argc);
+        view_anchor_pre(handler);
         view_pre(handler, args, argc);
         fixed_camera_pre(handler, args, argc);
         scene_pre(handler, args, argc);
@@ -623,7 +632,10 @@ unsafe extern "C" fn on_store_byte(regs: *mut Regs, _rsi: u64) {
         // Our copy sent away, back to waiting.
         if ours && value == 0 && (old == 1 || old == 9) && LEAVING_AT.load(Relaxed) != 0 { leave_done(); }
         // The menu left (5 -> 7): the drive out waits for the real "left the zone".
-        if old == 5 && value == 7 { HOLD.store(0, Relaxed); }
+        if old == 5 && value == 7 {
+            HOLD.store(0, Relaxed);
+            if ours && MOVING.load(Relaxed) != 0 { EXIT_AT.store(super::ms().max(1), Relaxed); }
+        }
         // A garage's menu up, the game's own visit or ours: the shop's machine, which came by the drive in
         // (2 -> 3), reaches the menu (4 -> 5) and stays there until the menu is left.
         if old == 2 && value == 3 { MENU_COMING.store(target, Relaxed); }
@@ -781,6 +793,13 @@ unsafe extern "C" fn on_run(regs: *mut Regs, _rsi: u64) {
         REFUSED_AT.store(now.max(1), Relaxed);
         leave(now);
         tracing::info!("garage menu: the garage does not take this car: stopped");
+    }
+    // The way out takes some 4 s; one that does not end is ended here, or the menu could not be opened again.
+    let exit = EXIT_AT.load(Relaxed);
+    if exit != 0 && (MOVING.load(Relaxed) == 0 || now.saturating_sub(exit) > EXIT_MS) && EXIT_AT.swap(0, Relaxed) != 0
+        && MOVING.load(Relaxed) != 0 && LEAVING_AT.load(Relaxed) == 0 {
+        leave(now);
+        tracing::warn!("garage menu: the way out did not end: closed");
     }
     let leaving = LEAVING_AT.load(Relaxed);
     if leaving != 0 && now.saturating_sub(leaving) > LEAVE_MS { leave_done(); }
@@ -1487,85 +1506,58 @@ fn making_begins() {
 
 /// Before a native call: the menu's first "stop showing script cameras" is the end of its making.
 fn making_pre(handler: u32, args: u64, argc: u32) {
-    if handler == TAB_VIEW {
-        if args != 0 && argc != 0 && ours_moving().is_some_and(|obj| code_at(obj) == TAB_VIEW_AT) { TABS.fetch_add(1, Relaxed); }
-        return;
-    }
     if handler != SHOW_CAMERAS || args == 0 || argc == 0 { return; }
     let Some(obj) = ours_moving() else { return };
     let at = code_at(obj);
     if !MENU_HIDES_AT.contains(&at) { return; }
-    if at == MENU_HIDES_AT[0] { VIEWS.fetch_add(1, Relaxed); }
     let since = MAKING_SINCE.swap(0, Relaxed);
     if since == 0 { return; }
     tracing::info!(ms = super::ms().saturating_sub(since), waits_skipped = MAKING_SKIPS.load(Relaxed), frames = MAKING_TURNS.load(Relaxed),
         "garage menu: the menu is made");
-    frame_the_car();
 }
 
-/// A tab entered names its view to the menu's camera (the native, and where the script calls it), and the
-/// camera's manager then changes its view ([`MENU_HIDES_AT`]'s first): both counted, for [`frame_the_car`].
-const TAB_VIEW: u32 = 0x4BF_9490;
-const TAB_VIEW_AT: u64 = 0x93_8100;
-static TABS: AtomicU32 = AtomicU32::new(0);
-static VIEWS: AtomicU32 = AtomicU32::new(0);
+// ---- The menu's camera: around the car ----
+//
+// The menu's camera manager (0x13db31 of the shared part) keeps the point its views turn around as a place of
+// its own, copied from the garage's definition: no native is asked for it, so away from the garage it stayed
+// at the garage while the car stood elsewhere. Each time the manager takes a view it first makes the call
+// below; that kept point is moved to the car there, before it is used.
+const TAKES_VIEW: u32 = 0x3CD_0890;
+const TAKES_VIEW_AT: u64 = 0x13_DB3B;
+/// The point (x, y, z) in the manager's object.
+const VIEW_POINT: u64 = 0x28;
+const LAST_VEHICLE: u64 = 0x450_1530;
+const ENTITY_COORDS: u64 = 0x3C0_9D00;
+/// How far the car may have rolled since the garage was asked for (m).
+const ROLLED: f32 = 60.0;
 
-/// The pad's buttons for the tab before and the tab after (XInput's), how long one is held (ms), how long
-/// the menu is left alone first, and how long a tab and a view are waited for.
-const TAB_BEFORE: u16 = 0x0100;
-const TAB_AFTER: u16 = 0x0200;
-const TAP_MS: u64 = 80;
-const TAP_AFTER_MS: u64 = 150;
-const TAB_WAIT_MS: u64 = 600;
-const VIEW_WAIT_MS: u64 = 2_500;
-static TAP: AtomicU32 = AtomicU32::new(0);
-static TAP_UNTIL: AtomicU64 = AtomicU64::new(0);
-
-/// The pad buttons (XInput's) the game is given as held just now: the mod's own presses in the garage menu.
-pub(crate) fn pad_tap() -> u16 {
-    if TAP_UNTIL.load(Relaxed) != 0 && super::ms() < TAP_UNTIL.load(Relaxed) { TAP.load(Relaxed) as u16 } else { 0 }
+fn view_anchor_pre(handler: u32) {
+    if handler != TAKES_VIEW { return; }
+    let Some(obj) = ours_moving() else { return };
+    if code_at(obj) != TAKES_VIEW_AT { return; }
+    // The function's first argument: the manager.
+    let manager = peek::<u64>(obj + 0x48).and_then(|frame| peek::<u64>(frame + 0x10)).and_then(peek::<u64>).unwrap_or(0);
+    if manager < 0x1_0000 { return; }
+    let Some(was) = peek::<[u32; 3]>(manager + VIEW_POINT) else { return };
+    car_again();
+    let mut point = was;
+    shift_lanes(&mut point);
+    if point == was { return; }
+    // SAFETY: the manager's own field, just read whole there and found to be a place near the garage's spot;
+    // its script is stopped at this call.
+    unsafe { *((manager + VIEW_POINT) as *mut [u32; 3]) = point; }
+    tracing::info!(x = f32::from_bits(point[0]), y = f32::from_bits(point[1]), z = f32::from_bits(point[2]), "garage menu: the menu's camera turns around the car");
 }
 
-/// The menu's camera frames the car (around it, turned by the stick) only when its view changes: at the
-/// opening it has no frame, and away from the garage it showed the garage itself until the player went to
-/// another tab's view and back. So that is done for them as the menu opens: the tab before (the last one,
-/// with a view of its own), and once the camera has changed its view, the tab after (the first again).
-fn frame_the_car() {
-    std::thread::spawn(|| {
-        let nap = |ms: u64| std::thread::sleep(std::time::Duration::from_millis(ms));
-        let began = super::ms();
-        nap(TAP_AFTER_MS);
-        for (i, button) in [TAB_BEFORE, TAB_AFTER].into_iter().enumerate() {
-            let (tabs, views) = (TABS.load(Relaxed), VIEWS.load(Relaxed));
-            let went = || TABS.load(Relaxed) != tabs || VIEWS.load(Relaxed) != views;
-            // By the pad (whichever is read), and when the menu did not take that, by the keyboard's key.
-            for by_key in [false, true, false, true] {
-                if MOVING.load(Relaxed) == 0 { return; }
-                if by_key {
-                    if !super::keys::tap_tab(i == 1) { continue; }
-                } else {
-                    TAP.store(u32::from(button), Relaxed);
-                    TAP_UNTIL.store(super::ms() + TAP_MS, Relaxed);
-                }
-                for _ in 0..TAB_WAIT_MS / 10 {
-                    if went() { break; }
-                    nap(10);
-                }
-                if went() { break; }
-            }
-            if !went() {
-                tracing::warn!(step = i, "garage menu: the menu did not take the tab button (its camera is left as it is)");
-                return;
-            }
-            // The camera's manager must have seen the other tab's view before the first one is asked again.
-            for _ in 0..VIEW_WAIT_MS / 10 {
-                if VIEWS.load(Relaxed) != views || MOVING.load(Relaxed) == 0 { break; }
-                nap(10);
-            }
-            nap(TAP_MS + 40);
-        }
-        tracing::info!(ms = super::ms().saturating_sub(began), "garage menu: the menu's camera is brought to the car");
-    });
+/// Where the car stands now: it may have rolled a little while the menu was being made.
+fn car_again() {
+    let b = base();
+    let car = call_with(b + LAST_VEHICLE, &mut [0; 2]);
+    if car[0] == 0 { return; }
+    let at = call_with(b + ENTITY_COORDS, &mut [car[0], car[1], 0]);
+    let at = [at[0] as u32, (at[0] >> 32) as u32, at[1] as u32];
+    let near = (0..3).all(|i| (f32::from_bits(at[i]) - f32::from_bits(CAR_AT[i].load(Relaxed) as u32)).abs() < ROLLED);
+    if near { for i in 0..3 { CAR_AT[i].store(u64::from(at[i]), Relaxed); } }
 }
 
 /// After an intrinsic call: while our menu is being made, its awaits of the next frame read as done.
@@ -1617,8 +1609,13 @@ const SCENE_WAITS_AT: u64 = 0x4_7CC0;
 /// the drive task names the player and the car (with only the player emptied it is still given). The last is
 /// the scene showing its camera (0x3cd5ee0 at 0x47bcc): told "do not show", so the view stays the player's
 /// until the menu opens (which then shows that camera, see `view_pre`).
-const SCENE_MOVES: [(u32, u64, u64); 4] =
-    [(0x3C1_35B0, 0x4_7A8D, 2), (0x4A9_5DE0, 0x4_7C32, 4), (0x4A9_6F40, 0x4_775D, 2), (SHOW_CAMERAS, 0x4_7BCC, 1)];
+/// Three more are the garage's own places for the car: for the menu (0xaf6ba of the shared part), and on the
+/// way out (put there at 0x65df9, then the player told to drive on, 0x44c99c0 at 0x517c6). Away from the
+/// garage the first turned the car round on its spot, and the others took it some 13 m on, into whatever was
+/// there. The car stays as it stands.
+const SCENE_MOVES: [(u32, u64, u64); 7] =
+    [(0x3C1_35B0, 0xA_F6BA, 2), (0x3C1_35B0, 0x6_5DF9, 2), (0x44C_99C0, 0x5_17C6, 4),
+     (0x3C1_35B0, 0x4_7A8D, 2), (0x4A9_5DE0, 0x4_7C32, 4), (0x4A9_6F40, 0x4_775D, 2), (SHOW_CAMERAS, 0x4_7BCC, 1)];
 static SCENE_LINES: AtomicU64 = AtomicU64::new(0);
 
 fn scene_pre(handler: u32, args: u64, argc: u32) {
@@ -1629,7 +1626,7 @@ fn scene_pre(handler: u32, args: u64, argc: u32) {
     if u64::from(argc) < slots { return; }
     // SAFETY: the call's first argument slots on the script's stack (argc of them, at least `slots`).
     unsafe { for i in 0..slots { *((args + 8 * i) as *mut u64) = 0; } }
-    if SCENE_LINES.fetch_add(1, Relaxed) < 6 { tracing::info!(at = format_args!("{at:x}"), "garage menu: the scene's move is skipped"); }
+    if SCENE_LINES.fetch_add(1, Relaxed) < 12 { tracing::info!(at = format_args!("{at:x}"), "garage menu: the scene's move is skipped"); }
 }
 
 fn scene_post(handler: u32, ret: u64, retc: u32) {
@@ -1658,14 +1655,23 @@ const RIG_BLOCK: usize = 16;
 
 /// Places near the garage's spot among these lanes (x, y, then z next) move by (car - spot).
 fn shift_lanes(lanes: &mut [u32]) {
-    let (car, s) = (core::array::from_fn::<f32, 3, _>(|i| f32::from_bits(CAR_AT[i].load(Relaxed) as u32)), spot());
+    shift_places(lanes, core::array::from_fn(|i| f32::from_bits(CAR_AT[i].load(Relaxed) as u32)), spot());
+}
+
+/// Whether a place is the garage's, not the car's: with the car some 50 m from the garage both are "near the
+/// spot", and the views that look at the car's own parts (wheels, inside) went that far past it.
+fn garage_own(x: f32, y: f32, car: [f32; 3], s: [f32; 3]) -> bool {
+    (x - s[0]).hypot(y - s[1]) < (x - car[0]).hypot(y - car[1])
+}
+
+fn shift_places(lanes: &mut [u32], car: [f32; 3], s: [f32; 3]) {
     if car[0] == 0.0 || s[0] == 0.0 { return; }
     let d = [car[0] - s[0], car[1] - s[1], car[2] - s[2]];
     let n = lanes.len();
     let near = |v: u32, c: f32, r: f32| { let f = f32::from_bits(v); f.is_finite() && (f - c).abs() < r };
     let mut i = 0;
     while i + 1 < n {
-        if near(lanes[i], s[0], 100.0) && near(lanes[i + 1], s[1], 100.0) {
+        if near(lanes[i], s[0], 100.0) && near(lanes[i + 1], s[1], 100.0) && garage_own(f32::from_bits(lanes[i]), f32::from_bits(lanes[i + 1]), car, s) {
             lanes[i] = (f32::from_bits(lanes[i]) + d[0]).to_bits();
             lanes[i + 1] = (f32::from_bits(lanes[i + 1]) + d[1]).to_bits();
             // z: the next lane, or the next word's low lane.
@@ -1696,4 +1702,26 @@ fn rig_post(handler: u32, args: u64, argc: u32) {
     if !RIG_NATIVES.contains(&handler) || MOVING.load(Relaxed) == 0 || args == 0 || argc > 16 { return; }
     if running().0 != WORLDSHOPS { return; }
     for i in 0..argc as u64 { shift_block(peek::<u64>(args + 8 * i).unwrap_or(0)); }
+}
+
+#[cfg(test)]
+mod place_tests {
+    use super::shift_places;
+
+    #[test]
+    fn only_the_garages_own_places_move_and_only_once() {
+        let (car, spot) = ([-1585.5f32, 338.8, 3.0], [-1604.876f32, 388.278, 2.348]);
+        let mut own = [-1605.06f32, 388.2, 3.3].map(f32::to_bits);
+        shift_places(&mut own, car, spot);
+        let at = own.map(f32::from_bits);
+        assert!((at[0] - car[0]).abs() < 0.5 && (at[1] - car[1]).abs() < 0.5 && (at[2] - 3.95).abs() < 0.1, "{at:?}");
+        let once = own;
+        shift_places(&mut own, car, spot);
+        assert_eq!(own, once);
+        // A wheel of the car's.
+        let mut wheel = [-1584.6f32, 340.1, 2.6].map(f32::to_bits);
+        let was = wheel;
+        shift_places(&mut wheel, car, spot);
+        assert_eq!(wheel, was);
+    }
 }

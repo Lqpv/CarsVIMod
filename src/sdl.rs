@@ -237,6 +237,7 @@ fn state(handle: usize) -> Option<Pad> {
         *a = unsafe { get_axis(pad, i as c_int) };
     }
     READ_AT.store(now.saturating_duration_since(*FIRST.get_or_init(|| now)).as_millis() as u64 + 1, Relaxed);
+    #[cfg(feature = "shop-diag")]
     let first = index == 0;
     // Test builds: buttons pressed from a file, on the first pad.
     #[cfg(feature = "shop-diag")]
@@ -252,10 +253,6 @@ fn state(handle: usize) -> Option<Pad> {
         }
     }
     if super::INSTALLED.load(Relaxed) {
-        // The mod's own presses in the garage menu, on the first pad.
-        if first {
-            bits |= super::to_bits(super::manual_gearbox::shop::pad_tap());
-        }
         let share = |a: i16| (f32::from(a) / FULL).clamp(0.0, 1.0);
         let (lt, rt) = (share(axes[LEFT_TRIGGER]), share(axes[RIGHT_TRIGGER]));
         let lx = (f32::from(axes[LEFT_X]) / FULL).clamp(-1.0, 1.0);

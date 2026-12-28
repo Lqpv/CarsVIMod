@@ -136,50 +136,6 @@ fn read(keys: &mut Keys, now: u64) {
     tracing::info!(file = ?keys.file.as_ref().map(|f| f.file_name()), gas = ?keys.gas, brake = ?keys.brake, "manual6: keyboard gas and brake keys");
 }
 
-/// The first keyboard keys of the pad's `LB` and `RB` (the garage menu's tab before and tab after).
-fn tabs(text: &str) -> (Option<u16>, Option<u16>) {
-    let (mut lb, mut rb) = (Some(0x09), Some(u16::from(b'Q')));
-    for line in text.lines() {
-        let line = line.split('#').next().unwrap_or("");
-        let Some((key, value)) = line.split_once('=') else { continue };
-        // (Not a mouse button: those are below 8.)
-        let first = || value.split(',').filter_map(vk).find(|k| *k >= 8).map(|k| k as u16);
-        match key.trim().to_ascii_lowercase().as_str() {
-            "lb" => lb = first(),
-            "rb" => rb = first(),
-            _ => {}
-        }
-    }
-    (lb, rb)
-}
-
-/// The key of the tab before (`after`: of the tab after) pressed and let go, as the keyboard's; only while
-/// the game's window is the one in front. Whether it was sent.
-pub(crate) fn tap_tab(after: bool) -> bool {
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    let (lb, rb) = tabs(&file().and_then(|f| std::fs::read_to_string(f).ok()).unwrap_or_default());
-    let Some(key) = (if after { rb } else { lb }) else { return false };
-    let send = |up: u32| {
-        // SAFETY: plain calls; one keyboard event.
-        unsafe {
-            let ki = KEYBDINPUT { wVk: key, wScan: MapVirtualKeyW(u32::from(key), 0) as u16, dwFlags: up, time: 0, dwExtraInfo: 0 };
-            SendInput(1, &INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki } }, std::mem::size_of::<INPUT>() as i32) == 1
-        }
-    };
-    let mut pid = 0u32;
-    // SAFETY: plain calls.
-    let front = unsafe {
-        GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
-        pid == std::process::id()
-    };
-    if !front || !send(0) {
-        return false;
-    }
-    std::thread::sleep(std::time::Duration::from_millis(60));
-    send(KEYEVENTF_KEYUP)
-}
-
 /// Whether a gas key and a brake key are held now, and when either last changed (`now`, and that, in ms).
 pub(crate) fn held(now: u64) -> (bool, bool, u64) {
     let cached = || {
@@ -228,13 +184,6 @@ mod tests {
         assert_eq!(vk("0x41"), Some(0x41));
         assert_eq!(vk("none"), None);
         assert_eq!(vk(""), None);
-    }
-
-    #[test]
-    fn the_tab_keys_are_the_first_keyboard_keys_of_lb_and_rb() {
-        assert_eq!(tabs("LB = Tab\nRB = Q, Mouse5\n"), (Some(0x09), Some(0x51)));
-        assert_eq!(tabs("LB = Mouse4, Z\nRB = none\n"), (Some(0x5a), None));
-        assert_eq!(tabs(""), (Some(0x09), Some(0x51)));
     }
 
     #[test]

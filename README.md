@@ -133,7 +133,7 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
   لتحت). وهو طافي، التبديل على طريقة اللعبة، والتنزيل اللي يطلّع اللفات فوق الحد ينرفض.
 - **قائمة تعديل الكراج (تجريبي)** (من المنيو): تفتح قائمة تعديل السيارة حقت اللعبة نفسها وأنت في أي مكان، بدون ما تروح
   الكراج، ومن أول ما تشغّل اللعبة بدون ما تزور أي كراج قبل. وأنت في مقعد السواق اضغط الزر وتطلع قائمة كراج
-  Vice Auto Customs والكاميرا عند سيارتك خلال ثواني، وين ما كنت وأي كراج دخلته قبل. تضغط الزر مرة
+  CarsVIMod والكاميرا عند سيارتك خلال ثواني، وين ما كنت وأي كراج دخلته قبل. تضغط الزر مرة
   ثانية والقائمة مفتوحة يقفلها. وإذا الكراج ما يقبل السيارة الزر يكتب لك وما يعلّق. تشتغل على نسخة اللعبة 1.0.2.1 بس.
 - **كل خيارات الكراجات**: اللعبة تعرض لسيارتك خيارات نوع الكراج اللي أنت فيه بس (شارع، سباق، عضلات، لورايدر،
   أوف رود وغيرها). مع المود أي كراج، ومعه القائمة اللي تفتحها من المنيو، يعرض لسيارتك خيارات كل الأنواع اللي
@@ -356,7 +356,7 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
   downshift that would take the revs past the top is refused.
 - **Garage tuning menu (beta)** (in the menu): opens the game's own car tuning menu wherever you are, without
   driving to the garage, and from the start of the game with no garage visited first. In the driver's seat,
-  press it: the menu of Vice Auto Customs opens with the camera at your car in a few seconds, wherever you are
+  press it: the menu of CarsVIMod opens with the camera at your car in a few seconds, wherever you are
   and whichever garage you were in before. Pressing the row again while the menu is open closes it, and when
   the garage does not take the vehicle the row says so instead of hanging. Game build 1.0.2.1 only.
 - **Every garage's options**: the game lists for your car only the options of the style of the garage you are in

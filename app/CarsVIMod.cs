@@ -47,17 +47,17 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.6.1", UpdatesDate = "2026-12-27";
+        public const string UpdatesVersion = "1.6.2", UpdatesDate = "2026-12-28";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "كراش كسر الزجاج", "بعض السيارات المضافة كانت تكرّش اللعبة إذا انكسر زجاجها. أعد تركيب سياراتك من «سياراتي» عشان يوصلها الإصلاح." },
-                new[] { "البيك أب", "باب الصندوق ينفتح لتحت مثل الحقيقي، واللوحة تبقى مكانها على الصدام." },
-                new[] { "الصدام والشبك", "الصدام الأسود يبقى أسود، والشبك اللي بلون السيارة يبقى بلونها." } } },
+                new[] { "قراج باسم المود", "القائمة اللي تفتحها من المنيو صار اسمها CarsVIMod، والكاميرا على سيارتك من أول لحظة وفي كل الأقسام." },
+                new[] { "سيارتك تبقى مكانها", "تفتح القراج وتطلع منه، والسيارة ما تتحرك من مكانها ولا يتغير اتجاهها." },
+                new[] { "لانشرات أكثر", "تحسين التعرف على اللانشرات اللي لها مجلد مودات خاص، واليد مع اللي يشغل اللعبة مباشرة." } } },
             { "en", new[] {
-                new[] { "Breaking glass", "Some added cars crashed the game when their glass broke. Reinstall your cars from My cars to get the fix." },
-                new[] { "Pickups", "The tailgate opens downwards like the real one, and the plate on the bumper stays in place." },
-                new[] { "Bumper and grille", "A black bumper stays black, and grille bars in the body colour keep that colour." } } },
+                new[] { "The mod's own garage", "The garage opened from the menu is now named CarsVIMod, with the camera on your car from the first moment and in every tab." },
+                new[] { "Your car stays put", "Opening the garage and leaving it no longer moves the car or turns it round." },
+                new[] { "More runners", "Better support for runners with a mods folder of their own, and for the pad with runners that start the game directly." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -248,7 +248,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.6.1";
+        public const string AppVersion = "1.6.2";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -813,6 +813,8 @@ namespace ManualVI
             }
         }
 
+        const string KofiPage = "https://ko-fi.com/F1U82CAC7N";
+
         void DrawNav(Graphics g)
         {
             // the rail: the mark on top, a tile for each section, the author's name at the foot
@@ -838,6 +840,14 @@ namespace ManualVI
                 Txt(g, pg == "features" ? T("NavFeat") : T("Tab" + TabOf(pg)), F(11f, on), on ? Color.White : A(175, 255, 255, 255), N(2, y + 37, SideW - 4, 20), 1);
                 AddHot(id, r, () => { if (CarsVI.Inside.Active) { CarsVI.Inside.Back(); return; } if (shop != null && shop.Busy && pg != "czft") return; page = pg == "czft" ? shopPage : pg; });
             }
+            // the author's Ko-fi page: a small quiet button in the rail's corner, on every page
+            var kr = N((SideW - 66) / 2, 546, 66, 24);
+            bool kh = Hov("kofi");
+            Fill(g, kr, 12, A(kh ? 34 : 12, 255, 255, 255));
+            Border(g, kr, 12, A(kh ? 110 : 40, 255, 255, 255));
+            CarsVI.Icons.Draw(g, "kofi", new RectangleF(kr.X + 9, kr.Y + 4, 16, 16), kh ? Color.White : A(175, 255, 255, 255));
+            Txt(g, "Ko-fi", F(11f, true), kh ? Color.White : A(175, 255, 255, 255), new RectangleF(kr.X + 25, kr.Y, kr.Width - 31, kr.Height), 1, false, true);
+            AddHot("kofi", kr, () => { try { Process.Start(KofiPage); } catch { } });
             Txt(g, "By Lqpv", F(10.5f, true), A(150, 255, 255, 255), N(0, 572, SideW, 28), 1, false, true);
         }
 
@@ -2157,7 +2167,9 @@ namespace ManualVI
                     Say(T("Installing"));
                     int code = RunInstaller(files, dir);
                     if (code != 0) throw new Exception("install.ps1 exit " + code);
-                    Say(string.Format(T("Installed"), rel.Tag));
+                    Say(!Runners.BySwitch(dir) ? string.Format(T("Installed"), rel.Tag)
+                        : string.Format(LV("تم تثبيت المود {0}. باقي خطوة: افتح صفحة اللعبة في اللانشر، وشغّل CarsVIMod من تبويب Mods.",
+                                           "Mod {0} installed. One step left: open the game's page in your launcher and turn CarsVIMod on in its Mods tab."), rel.Tag));
                 }
                 catch (Exception e) { Say(string.Format(T("Failed"), e.Message)); }
                 SetBusy(false);

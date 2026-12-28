@@ -196,6 +196,21 @@ namespace CarsVI
                         g.DrawLine(pen, 12, 13.5f, 16.4f, 8.8f);
                         g.FillEllipse(b, 10.3f, 11.8f, 3.4f, 3.4f);
                         break;
+                    case "kofi": // a cup with a heart
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddLines(new[] { new PointF(2.5f, 5.5f), new PointF(17.5f, 5.5f), new PointF(17.5f, 14.5f) });
+                            p.AddArc(9.5f, 11, 8, 8, 0, 90); p.AddArc(2.5f, 11, 8, 8, 90, 90); p.CloseFigure();
+                            g.DrawPath(pen, p);
+                        }
+                        g.DrawArc(pen, 14.5f, 7, 7, 7, -90, 180);
+                        using (var p = new GraphicsPath())
+                        {
+                            p.AddBezier(10, 15.6f, 4.6f, 11.8f, 6.8f, 7.8f, 10, 10);
+                            p.AddBezier(10, 10, 13.2f, 7.8f, 15.4f, 11.8f, 10, 15.6f);
+                            g.FillPath(b, p);
+                        }
+                        break;
                     case "stickers":
                         g.DrawPolygon(pen, new[] { new PointF(3.5f, 3.5f), new PointF(12.5f, 3.5f), new PointF(21, 12), new PointF(12, 21), new PointF(3.5f, 12.5f) });
                         g.FillEllipse(b, 6.6f, 6.6f, 3, 3);

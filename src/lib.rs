@@ -75,8 +75,12 @@ fn start() {
     unsafe { sdl::hook() };
     // SAFETY: a notification callback of the right shape, kept for the life of the process.
     unsafe { watch_modules() };
+    // Some runners load their mods once the game is mapped, just before its first thread, and with some the
+    // game is the process's own program: it is hooked now, before any of its code runs.
+    // SAFETY: modules of this process (the loader's lock is held: none goes meanwhile), checked before they are read.
+    unsafe { scan_modules() };
     let _ = std::thread::Builder::new().name("manual6-start".into()).spawn(|| {
-        // In case the game was mapped before this DLL (not the case with larp's mods folder).
+        // In case the game comes in a way the notification does not tell of.
         for _ in 0..600 {
             std::thread::sleep(std::time::Duration::from_millis(100));
             if INSTALLED.load(Relaxed) {
@@ -199,7 +203,8 @@ unsafe fn watch_modules() {
     }
 }
 
-unsafe fn scan_modules() {
+/// The modules loaded now: where each one is and its `SizeOfImage`.
+fn modules() -> Vec<(usize, usize)> {
     use windows_sys::Win32::System::ProcessStatus::{K32EnumProcessModules, K32GetModuleInformation, MODULEINFO};
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     let mut modules = vec![std::ptr::null_mut(); 1024];
@@ -209,17 +214,104 @@ unsafe fn scan_modules() {
         K32EnumProcessModules(GetCurrentProcess(), modules.as_mut_ptr(), (modules.len() * size_of::<HMODULE>()) as u32, &mut needed)
     };
     if ok == 0 {
-        return;
+        return Vec::new();
     }
     let count = (needed as usize / size_of::<HMODULE>()).min(modules.len());
+    let mut list = Vec::with_capacity(count);
     for &module in &modules[..count] {
+        // SAFETY: plain numbers, all zero.
         let mut info: MODULEINFO = unsafe { std::mem::zeroed() };
         // SAFETY: a module of this process.
         if unsafe { K32GetModuleInformation(GetCurrentProcess(), module, &mut info, size_of::<MODULEINFO>() as u32) } != 0 {
-            // SAFETY: a loaded module of `SizeOfImage` bytes.
-            unsafe { found(info.lpBaseOfDll as usize, info.SizeOfImage as usize) };
+            list.push((info.lpBaseOfDll as usize, info.SizeOfImage as usize));
         }
     }
+    list
+}
+
+unsafe fn scan_modules() {
+    for (base, size) in modules() {
+        // SAFETY: a loaded module of `SizeOfImage` bytes.
+        unsafe { found(base, size) };
+    }
+}
+
+// ---- The module that reads the pads -------------------------------------------------------------------
+
+/// The runner's module whose imports are ours to take: the one that reads the pads. With most runners that is
+/// the process's own program; where the game itself is that program, it is a library of the runner's beside
+/// it. Told by what a module does, not by its name. 0: the game is the program and no such library is there.
+fn runner() -> usize {
+    static RUNNER: OnceLock<usize> = OnceLock::new();
+    *RUNNER.get_or_init(|| {
+        // SAFETY: the main module, a PE image in memory.
+        let main = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+        let list = modules();
+        let size = list.iter().find(|m| m.0 == main).map_or(0, |m| m.1);
+        // SAFETY: the main module of `size` bytes.
+        let game = unsafe { is_game(main, size) };
+        // SAFETY: as above.
+        if !game && unsafe { reads_pads(main) } {
+            return main;
+        }
+        let path = |base: usize| {
+            let mut buf = [0u16; MAX_PATH as usize * 4];
+            // SAFETY: a module of this process and a buffer of that many characters.
+            let n = unsafe { GetModuleFileNameW(base as HMODULE, buf.as_mut_ptr(), buf.len() as u32) } as usize;
+            PathBuf::from(String::from_utf16_lossy(&buf[..n]).to_lowercase())
+        };
+        // The runner's own libraries are beside the program or under its folder; the mods are not the runner's.
+        let folder = path(main).parent().map(Path::to_path_buf).unwrap_or_default();
+        let own = OWN.load(Relaxed);
+        for (base, _) in list {
+            if base == main || base == own {
+                continue;
+            }
+            let file = path(base);
+            let Ok(under) = file.strip_prefix(&folder) else { continue };
+            let sdl = file.file_name().is_some_and(|n| n.to_string_lossy().starts_with("sdl"));
+            if sdl || under.components().any(|c| c.as_os_str() == "mods") {
+                continue;
+            }
+            // SAFETY: a loaded module.
+            if unsafe { reads_pads(base) } {
+                tracing::info!(module = %under.display(), "manual6: the pads are read by a library of the runner's");
+                return base;
+            }
+        }
+        if game { 0 } else { main }
+    })
+}
+
+/// Whether the module at `base` reads pads: it imports `XInputGetState` or SDL's readings, or asks for
+/// functions by name and holds the name of SDL's.
+unsafe fn reads_pads(base: usize) -> bool {
+    // SAFETY: the caller's: a loaded module.
+    unsafe {
+        import_in(base, "xinput", b"XInputGetState") != 0
+            || import_in(base, "sdl3", b"SDL_GetGamepadButton") != 0
+            || (import_in(base, "kernel32", b"GetProcAddress") != 0 && holds(base, b"SDL_GetGamepadButton"))
+    }
+}
+
+/// Whether the module at `base` holds `text` in a section of data.
+unsafe fn holds(base: usize, text: &[u8]) -> bool {
+    const CODE: u32 = 0x2000_0000;
+    const READ: u32 = 0x4000_0000;
+    const DISCARDED: u32 = 0x0200_0000;
+    let rd16 = |at: usize| unsafe { (at as *const u16).read_unaligned() } as usize;
+    let rd32 = |at: usize| unsafe { (at as *const u32).read_unaligned() };
+    let nt = base + rd32(base + 0x3c) as usize;
+    let table = nt + 0x18 + rd16(nt + 0x14);
+    (0..rd16(nt + 6)).map(|i| table + 40 * i).any(|row| {
+        let (size, rva, flags) = (rd32(row + 8) as usize, rd32(row + 12) as usize, rd32(row + 36));
+        if flags & (CODE | READ | DISCARDED) != READ || size < text.len() {
+            return false;
+        }
+        // SAFETY: a readable section of the loaded module, `size` bytes.
+        let data = unsafe { std::slice::from_raw_parts((base + rva) as *const u8, size) };
+        data.windows(text.len()).any(|w| w == text)
+    })
 }
 
 // ---- The pad (larp's XInput reads) --------------------------------------------------------------------
@@ -314,19 +406,6 @@ unsafe fn read_state(slot: u32, state: *mut XINPUT_STATE) -> u32 {
             }
         }
     }
-    // The mod's own presses in the garage menu, on the first pad (there or not: one is made up meanwhile).
-    let tap = if slot == 0 && !state.is_null() && INSTALLED.load(Relaxed) { manual_gearbox::shop::pad_tap() } else { 0 };
-    if tap != 0 {
-        // SAFETY: larp's own state block.
-        unsafe {
-            if result != 0 {
-                std::ptr::write_bytes(state, 0, 1);
-                result = 0;
-            }
-            (*state).Gamepad.wButtons |= tap;
-            (*state).dwPacketNumber = (*state).dwPacketNumber.wrapping_add(u32::from(tap));
-        }
-    }
     if result != 0 || state.is_null() || !INSTALLED.load(Relaxed) {
         return result;
     }
@@ -353,11 +432,13 @@ unsafe fn read_state(slot: u32, state: *mut XINPUT_STATE) -> u32 {
     result
 }
 
-/// Points larp.exe's imports named `name` (from a DLL whose name starts with `dll`) at `to`; returns the
-/// original function (the first entry's), or 0 when none was found.
+/// Points the runner's imports named `name` (from a DLL whose name starts with `dll`) at `to` (see
+/// [`runner`]); returns the original function (the first entry's), or 0 when none was found.
 unsafe fn hook_import(dll: &str, name: &[u8], to: usize, keep: &AtomicUsize) -> usize {
-    // SAFETY: the main module, a PE image in memory.
-    let base = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+    let base = runner();
+    if base == 0 {
+        return 0;
+    }
     // SAFETY: as the caller's.
     unsafe { hook_import_in(base, dll, name, to, keep) }
 }
@@ -450,8 +531,8 @@ fn keep_imports() {
             if ORIGINAL.load(Relaxed) == 0 && i == 0 {
                 continue;
             }
-            // SAFETY: the main module's import table, read where `hook_import_in` reads it.
-            let now = unsafe { import_value(dll, name) };
+            // SAFETY: the runner's import table, read where `hook_import_in` reads it.
+            let now = unsafe { import_in(runner(), dll, name) };
             if now == 0 || now == ours {
                 continue;
             }
@@ -471,10 +552,12 @@ fn keep_imports() {
     }
 }
 
-/// What larp.exe's first import named `name` (from a DLL whose name starts with `dll`) points at now.
-unsafe fn import_value(dll: &str, name: &[u8]) -> usize {
-    // SAFETY: the main module, a PE image in memory.
-    let base = unsafe { GetModuleHandleW(std::ptr::null()) } as usize;
+/// What the first import named `name` (from a DLL whose name starts with `dll`) of the module at `base`
+/// points at now; 0: it has none.
+unsafe fn import_in(base: usize, dll: &str, name: &[u8]) -> usize {
+    if base == 0 {
+        return 0;
+    }
     let rd32 = |at: usize| unsafe { (at as *const u32).read_unaligned() };
     let rd64 = |at: usize| unsafe { (at as *const u64).read_unaligned() };
     let nt = base + rd32(base + 0x3c) as usize;
@@ -860,13 +943,6 @@ mod sony {
             }
             report[triggers] = report[triggers].max(lt);
             report[triggers + 1] = report[triggers + 1].max(rt);
-        }
-        // The mod's own presses in the garage menu (L1, R1), on this pad too.
-        let tap = manual_gearbox::shop::pad_tap();
-        for (x, mask) in [(0x0100u16, 0x01u8), (0x0200, 0x02)] {
-            if tap & x != 0 {
-                report[buttons + 1] |= mask;
-            }
         }
         let mut bits = BUTTONS
             .iter()

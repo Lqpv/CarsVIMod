@@ -323,6 +323,9 @@ pub(crate) fn apply_language() {
         object[1].store(if on { arabic[i].as_ptr() } else { LABELS[i].as_ptr() } as u64, Relaxed);
     }
 }
+/// The garage's own name over the menu (its key), and ours, given while the garage is opened from the mod's menu.
+const GARAGE_NAME: u32 = 0x5342_4d30;
+static OUR_NAME: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 /// The dictionary the "Pro Builds" tab's name was last found in (the garage's own texts).
 static DICTIONARY: AtomicU64 = AtomicU64::new(0);
 const KEYS: [u32; 16] = [
@@ -381,6 +384,8 @@ pub(crate) fn install() {
         object[1].store(label.as_ptr() as u64, Relaxed);
         object[0].store(b + TEXT_TABLE, Relaxed);
     }
+    OUR_NAME[1].store(b"CarsVIMod\0".as_ptr() as u64, Relaxed);
+    OUR_NAME[0].store(b + TEXT_TABLE, Relaxed);
     // The names' hook goes on the text finder only when a garage opens (`hook_text`): other mods (the Arabic
     // translation) check that function's first bytes when the game starts and turn themselves off if a
     // hook is already there.
@@ -476,9 +481,9 @@ unsafe extern "C" fn on_text(regs: *mut Regs) {
     }
     let key = r.rdx as u32;
     #[cfg(feature = "shop-diag")]
-    let wanted = KEYS.contains(&key) || key == PRO_BUILDS || super::stickers::label(key).is_some() || super::livery::label(key).is_some() || test::LOG.load(Relaxed) != 0;
+    let wanted = KEYS.contains(&key) || key == PRO_BUILDS || key == GARAGE_NAME || super::stickers::label(key).is_some() || super::livery::label(key).is_some() || test::LOG.load(Relaxed) != 0;
     #[cfg(not(feature = "shop-diag"))]
-    let wanted = KEYS.contains(&key) || key == PRO_BUILDS || super::stickers::label(key).is_some() || super::livery::label(key).is_some();
+    let wanted = KEYS.contains(&key) || key == PRO_BUILDS || key == GARAGE_NAME || super::stickers::label(key).is_some() || super::livery::label(key).is_some();
     if wanted {
         ASKED.with(|a| a.set((r.ret, key, r.r8 as u8, r.r9)));
         r.ret = stub;
@@ -497,6 +502,11 @@ unsafe extern "C" fn found(rax: u64, slot: *mut u64) {
         if key == PRO_BUILDS {
             if let Some(d) = peek::<u64>(place).filter(|d| rax != 0 && pointer_ok(place) && dictionary(*d)) {
                 DICTIONARY.store(d, Relaxed);
+            }
+        } else if key == GARAGE_NAME {
+            // The game's own answer stands (its dictionary is noted by it): only the characters are ours.
+            if rax != 0 && super::shop::ours_open() && OUR_NAME[0].load(Relaxed) != 0 {
+                *slot.sub(1) = OUR_NAME.as_ptr() as u64;
             }
         } else if let Some(object) = KEYS
             .iter()
