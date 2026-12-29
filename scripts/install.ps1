@@ -1,5 +1,6 @@
 ﻿<#
 .SYNOPSIS
+    For CarsVIMod.exe up to version 1.7.0, which updates the mod through this script; later ones install it themselves.
     Installs (or removes) CarsVIMod (CarsVIMod.dll: the manual gearbox, the garage and your own cars) into the mods folder of the game's runner.
 .DESCRIPTION
     The runners of larp's family (larp and its forks, whatever their names) load every .dll of a "mods" folder
@@ -312,6 +313,11 @@ foreach ($Mods in $ModsDirs) {
         New-Item -ItemType Directory -Path $cars -Force | Out-Null
         Copy-Item -LiteralPath $Dll -Destination (Join-Path $Mods 'CarsVIMod.dll') -Force -ErrorAction Stop
         Copy-Item -Path (Join-Path $Assets '*') -Destination $Own -Recurse -Force -ErrorAction Stop
+        # The display's files up to version 1.7.0: CarsVIMod-Gauge.exe took their place.
+        foreach ($old in @('Gear-Overlay.ps1', 'Gauges.cs', 'Overlay.cs', 'Menu.cs', 'Perf.cs', 'Update.cs', 'Height.cs', 'Stickers.cs')) {
+            $p = Join-Path $Own $old
+            if ((Test-Path -LiteralPath $p) -and -not (Test-Path -LiteralPath (Join-Path $Assets $old))) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+        }
         foreach ($old in @((Join-Path $Mods 'manual6.dll'), (Join-Path $Mods 'carloader.dll'), (Join-Path $Mods 'manual6'))) {
             if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force -ErrorAction Stop; Say "  Older mod file removed: $old" Gray }
         }
@@ -327,7 +333,7 @@ foreach ($Mods in $ModsDirs) {
     @(
         "CarsVIMod installed $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
         "Version: $Version"
-        "Files: $Mods\CarsVIMod.dll, $Mods\CarsVIMod\  (Uninstall-CarsVIMod.cmd removes them; your cars in CarsVIMod\cars stay)"
+        "Files: $Mods\CarsVIMod.dll, $Mods\CarsVIMod\  (CarsVIMod.exe removes them; your cars in CarsVIMod\cars stay)"
     ) | Set-Content -LiteralPath (Join-Path $Mods 'CarsVIMod\installed.txt') -Encoding UTF8
     Say "  Installed in $Mods" Gray
 }

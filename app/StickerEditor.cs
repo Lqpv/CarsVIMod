@@ -1,6 +1,6 @@
 // ManualVI.exe: the window that makes or changes one window sticker (a picture, or a text in any language, in
 // any font Windows has or one of the user's own), with its preview on dark glass. It writes the sticker's file
-// into %LOCALAPPDATA%\ManualVI\stickers\front or ...\rear (see package\manual6\Stickers.cs); the mod takes it from
+// into %LOCALAPPDATA%\ManualVI\stickers\front or ...\rear (see gauge\Stickers.cs); the mod takes it from
 // there. Copyright (c) 2026 Lqpv, see LICENSE.
 
 using System;

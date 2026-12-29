@@ -54,7 +54,7 @@ namespace CarsVI
         {
             get
             {
-                return Home != null && File.Exists(Path.Combine(Home, "scripts", "install.ps1")) ? Home : null;
+                return Home != null && File.Exists(Path.Combine(Home, "package", "version.txt")) ? Home : null;
             }
         }
 
@@ -80,26 +80,69 @@ namespace CarsVI
 
         // The whole mod into a mods folder (when it is not the same one already), and what the two older mods
         // left there out of the way: their cars move to the new place, their files go.
-        public static void Put(string mods)
+        public static void Put(string mods) { Put(mods, Package, false); }
+
+        // The display's files up to version 1.7.0, a script and its sources: CarsVIMod-Gauge.exe took their place.
+        static readonly string[] OldDisplay = { "Gear-Overlay.ps1", "Gauges.cs", "Overlay.cs", "Menu.cs", "Perf.cs", "Update.cs", "Height.cs", "Stickers.cs" };
+
+        // The display closes itself a moment after the game: its file may still be held then.
+        static void Copy(string from, string to)
         {
-            string package = Package;
+            for (int i = 0; ; i++)
+                try { File.Copy(from, to, true); return; }
+                catch (IOException) { if (i >= 9) throw; System.Threading.Thread.Sleep(300); }
+        }
+
+        // The mod of `package` into the mods folders of a runner's folder, whatever version is there: what the
+        // install button does. Its steps are given to `log`.
+        public static void Install(string package, string dir, Action<string> log)
+        {
+            foreach (string exe in ManualVI.Runners.Programs(dir)) Original(exe, dir, log);
+            var all = ManualVI.Runners.ModsDirs(dir, DllName, true);
+            if (all.Count == 0) throw new Exception(Czft.Two.T("ما لقيت لانشر للعبة ولا مجلد mods في: ", "No runner of the game and no mods folder in: ") + dir);
+            foreach (string mods in all) { Put(mods, package, true); log("Installed in " + mods + " (" + VersionOf(package) + ")"); }
+        }
+
+        // A runner with the old Manual 6 built in would hook the game twice: its original goes back from the folder's
+        // backups, and the old one is kept there.
+        static void Original(string exe, string dir, Action<string> log)
+        {
+            const string mark = "manual gearbox hooked";
+            if (!ManualVI.Runners.Has(exe, mark)) return;
+            string name = Path.GetFileName(exe), backups = Path.Combine(dir, "backups"), version = "";
+            try { version = System.Text.RegularExpressions.Regex.Match(File.ReadLines(Path.Combine(dir, "BUILD.txt")).First(), @"v\d+\.\d+\.\d+").Value; } catch { }
+            string good = !Directory.Exists(backups) ? null : Directory.GetFiles(backups, name, SearchOption.AllDirectories)
+                .Where(f => !ManualVI.Runners.Has(f, mark) && (version == "" || ManualVI.Runners.Has(f, version)))
+                .OrderByDescending(f => File.GetLastWriteTimeUtc(f)).FirstOrDefault();
+            if (good == null) throw new Exception(Czft.Two.T("برنامج اللانشر فيه نسخة قديمة من المود داخله، وما لقيت الأصلي في مجلد backups. حط الأصلي مكانه: ", "The runner has an old version of the mod built in and its original is not in the backups folder. Put the original back: ") + name);
+            string keep = Path.Combine(backups, "manual6-builtin-exe");
+            Directory.CreateDirectory(keep);
+            File.Copy(exe, Path.Combine(keep, name), true);
+            File.Copy(good, exe, true);
+            log("Original " + name + " back from " + good);
+        }
+
+        static void Put(string mods, string package, bool always)
+        {
             if (package == null) throw new Exception(Czft.Two.T("ما لقيت ملفات المود (package) جنب البرنامج: ركّب المود من الصفحة الرئيسية أول", "The mod's files (package) were not found beside the app: install the mod from the main page first"));
             string dll = Path.Combine(package, DllName), target = Path.Combine(mods, DllName), own = Path.Combine(mods, Folder);
             Directory.CreateDirectory(own);
             string oldCars = Path.Combine(mods, "carloader"), cars = Path.Combine(own, "cars");
             if (Directory.Exists(oldCars) && !Directory.Exists(cars)) Directory.Move(oldCars, cars);
             Directory.CreateDirectory(cars);
-            bool same = File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(dll));
+            bool same = !always && File.Exists(target) && File.ReadAllBytes(target).SequenceEqual(File.ReadAllBytes(dll));
             // (An older copy of the program never puts its older mod over a newer one.)
-            if (!same && File.Exists(target) && Older(VersionOf(package), InstalledIn(own))) return;
+            if (!always && !same && File.Exists(target) && Older(VersionOf(package), InstalledIn(own))) return;
             if (!same) File.Copy(dll, target, true);
             string from = Path.Combine(package, Folder);
             if (Directory.Exists(from))
                 foreach (string f in Directory.GetFiles(from))
                 {
                     string to = Path.Combine(own, Path.GetFileName(f));
-                    if (!same || !File.Exists(to)) File.Copy(f, to, true);
+                    if (!same || !File.Exists(to)) Copy(f, to);
                 }
+            foreach (string old in OldDisplay)
+                try { if (!File.Exists(Path.Combine(from, old))) File.Delete(Path.Combine(own, old)); } catch { }
             string note = Path.Combine(own, "installed.txt");
             if (!same || !File.Exists(note))
                 File.WriteAllLines(note, new[] { "CarsVIMod installed " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"), "Version: " + VersionOf(package) });

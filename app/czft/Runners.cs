@@ -143,7 +143,8 @@ namespace Czft
             catch { }
             var both = new List<string> { beside };
             if (above != null) both.Add(above);
-            var with = both.Where(m => File.Exists(Path.Combine(m, dll))).ToList();
+            // (the two mods this one replaced count too: a new copy goes where they are, or the game would load both)
+            var with = both.Where(m => new[] { dll, "manual6.dll", "carloader.dll" }.Any(d => File.Exists(Path.Combine(m, d)))).ToList();
             if (with.Count > 0) return with;
             if (Directory.Exists(beside)) return new List<string> { beside };
             if (above != null && Directory.Exists(above)) return new List<string> { above };

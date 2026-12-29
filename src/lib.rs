@@ -6,7 +6,7 @@
 //!   update's bytes at its RVA, and the hooks go in at once, before any game code runs;
 //! - takes the pad readings larp asks XInput for (`XInputGetState` in larp.exe's import table) through the
 //!   gearbox's `filter_pad`, so the shift taps, the switch and the clutch never reach the game;
-//! - keeps the gear display's line in `Larp\logs\manual6-hud.txt` and starts `mods\manual6\Gear-Overlay.ps1`
+//! - keeps the gear display's line in `Larp\logs\manual6-hud.txt` and starts `mods\CarsVIMod\CarsVIMod-Gauge.exe`
 //!   (a see-through, click-through window drawn over the game).
 //! Logs go to `Larp\logs\manual6.log`.
 //! Every runner of larp's family (its forks, whatever their names) loads it the same way, from its own mods
@@ -1017,28 +1017,19 @@ fn overlay() {
     if std::env::var("MANUAL6_OVERLAY").is_ok_and(|v| v == "0" || v == "off") {
         return;
     }
-    let script = root().join("mods").join("CarsVIMod").join("Gear-Overlay.ps1");
-    if !script.is_file() {
-        tracing::warn!(script = %script.display(), "manual6: gear display script missing");
+    let program = root().join("mods").join("CarsVIMod").join("CarsVIMod-Gauge.exe");
+    if !program.is_file() {
+        tracing::warn!(program = %program.display(), "manual6: gear display program missing");
         return;
     }
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let mut command = std::process::Command::new("powershell.exe");
-    command
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
-        .arg(&script)
-        .arg("-File")
-        .arg(hud_file())
-        .arg("-GamePid")
-        .arg(std::process::id().to_string());
+    let mut command = std::process::Command::new(&program);
+    command.arg(hud_file()).arg(std::process::id().to_string());
     // With its own version the display asks GitHub once for the latest release, and says so on the screen
     // when that one is newer (Update.cs).
     if !std::env::var("MANUAL6_UPDATE_CHECK").is_ok_and(|v| v == "0" || v == "off") {
-        command.arg("-Version").arg(env!("CARGO_PKG_VERSION"));
+        command.arg(env!("CARGO_PKG_VERSION"));
     }
-    let started = command.creation_flags(CREATE_NO_WINDOW).spawn();
-    match started {
+    match command.spawn() {
         Ok(child) => tracing::info!(pid = child.id(), "manual6: gear display started"),
         Err(e) => tracing::warn!(error = %e, "manual6: gear display not started"),
     }

@@ -1,5 +1,5 @@
 ﻿// Manual 6 gauges: the settings (%LOCALAPPDATA%\ManualVI\gauge.ini), the readings and the drawing of each style.
-// Shared by the in-game display (Overlay.cs, through Gear-Overlay.ps1) and ManualVI.exe (its preview).
+// Shared by the in-game display (Overlay.cs, CarsVIMod-Gauge.exe) and CarsVIMod.exe (its preview).
 // C# 5 (the compilers that come with Windows). Copyright (c) 2026 Lqpv, see LICENSE.
 
 using System;

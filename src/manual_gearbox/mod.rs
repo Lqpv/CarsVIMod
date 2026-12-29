@@ -41,7 +41,7 @@
 //! Optional layer hooks: [`set_in_vehicle`] (the game's word on sitting in a
 //! vehicle: nothing on foot) and [`set_reading_sink`] (readings for a gauge).
 //! `VICTORY_MANUAL_LOG=1` logs the gearboxes twice a second.
-//! `VICTORY_MANUAL_HUD=<file>`: a line for the gear display (`Gear-Overlay.ps1`)
+//! `VICTORY_MANUAL_HUD=<file>`: a line for the gear display (`CarsVIMod-Gauge.exe`)
 //! is kept in that file, rewritten when it changes (at most ten times a second):
 //! `<driving 0/1> <manual 0/1> <gear: R, N or 1..> <revs share> <rpm> <refused 0/1> <clutch 0/1>
 //! <drive layout> <layout switched 0/1> <km/h, -1 unknown> <top rpm> <throttle 0..1> <traction control:

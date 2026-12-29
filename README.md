@@ -32,12 +32,35 @@
 2. نزّل **`CarsVIMod.exe`** من صفحة الإصدارات (Releases) وشغّله واضغط "ثبّت المود". يدوّر على مجلد اللانشر بنفسه (أو اختره من
    "تغيير المجلد": المجلد اللي فيه برنامج اللانشر أو فيه `bin` ومجلد `mods`). ينزّل المود من GitHub ويتأكد إنه نفس اللي
    في GitHub (SHA-256).
-3. أو بدون البرنامج: نزّل ملف `CarsVIMod-v….zip` وفكّه، وشغّل **`Install-CarsVIMod.cmd`**، وللإزالة **`Uninstall-CarsVIMod.cmd`**
-   (سياراتك المركّبة تبقى).
+3. للإزالة: زر الحذف في البرنامج (سياراتك المركّبة تبقى).
 
 كل ما تفتح البرنامج يتحقق إذا فيه نسخة جديدة من المود أو منه هو، وإذا فيه يحدّث بضغطة. وصفحة **التحديثات** فيها وش الجديد.
 
-إذا ويندوز طلع لك "Windows protected your PC" اضغط **More info** وبعدها **Run anyway** (البرنامج مو موقّع).
+### تنبيه الحماية أو "فيروس"
+
+**فحص ملفات الإصدار 1.7.1** في VirusTotal بحوالي 70 برنامج حماية (29 ديسمبر 2026). الرقم يعني كم برنامج اشتبه في الملف، واضغط عليه
+تشوف التقرير كامل:
+
+| الملف | النتيجة | sha256 |
+|---|---|---|
+| `CarsVIMod-v1.7.1.zip` | [**0 / 68**](https://www.virustotal.com/gui/file/1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be) | `1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be` |
+| `CarsVIMod.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da) | `a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da` |
+| `CarsVIMod.dll` | [**0 / 70**](https://www.virustotal.com/gui/file/2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235) | `2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235` |
+| `CarsVIMod-Gauge.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df) | `88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df` |
+
+الاشتباه في البرنامج من CrowdStrike وفي العداد من SecureAge، كل واحد برنامج حماية واحد، والباقي ما لقى فيهم شي. النتيجة ممكن تتغير مع الوقت.
+
+- **نافذة زرقاء "Windows protected your PC"**: معناها إن ويندوز ما يعرف الملف لأنه جديد ومو موقّع بشهادة مدفوعة، مو إنه لقى
+  فيه فيروس. إذا نزّلته من هنا اضغط **More info** وبعدها **Run anyway**.
+- **برنامج الحماية حذف الملف أو سمّاه فيروس**: ممكن يكون إنذار غلط، لأن المود ينحط داخل اللعبة ويقرا اليد، وبعض برامج
+  الحماية تشك في أي ملف يسوي كذا. **لا تطفّي الحماية**: تأكد إن ملفك هو الأصلي (تحت)، وإذا هو الأصلي أرسل لنا اسم برنامج الحماية واسم
+  التنبيه في [Issues](https://github.com/Lqpv/CarsVIMod/issues).
+- **التحميل من هنا بس**: صفحة الإصدارات في هذا المستودع هي المكان الوحيد الرسمي. أي نسخة من موقع أو قناة ثانية لا تشغّلها.
+- **كيف تتأكد من ملفك**: في صفحة الإصدار جنب كل ملف رقم `sha256`. افتح PowerShell في مجلد التنزيل واكتب
+  `Get-FileHash .\CarsVIMod.exe` وقارن الرقمين: إذا نفس الشي فملفك هو الأصلي، وإذا اختلفوا احذفه ونزّله من جديد. البرنامج
+  يسوي هذا الفحص بنفسه للمود وللتحديثات اللي ينزّلها.
+- **وش يشتغل في جهازك**: `CarsVIMod.exe` لما تفتحه أنت، و `CarsVIMod.dll` داخل اللعبة، و `CarsVIMod-Gauge.exe` يرسم العداد
+  والمنيو فوق اللعبة ويقفل معها. ما فيه شي يشتغل مع ويندوز. والكود كله موجود هنا وتقدر تقراه.
 
 ### البرنامج
 
@@ -260,12 +283,40 @@ to their new place (`mods\CarsVIMod\cars`); your settings, liveries and stickers
 2. Download **`CarsVIMod.exe`** from the Releases page, run it and press "Install the mod". It finds the runner's folder
    itself (or pick it with "Change folder": the folder with the runner's program, or with `bin` and a `mods` folder). It
    downloads the mod from GitHub and checks it against GitHub's SHA-256.
-3. Or without the app: download `CarsVIMod-v….zip`, unzip it and run **`Install-CarsVIMod.cmd`**;
-   **`Uninstall-CarsVIMod.cmd`** removes the mod (your installed cars stay).
+3. To remove it: the app's remove button (your installed cars stay).
 
 Each time the app opens it checks for a newer mod or app and updates on a press. The **Updates** page lists what is new.
 
-If Windows shows "Windows protected your PC", press **More info** then **Run anyway** (the app is not signed).
+### A protection or "virus" warning
+
+**The files of version 1.7.1, scanned** on VirusTotal by about 70 antivirus engines (29 December 2026). The number is how many
+engines suspected the file; press it for the full report:
+
+| File | Result | sha256 |
+|---|---|---|
+| `CarsVIMod-v1.7.1.zip` | [**0 / 68**](https://www.virustotal.com/gui/file/1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be) | `1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be` |
+| `CarsVIMod.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da) | `a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da` |
+| `CarsVIMod.dll` | [**0 / 70**](https://www.virustotal.com/gui/file/2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235) | `2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235` |
+| `CarsVIMod-Gauge.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df) | `88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df` |
+
+The app is suspected by CrowdStrike and the gauge by SecureAge, one engine each; the others found nothing. Results can
+change with time.
+
+- **The blue "Windows protected your PC" window** means Windows does not know the file, because it is new and not signed
+  with a paid certificate; it does not mean a virus was found. If you downloaded it from here, press **More info** then
+  **Run anyway**.
+- **Your antivirus removed the file or called it a virus:** it may be a false alarm: the mod is loaded into the game and
+  reads the pad, and some antivirus programs suspect any file that does so. **Do not turn your protection off.** Check that
+  your file is the original (below); if it is, tell us the antivirus' name and the warning's name in
+  [Issues](https://github.com/Lqpv/CarsVIMod/issues).
+- **Download from here only:** this repository's Releases page is the only official place. Do not run a copy from any
+  other site or channel.
+- **Checking your file:** the release page shows a `sha256` number beside each file. Open PowerShell in your downloads
+  folder, type `Get-FileHash .\CarsVIMod.exe` and compare the two: the same number means it is the original; if they
+  differ, delete the file and download it again. The app does this check itself for the mod and the updates it downloads.
+- **What runs on your computer:** `CarsVIMod.exe` when you open it, `CarsVIMod.dll` inside the game, and
+  `CarsVIMod-Gauge.exe`, which draws the gauge and the menu over the game and closes with it. Nothing starts with Windows.
+  All the source is here to read.
 
 ### The app
 
@@ -459,7 +510,7 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
   them), and `GetProcAddress` so that a runner reading pads through SDL3 gets the mod's `SDL_GetGamepadButton` /
   `SDL_GetGamepadAxis` (`src/sdl.rs`). `MANUAL6_SDL=0` leaves SDL alone.
 - A runner is told by what its program holds (the mods switch `<NAME>_NO_MODS`), never by its name
-  (`app/Runners.cs`, `scripts/install.ps1`).
+  (`app/Runners.cs`).
 - Installed cars: files in `mods\CarsVIMod\cars` are given to the game in place of its own files of the same name, and
   new cars are added to the game's car records at start-up (`src/cars/`). `CARSVIMOD_CARS=0` turns this part off.
 
@@ -476,10 +527,12 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
 ```powershell
 cargo build --release
 copy target\release\CarsVIMod.dll package\
+gauge\build.cmd
 app\build.cmd
 ```
 
-`app\build.cmd` builds `CarsVIMod.exe` with the C# compiler that comes with Windows. `tools\measure.py <game files folder>`
+`gauge\build.cmd` builds the in-game display (`package\CarsVIMod\CarsVIMod-Gauge.exe`) and `app\build.cmd` builds
+`CarsVIMod.exe`, both with the C# compiler that comes with Windows. `tools\measure.py <game files folder>`
 remakes `app\cars.json`.
 
 ### Thanks

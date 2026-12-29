@@ -1,6 +1,6 @@
 ﻿// ManualVI.exe: the mod's features and controls, and the mod itself from the GitHub releases
 // (https://github.com/Lqpv/ManualVI/releases): downloads the latest release zip, checks it against the SHA-256
-// GitHub gives for it, and installs it into the mods folder of the game's runner (larp or any of its forks) with the release's own scripts\install.ps1. Updates itself
+// GitHub gives for it, and installs it into the mods folder of the game's runner (larp or any of its forks) with the mod's files copied by ModFiles (Shell.cs). Updates itself
 // the same way (the release's ManualVI.exe).
 //
 // One borderless window, painted by hand (Home, Features, Controls). Built with the C# compiler that comes with
@@ -47,21 +47,17 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.7.0", UpdatesDate = "2026-12-29";
+        public const string UpdatesVersion = "1.7.1", UpdatesDate = "2026-12-29";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "جنوطي", "جنط كل سيارة تركّبها ينضاف للقراج بصورته، ويتركب على أي سيارة. وتضيف جنط لحاله من ملف: الورشة ‹ جنوطي." },
-                new[] { "سيارات قراند 5 أنظف", "الصدامات والرفارف ناعمة، والزجاج والأنوار كاملة، وما تتعطل المكينة من صدمة خفيفة." },
-                new[] { "ترتيب القراج", "ارتفاع السيارة ومكان الكفرات وميلانها وتباعدها في تبويب العجلات، وإبداعاتي في التجهيزات الاحترافية." },
-                new[] { "إصلاحات القراج", "باب القراج الحقيقي يفتح بعد قائمة المود، والقائمة تقبل سيارات كانت ترفضها." },
-                new[] { "حدّث سياراتك", "عشان توصلها الإصلاحات والجنوط: الورشة ‹ سياراتي ‹ أعد تركيب القديمة." } } },
+                new[] { "تنبيهات الحماية", "التركيب والعداد صاروا بدون PowerShell، وملف المود صار مكتوب فيه اسم المطور ورقم الإصدار." },
+                new[] { "عداد أخف", "العداد والمنيو صار لهم برنامج صغير يفتح أسرع وياخذ رام أقل، ويقفل مع اللعبة." },
+                new[] { "فحص الملفات", "روابط فحص الفيروسات وطريقة التأكد من ملفك في صفحة المود على GitHub." } } },
             { "en", new[] {
-                new[] { "My Rims", "Every installed car's rim is in the garage and fits any car. Add a rim from a file: Workshop › My rims." },
-                new[] { "Cleaner GTA V cars", "Smooth bumpers and arches, complete glass and lamps, and no more engine failure from a light bump." },
-                new[] { "Garage order", "Ride height, wheel position, camber and spacing are in the Wheels tab; My Creations is in Pro Builds." },
-                new[] { "Garage fixes", "The real garage's door opens again after the mod's menu, and the menu takes cars it used to refuse." },
-                new[] { "Update your cars", "To get the fixes and rims: Workshop › My cars › Reinstall the old ones." } } },
+                new[] { "Protection warnings", "Installing and the gauge no longer use PowerShell, and the mod's file now carries its maker's name and version." },
+                new[] { "Lighter gauge", "The gauge and the menu are a small program that opens faster, takes less memory and closes with the game." },
+                new[] { "File scans", "The virus scan links and how to check your own file are on the mod's GitHub page." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -252,7 +248,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.7.0";
+        public const string AppVersion = "1.7.1";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -2175,8 +2171,10 @@ namespace ManualVI
                 {
                     string files = Unpack(rel);
                     Say(T("Installing"));
-                    int code = RunInstaller(files, dir);
-                    if (code != 0) throw new Exception("install.ps1 exit " + code);
+                    var log = new StringBuilder();
+                    try { CarsVI.ModFiles.Install(Path.Combine(files, "package"), dir, l => log.AppendLine(l)); }
+                    catch (Exception e) { log.AppendLine("! " + e); throw; }
+                    finally { try { File.WriteAllText(Path.Combine(DataDir, "install.log"), log.ToString(), Encoding.UTF8); } catch { } }
                     Say(!Runners.BySwitch(dir) ? string.Format(T("Installed"), rel.Tag)
                         : string.Format(LV("تم تثبيت المود {0}. باقي خطوة: افتح صفحة اللعبة في اللانشر، وشغّل CarsVIMod من تبويب Mods.",
                                            "Mod {0} installed. One step left: open the game's page in your launcher and turn CarsVIMod on in its Mods tab."), rel.Tag));
@@ -2224,33 +2222,9 @@ namespace ManualVI
             File.Delete(zip);
             string dll = Directory.GetFiles(root, "CarsVIMod.dll", SearchOption.AllDirectories)
                 .FirstOrDefault(f => Path.GetFileName(Path.GetDirectoryName(f)) == "package");
-            if (dll == null || !File.Exists(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(dll)), "scripts", "install.ps1")))
+            if (dll == null)
                 throw new Exception(T("BadZip"));
             return Path.GetDirectoryName(Path.GetDirectoryName(dll));
-        }
-
-        // Runs the release's install.ps1; its output goes to the log file next to the settings.
-        int RunInstaller(string files, string dir)
-        {
-            var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -File \"" + Path.Combine(files, "scripts", "install.ps1") + "\" -LarpDir \"" + dir + "\"")
-            {
-                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-            };
-            var log = new StringBuilder();
-            int code;
-            using (var p = Process.Start(psi))
-            {
-                p.ErrorDataReceived += (s, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) lock (log) log.AppendLine("! " + e.Data.Trim()); };
-                p.BeginErrorReadLine();
-                string line;
-                while ((line = p.StandardOutput.ReadLine()) != null) lock (log) log.AppendLine(line);
-                p.WaitForExit();
-                code = p.ExitCode;
-            }
-            try { File.WriteAllText(Path.Combine(DataDir, "install.log"), log.ToString(), Encoding.UTF8); } catch { }
-            return code;
         }
 
         // ---- The app itself ----------------------------------------------------------------------------------

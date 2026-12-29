@@ -13,4 +13,4 @@ set NET=%NET:~0,-1%
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll ^
   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:Microsoft.VisualBasic.dll ^
   /r:"%NET%\WPF\PresentationCore.dll" /r:"%NET%\WPF\PresentationFramework.dll" /r:"%NET%\WPF\WindowsBase.dll" /r:"%NET%\WPF\WindowsFormsIntegration.dll" /r:System.Xaml.dll ^
-  "%~dp0*.cs" "%~dp0czft\*.cs" "%~dp0..\package\CarsVIMod\Gauges.cs" "%~dp0..\package\CarsVIMod\Stickers.cs" "%~dp0..\package\CarsVIMod\Menu.cs"
+  "%~dp0*.cs" "%~dp0czft\*.cs" "%~dp0..\gauge\Gauges.cs" "%~dp0..\gauge\Stickers.cs" "%~dp0..\gauge\Menu.cs"
