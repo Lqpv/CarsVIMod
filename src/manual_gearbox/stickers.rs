@@ -99,6 +99,19 @@ static STRIP: Shape = Shape {
 };
 
 
+/// BC7 256x256, 2 mips: a picture of the shop's lists ([`super::rims`]).
+pub(crate) static TILE: Shape = Shape {
+    w: 256,
+    h: 256,
+    tw: 16,
+    th: 16,
+    xbits: &[4, 8, 32, 128],
+    ybits: &[1, 2, 16, 64],
+    mips: &[(0x4000, 64, None), (0, 32, None)],
+    size: 0x1_4000,
+    block: 16,
+};
+
 /// BC7 2048x2048, 10 mips, in 64 KB tiles: a car's livery sheet ([`super::livery`]). The block order in a
 /// tile, from the lowest address bit: x0 y0 x1 y1 y2 x2 y3 x3 y4 x4 y5 x5 (found on the game's own sheets,
 /// which decode cleanly with it, the six small mips in the first tile too): the livery picture of the cars
@@ -282,6 +295,7 @@ fn worker(image: usize) {
             Some(_) => {}
         }
         refresh(&mut seen);
+        super::rims::prepare();
         super::livery::refresh();
         super::livery::patch();
         let ready = READY.lock().map(|r| *r).unwrap_or([None; N]);
@@ -716,7 +730,8 @@ unsafe extern "system" fn enqueue(queue: usize, request: *const u8) {
             #[allow(unused_mut)]
             let mut found: Option<(&'static str, u32, &'static [u8])> = ours(offset, compressed, size)
                 .and_then(|(i, place)| READY.lock().ok().and_then(|r| r[i]).map(|tex| (SLOTS[i].slot, place, tex)))
-                .or_else(|| super::livery::piece(offset, compressed, size));
+                .or_else(|| super::livery::piece(offset, compressed, size))
+                .or_else(|| super::rims::piece(offset, compressed, size));
             #[cfg(feature = "shop-diag")]
             if let Some(bytes) = super::ds_diag::swap(offset, size) {
                 found = Some(("test", 0, bytes));

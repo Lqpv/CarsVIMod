@@ -184,6 +184,12 @@ static MOVING: AtomicU8 = AtomicU8::new(0);
 pub(crate) static CAR_AT: [AtomicU64; 3] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
 /// When our copy was given its garage (ms), until it takes the car (its 1 -> 2); 0 otherwise.
 static GIVEN_AT: AtomicU64 = AtomicU64::new(0);
+/// How often the garage may be given again to a copy that did not begin (0: it began). A copy at a place just
+/// made loads the garage's content at its first zone event, and that one begins no visit.
+static GIVE_AGAIN: AtomicU64 = AtomicU64::new(0);
+const GIVES: u64 = 3;
+/// How long after the garage was given the visit has begun, when it does (ms).
+const BEGIN_MS: u64 = 350;
 /// Since when our copy, given its garage, is being sent away (ms; 0 when it is not), and whether its
 /// "left the zone" event is still to be given.
 static LEAVING_AT: AtomicU64 = AtomicU64::new(0);
@@ -256,6 +262,7 @@ pub(crate) fn open() {
     REFUSED_AT.store(0, Relaxed);
     FAILED_AT.store(0, Relaxed);
     ROUTE_SAID.store(0, Relaxed);
+    PLACE_FREE_AT.store(0, Relaxed);
     PHASE_AT.store(super::ms(), Relaxed);
     PHASE.store(1, Relaxed);
     tracing::info!("garage menu: asked");
@@ -423,6 +430,10 @@ unsafe extern "C" fn on_native_pre(regs: *mut Regs) {
         super::susp::native_pre(handler, args, argc);
         super::stickers::native_pre(handler, args, argc);
         super::livery::native_pre(handler, args, argc);
+    }
+    {
+        let (handler, args, _, argc, _) = native_slots(regs);
+        game_copy_pre(handler, args, argc);
     }
     inject_pre(regs);
     if MOVING.load(Relaxed) == 0 { return; }
@@ -624,10 +635,12 @@ unsafe extern "C" fn on_store_byte(regs: *mut Regs, _rsi: u64) {
         let ours = tid != 0 && tid as u64 == OUR_TID.load(Relaxed);
         #[cfg(feature = "shop-diag")]
         super::shop_diag::state(ours, tid, target, old, value);
-        // A real visit starting (0 -> 1).
-        if !ours && old == 0 && value == 1 && MOVING.load(Relaxed) == 0 && HOLD.load(Relaxed) == 0 {
-        }
-        // Our copy took the car it was given (1 -> 2).
+        // A real visit: from its start (0 -> 1) until the shop's machine waits again (told by its thread: the
+        // game moves the machines in memory meanwhile).
+        if !ours && old == 0 && value == 1 { REAL_VISIT.store(u64::from(tid), Relaxed); }
+        if value == 0 && (old == 9 || old == 1) { let _ = REAL_VISIT.compare_exchange(u64::from(tid), 0, Relaxed, Relaxed); }
+        // Our copy's visit began (0 -> 1), and it took the car it was given (1 -> 2).
+        if ours && old == 0 && value == 1 { GIVE_AGAIN.store(0, Relaxed); }
         if ours && old == 1 && value == 2 { GIVEN_AT.store(0, Relaxed); }
         // Our copy sent away, back to waiting.
         if ours && value == 0 && (old == 1 || old == 9) && LEAVING_AT.load(Relaxed) != 0 { leave_done(); }
@@ -665,6 +678,7 @@ unsafe extern "C" fn on_init(regs: *mut Regs) {
     // SAFETY: the trampoline's saved registers.
     let (hash, args) = unsafe { ((*regs).rdx as u32, (*regs).r8) };
     if hash != WORLDSHOPS || args == 0 || OURS.load(Relaxed) != 0 { return; }
+    REAL_VISIT.store(0, Relaxed);
     let (w0, w1, data, size) = (
         peek::<u64>(args).unwrap_or(0), peek::<u64>(args + 8).unwrap_or(0),
         peek::<u64>(args + 0x10).unwrap_or(0), peek::<u64>(args + 0x18).unwrap_or(0),
@@ -789,6 +803,14 @@ unsafe extern "C" fn on_run(regs: *mut Regs, _rsi: u64) {
         tracing::info!("garage menu: no zone event came: stopped waiting");
     }
     let given = GIVEN_AT.load(Relaxed);
+    let again = GIVE_AGAIN.load(Relaxed);
+    if given != 0 && again != 0 && armed == 0 && now.saturating_sub(given) > BEGIN_MS && LEAVING_AT.load(Relaxed) == 0 {
+        GIVE_AGAIN.store(again - 1, Relaxed);
+        GIVEN_AT.store(0, Relaxed);
+        ARMED_AT.store(now.max(1), Relaxed);
+        tracing::info!("garage menu: the visit did not begin: given again");
+        return;
+    }
     if given != 0 && now.saturating_sub(given) > CAR_WAIT_MS && GIVEN_AT.swap(0, Relaxed) != 0 && LEAVING_AT.load(Relaxed) == 0 {
         REFUSED_AT.store(now.max(1), Relaxed);
         leave(now);
@@ -804,12 +826,16 @@ unsafe extern "C" fn on_run(regs: *mut Regs, _rsi: u64) {
     let leaving = LEAVING_AT.load(Relaxed);
     if leaving != 0 && now.saturating_sub(leaving) > LEAVE_MS { leave_done(); }
     let phase = PHASE.load(Relaxed);
-    if phase == 0 && VOLUMES_DROP.load(Relaxed) == 0 { return; }
+    if phase == 0 && VOLUMES_DROP.load(Relaxed) == 0 && PLACE_FREE_AT.load(Relaxed) == 0 { return; }
     // SAFETY: the trampoline's saved registers.
     let obj = unsafe { (*regs).rcx };
     let (hash, _, ctx) = running();
     if hash != MAIN || ctx != obj { return; }
-    if VOLUMES_DROP.swap(0, Relaxed) != 0 { drop_volumes(); }
+    if VOLUMES_DROP.swap(0, Relaxed) != 0 {
+        drop_volumes();
+        PLACE_FREE_AT.store(now.max(1), Relaxed);
+    }
+    free_place(now);
     if phase == 0 { return; }
     let b = base();
     if phase == 1 {
@@ -817,6 +843,7 @@ unsafe extern "C" fn on_run(regs: *mut Regs, _rsi: u64) {
             PHASE.store(0, Relaxed);
             FAR_STEP.store(0, Relaxed);
             FAILED_AT.store(now.max(1), Relaxed);
+            VOLUMES_DROP.store(1, Relaxed);
             tracing::warn!("garage menu: the main script never came to its place: gave up");
             return;
         }
@@ -872,6 +899,7 @@ unsafe extern "C" fn on_run(regs: *mut Regs, _rsi: u64) {
                 if old != 0 { if let Ok(mut r) = RETIRED.lock() { if r.len() < 64 { r.push(old); } } }
                 OUR_TID.store(tid as u64, Relaxed);
                 IDLE_SINCE.store(0, Relaxed);
+                GIVE_AGAIN.store(GIVES, Relaxed);
                 if tid != 0 { ARMED_AT.store(now.max(1), Relaxed); }
                 tracing::info!(tid, "garage menu: started, waiting for a zone event");
                 #[cfg(feature = "shop-diag")]
@@ -933,6 +961,9 @@ const MAKE_PLACE_HEAD: [u8; 8] = [0x56, 0x48, 0x83, 0xec, 0x40, 0x83, 0x79, 0x10
 /// and none is made (0x4a965a0 answers 0 then).
 const FIND_PLACE: u64 = 0x4A9_6840;
 const FIND_PLACE_HEAD: [u8; 8] = [0x56, 0x48, 0x83, 0xec, 0x30, 0x83, 0x79, 0x10];
+/// A place no longer needed (its handle).
+const RELEASE_PLACE: u64 = 0x4A8_05D0;
+const RELEASE_PLACE_HEAD: [u8; 8] = [0x56, 0x57, 0x48, 0x83, 0xec, 0x28, 0x83, 0x79];
 const PLACE_VALID: u32 = 0x4A8_8F70;
 /// The main script's place event handler: its "valid" question (code offset in its code part).
 const PLACE_VALID_AT: u64 = 0x2E_70F0;
@@ -963,6 +994,12 @@ static GUID: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 static VOLUMES: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
 /// Our place's handle (its type-2 events are dropped), 0 none.
 static GUARDED: AtomicU64 = AtomicU64::new(0);
+/// The copy (its thread) with a visit of the game's own garage under way (0: none).
+static REAL_VISIT: AtomicU64 = AtomicU64::new(0);
+/// When the run that used our place ended (ms), until the place is given back; 0 otherwise.
+static PLACE_FREE_AT: AtomicU64 = AtomicU64::new(0);
+/// How long after the run's end the place is given back (ms): our copy's last steps, and its end, first.
+const PLACE_FREE_MS: u64 = 3_000;
 /// 0 nothing, 1 place made (waiting for the game's worldshops start).
 static FAR_STEP: AtomicU8 = AtomicU8::new(0);
 /// Our volumes stand (to be removed), and their removal asked.
@@ -1039,6 +1076,55 @@ fn make_place() -> bool {
     };
     tracing::info!(handle = format_args!("{handle:x}"), told = info != 0, found, "garage menu: far: garage place made");
     info != 0
+}
+
+/// The garage's place given back once the run that used it is over (on the main script's turn), ours or the
+/// game's own: with our copy ended, the main script takes the place's garage for finished, and neither takes it
+/// down when the player leaves nor makes it again, so its door stayed shut for the rest of the game. Given back,
+/// it is made anew when the player is near. The starts it taught go with it.
+fn free_place(now: u64) {
+    let since = PLACE_FREE_AT.load(Relaxed);
+    if since == 0 || now.saturating_sub(since) < PLACE_FREE_MS { return; }
+    if PHASE.load(Relaxed) != 0 || ARMED_AT.load(Relaxed) != 0 || MOVING.load(Relaxed) != 0 || LEAVING_AT.load(Relaxed) != 0 { return; }
+    // (the player drove into the garage meanwhile: after that visit)
+    if REAL_VISIT.load(Relaxed) != 0 { return; }
+    PLACE_FREE_AT.store(0, Relaxed);
+    GUARDED.store(0, Relaxed);
+    if !head_ok(FIND_PLACE, &FIND_PLACE_HEAD) || !head_ok(RELEASE_PLACE, &RELEASE_PLACE_HEAD) { return; }
+    let mut out = [0u64; 4];
+    let has = call_with(base() + FIND_PLACE, &mut [GUID[0].load(Relaxed), GUID[1].load(Relaxed), out.as_mut_ptr() as u64]);
+    let handle = out[0] & 0xffff_ffff;
+    if has[0] & 0xff != 1 || handle == 0 || handle == 0xffff_ffff { return; }
+    KEPT.store(0, Relaxed);
+    FAR_KEPT.store(0, Relaxed);
+    call_with(base() + RELEASE_PLACE, &mut [handle]);
+    // The copy the game had there is left running by that, and would play the next visit too: it ends with ours.
+    let left = GAME_COPIES.lock().map(|mut g| std::mem::take(&mut *g)).unwrap_or_default();
+    let ended = left.len();
+    if let Ok(mut r) = RETIRED.lock() {
+        r.extend(left);
+        let over = r.len().saturating_sub(64);
+        r.drain(..over);
+    }
+    tracing::info!(handle = format_args!("{handle:x}"), ended, "garage menu: the garage's place is given back");
+}
+
+/// The game's own copies of worldshops at this garage: each asks, as it starts, the name of the garage's zone by
+/// its number (another garage's copy asks for another).
+static GAME_COPIES: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+const VOLUME_NAME: u32 = 0x3C1_9880;
+const VOLUME_NAME_AT: u64 = 0x4_17C7;
+
+fn game_copy_pre(handler: u32, args: u64, argc: u32) {
+    if handler != VOLUME_NAME || args == 0 || argc == 0 { return; }
+    let (hash, tid, obj) = running();
+    if hash != WORLDSHOPS || tid == 0 || u64::from(tid) == OUR_TID.load(Relaxed) || code_at(obj) != VOLUME_NAME_AT { return; }
+    if peek::<u32>(args) != Some(KNOWN_VOLUMES[1].0) { return; }
+    if let Ok(mut g) = GAME_COPIES.lock() {
+        if g.contains(&tid) { return; }
+        if g.len() >= 16 { g.remove(0); }
+        g.push(tid);
+    }
 }
 
 /// The volume named `name`, 0 when none.

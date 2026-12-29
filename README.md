@@ -45,14 +45,15 @@
 - **المميزات**: معاينة لمنيو المود مثل ما يطلع في اللعبة. حرّك الماوس على الصفوف واقرا شرح كل خيار، واضغط عليه تجربه. معاينة بس، ما تغيّر شي في لعبتك.
 - **العداد**: شكل عداد القير (عدادين، دائري، رقمي، رياضي، بسيط) ولونه (6 ألوان) وحجمه ووضوحه، وتسحبه لأي مكان في الشاشة.
   التغيير ينحفظ على طول، وإذا اللعبة شغالة يتغير فيها خلال ثانية.
-- **الورشة**: محرر واحد فيه خمس أقسام من فوق:
+- **الورشة**: محرر واحد فيه ست أقسام من فوق:
   - **تلبيسة**: تلبيسة (livery) كاملة لسيارتك على مجسمها 3D، سواء من سيارات اللعبة أو من اللي ركّبتها أنت. اختر السيارة من
     الخانة فوق، لفّها بالماوس، وأضف صورك ونصوصك وأشكال جاهزة من عمود الأدوات، ورتّبها من لوحة الطبقات. فيه رجوع وتقديم
-    (Ctrl+Z و Ctrl+Y) والتصميم ينحفظ بعناصره. في اللعبة: الكراج ← Cosmetics ← Willie's Creations ← My Livery.
+    (Ctrl+Z و Ctrl+Y) والتصميم ينحفظ بعناصره. في اللعبة: الكراج ← Pro Builds ← My Creations ← My Livery.
   - **ملصقات**: ملصق للزجاج الأمامي ولين 6 للخلفي، صورة أو نص (عربي أو إنجليزي). والسيارة مفتوحة يطلع الملصق على زجاجها
     في المعاينة بقياسه في اللعبة. في اللعبة: الكراج ← Cosmetics ← Decals ← Front Window Custom أو Rear Window Custom.
   - **تركيب**: تحوّل ملف موتر إلى سيارة في اللعبة بثلاث خطوات (تحت).
   - **سياراتي**: السيارات اللي ركّبتها، تعدّلها أو تحذفها، وزر يعيد تركيب القديمة كلها مرة وحدة.
+  - **جنوطي**: جنوط سياراتك المركّبة، وأي جنط تضيفه لحاله من ملف (glb أو gltf أو obj أو yft أو ydr). تغيّر اسمه أو تحذفه.
   - **المعرض**: سيارات مجرّبة بصورها وملاحظاتها من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom). تختار السيارة،
     ينزل موديلها هي بس، وينفتح في قسم التركيب بإعداداته. المعرض فيه الموديل وإعداداته فقط، والبرنامج يبني السيارة على لعبتك.
 - **التحديثات**: وش تغيّر في كل نسخة.
@@ -78,12 +79,12 @@
 
 **في اللعبة:** افتح منيو المود (R1 + → أو Home، وتغيّرها من صفحة المميزات) وأول صف فيه **«سياراتي المركّبة»**: اختر السيارة وتطلع وأنت راكبها.
 
-**وش يسوي من نفسه:** يلقى عجلات الموتر ويشيلها (اللعبة تركّب عجلاتها)، يعرف وحدة القياس والاتجاه، يخلي الموتر على مقاسه
+**وش يسوي من نفسه:** يركّب جنوط الموتر نفسها مع كفرات اللعبة، يعرف وحدة القياس والاتجاه، يخلي الموتر على مقاسه
 الحقيقي وينقل عجلات سيارة اللعبة لمكانها فيه، يوزع القطع (صبغ يتلون من الكراج، بلاستيك، زجاج، أنوار، داخلية)، يخلي
 الأبواب والكبوت والشنطة تتحرك على مفاصلها، ويربط البدي بقفص الصدمة عشان ينعفس مثل سيارات اللعبة.
 
 **الحدود:**
-- القيادة والصوت والعجلات تبقى حقت سيارة اللعبة اللي اخترتها، فاختر سيارة قريبة من حجم موترك.
+- القيادة والصوت ومقاس الكفر تبقى حقت سيارة اللعبة اللي اخترتها، فاختر سيارة قريبة من حجم موترك.
 - صور الموتر تنتقل من سيارات GTA V بس (ملفات glb و gltf و obj تطلع بألوانها). وصور كل سيارة مركّبة تاخذ مكان صورة تلبيسة
   وحدة من تلبيسات اللعبة (فيه 24 مكان).
 - الأنوار، ونزول زجاج الأبواب، وتعديلات الكراج على السيارات المركّبة لسا تتحسن وما تضبط على كل موتر.
@@ -148,7 +149,7 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **وزنية الدرفت لكل السيارات**: وزنية الدرفت (Drift Setup) في خانة Wheel Kit كانت تطلع لـ13 سيارة بس، وفي كراجات
   الشارع بس. الحين تطلع لكل سيارة عندها وزنية الشارع (Street Racing Setup) في هالخانة، وفي أي كراج. السيارات
   اللي ما فيها خانة Wheel Kit أصلاً، والدراجات، ما تتغير.
-- **ارتفاع السيارة من قائمة الكراج**: في تبويب PRO BUILDS داخل الكراج تطلع خانة جديدة تحت Wheel Kits اسمها
+- **ارتفاع السيارة من قائمة الكراج**: في تبويب WHEELS داخل الكراج تطلع خانة جديدة بعد خانات اللعبة اسمها
   Suspensions. تدخلها مثل أي خانة ثانية وتلقى ثلاث اختيارات: الأمامي (Front) والخلفي (Rear) والاثنين مع بعض
   (Front & Rear)، وكل واحد مربع فيه الارتفاع بالسنتيمتر. يمين ويسار تنقلك بينها، وفوق وتحت (الأسهم أو أسهم
   اليد) ترفع وتنزل. الحد من 25 سم تحت إلى 25 سم فوق. الرفع والتنزيل معاينة بس: تشوفه على السيارة على طول
@@ -169,6 +170,8 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **تباعد الكفرات (Wheel Spacing) من قائمة الكراج**: خانة Wheel Spacing تحتها، الأمامي والخلفي. فوق يطلّع الكفرات
   لبرا سنتيمتر كل ضغطة (مثل السبيسر)، وتحت يدخّلها، لين 30 سم لكل جهة. الكفرات تنتقل في الشكل وفي الفيزياء مع بعض
   (عرض السيارة على الأرض يتغير فعلاً)، وينحفظ لكل موديل سيارة.
+- **جنوطي (My Rims) في الكراج**: قسم في كفرات ← نمط الجنط، فيه جنط كل سيارة ركّبتها وأي جنط أضفته من البرنامج، كل واحد بصورته
+  واسمه، ويتركب على كل السيارات. لين 38 جنط. الجنط لازم يكون مجسّم في الموديل: اللي مرسوم صورة على قرص ما ينضاف.
 - **حجم التاير (Tire Size) من قائمة الكراج**: خانة في تبويب WHEELS تحت Tire Style، الأمامي والخلفي. فوق يكبّر التاير
   سنتيمتر من نصف قطره كل ضغطة وتحت يصغّره، من 10 سم أصغر لين 20 سم أكبر، والجنط يبقى على مقاسه. السيارة ترتفع
   وتنزل معه، وينحفظ لكل موديل سيارة. لو كفرات السيارة متآكلة يبقى مكتوب Not owned لين تسوي لها استعادة، والمقاس
@@ -192,7 +195,7 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **التبديل وقت التفحيط**: التبديل ما عاد يعلق وقت ما الكلتش ينزلق (كان ياخذ من ثانية إلى ثلاث ثواني).
 - **ملصقات الزجاج حقتك** (من البرنامج): خانتين جدد في الكراج تحت Decals، الزجاج الأمامي والخلفي، فيها صورك ونصوصك
   اللي حطيتها في الورشة (ملصقات). تركّبها مثل أي ملصق في الكراج.
-- **تلبيستك الخاصة** (من البرنامج): خيار "Mystery Paint Job" في الكراج تحت Willie's Creations يصير "My Livery"
+- **تلبيستك الخاصة** (من البرنامج): خيار "Mystery Paint Job" في الكراج تحت My Creations (خانة Willie's Creations الأصلية، صارت في تبويب PRO BUILDS وباسم «إبداعاتي») يصير "My Livery"
   للسيارة اللي سويت لها تلبيسة في الورشة (تلبيسة)، وينرسم بتصميمك على السيارة: فوق صبغ اللعبة إذا خيار "اللون
   من صبغ اللعبة" شغال، أو على السيارة كلها إذا طافي. تشتريه وتركّبه مثل أي تلبيسة ويبقى على السيارة. السيارات اللي
   ما سويت لها تلبيسة تبقى مثل ما هي، إلا إن كل تلبيسة على صبغ اللعبة تستعير صورة "Mystery Paint Job" حقت سيارة
@@ -275,12 +278,14 @@ If Windows shows "Windows protected your PC", press **More info** then **Run any
   - **Livery**: a whole livery on the car's 3D model, for the game's cars and for the ones you installed. Pick the car in
     the field at the top, turn it with the mouse, add pictures, text and ready shapes from the tool column, and order
     them in the layers panel. Undo and redo (Ctrl+Z, Ctrl+Y); the design is saved with its items. In the game: garage,
-    Cosmetics, Willie's Creations, My Livery.
+    Pro Builds, My Creations, My Livery.
   - **Stickers**: one sticker for the windscreen and up to 6 for the rear window, a picture or text (Arabic or English).
     With a car open the sticker shows on its glass in the preview at the size it has in the game. In the game: garage,
     Cosmetics, Decals, Front Window Custom or Rear Window Custom.
   - **Install**: turns a car model file into a car in the game in three steps (below).
   - **My cars**: the cars you installed, to edit or remove, and a button that installs all the older ones again.
+  - **My rims**: the rims of your installed cars, and any rim you add from a file of its own (glb, gltf, obj, yft or ydr);
+    rename or remove them.
   - **Gallery**: tried cars with their pictures and notes, from the [CarsVIMod showroom](https://github.com/Lqpv/CarsVIMod-Showroom).
     Pick a car: only its model is downloaded, and it opens in Install with its settings. The showroom holds the model and
     its settings only; the program builds the car on your own game.
@@ -308,13 +313,13 @@ car's parts, the model's parts, lights, and the check.
 **In the game:** open the mod's menu (R1 + Right, or Home; change them on the app's Features page); its first row is **"My installed cars"**: pick one and it
 appears with you in the driver's seat.
 
-**What it does by itself:** finds the model's wheels and leaves them out (the game fits its own), works out the unit and
+**What it does by itself:** fits the model's own rims with the game's tyres, works out the unit and
 the direction, keeps the model at its real size and moves the game car's wheels to their place on it, sorts the parts
 (paint the garage can recolour, trim, glass, lights, interior), keeps doors, bonnet and boot opening on their hinges, and
 ties the body to the crash cage so it dents as the game's cars do.
 
 **Limits:**
-- Handling, sound and wheels stay those of the game car you picked, so pick one near your model's size.
+- Handling, sound and tyre size stay those of the game car you picked, so pick one near your model's size.
 - A model's pictures are carried over from GTA V cars only (glb, gltf and obj files come out in their colours). Each
   installed car's pictures take the place of one livery picture of the game's (there are 24 places).
 - Lights, door windows winding down and garage tuning on installed cars are still being improved and do not come out
@@ -372,7 +377,7 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
 - **Drift Setup on all cars**: the Drift Setup in the Wheel Kit slot used to be offered on 13 cars only, and only in
   street garages. It is now offered on every car that has the Street Racing Setup in that slot, in any garage.
   Cars with no Wheel Kit slot at all, and motorbikes, are unchanged.
-- **Ride height from the garage's own list**: the garage's PRO BUILDS tab has a new row under Wheel Kits,
+- **Ride height from the garage's own list**: the garage's WHEELS tab has a new row after the game's own,
   Suspensions. Open it like any other row and there are three choices: Front, Rear, and Front & Rear, each a
   square with the height in centimetres. Left and right move between them, up and down (arrow keys or the D-pad)
   raise and lower. The range is from 25 cm down to 25 cm up. Raising and lowering is a preview: the car moves at
@@ -395,6 +400,9 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
 - **Wheel spacing from the garage's own list**: a Wheel Spacing row under it, Front and Rear. Up moves those wheels
   out a centimetre a press (as spacers do), down moves them in, up to 30 cm either way. The wheels move in the look
   and in the physics alike (the car's track really changes), and it is kept per car model.
+- **My Rims in the garage**: a section under Wheels, Rim Style, with the rim of every car you installed and any rim you
+  added in the app, each with its picture and name, for every car. Up to 38 rims. The rim has to be modelled: one that
+  is only a picture on a flat disc is not added.
 - **Tyre size from the garage's own list**: a Tire Size row in the WHEELS tab under Tire Style, Front and Rear. Up
   makes the tyre bigger, a centimetre of its radius a press, down makes it smaller, from 10 cm less to 20 cm more; the
   rim keeps its size. The car rises and sinks with it, and it is kept per car model. On a car with worn wheels the
@@ -416,7 +424,7 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
   the screen says so (the update itself is done with `CarsVIMod.exe`). `MANUAL6_UPDATE_CHECK=0` turns the check off.
 - **Your own window stickers** (from the app): two new garage rows under Decals, windscreen and rear window, with
   the pictures and texts you put in the app's workshop (Stickers). Fitted like any garage sticker.
-- **Your own livery** (from the app): the "Mystery Paint Job" item of the garage's Willie's Creations row becomes
+- **Your own livery** (from the app): the "Mystery Paint Job" item of the garage's My Creations row (the game's Willie's Creations, moved to the PRO BUILDS tab) becomes
   "My Livery" for a car you made a livery for on the app's "Liveries" page, and is drawn with your design on the car:
   over the game's paint when "Paint from the game" is ticked, over the whole car when it is not. Bought and fitted
   like any livery, and it stays on the car. Cars without a livery of yours are as they were, except that each livery

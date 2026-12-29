@@ -256,7 +256,14 @@ namespace Czft
         {
             var bumpers = new[] { new uint[] { 0x0c11ae5a, 0xb0ce883c }, new uint[] { 0x18ec47fb, 0x3a5e7f0c } };   // slot, option: front, rear
             List<uint[]> told = GarageZones.Finish();        // the model's mirrors, grille, badges..., and its bumpers when they are not painted
-            uint[][] finish = bumpers.Where(f => !told.Any(g => g[0] == f[0])).Concat(told).ToArray(); var ours = new HashSet<uint>(finish.Select(f => f[0])); finish = finish.Where(f => f[1] != 0).ToArray();
+            return StylesWith(image, bumpers.Where(f => !told.Any(g => g[0] == f[0])).Concat(told).ToArray());
+        }
+        // Every look of a car comes with this rim.
+        public static byte[] StylesWithRim(byte[] image, string rim) { return StylesWith(image, new[] { new[] { RimKind, ScratchCar.Joaat(rim) } }); }
+        // `finish`: slot (the options' category), option (0: the slot goes).
+        static byte[] StylesWith(byte[] image, uint[][] finish)
+        {
+            var ours = new HashSet<uint>(finish.Select(f => f[0])); finish = finish.Where(f => f[1] != 0).ToArray();
             var r = new CarRecord(image); Shape s; byte[] one = null; var styles = new List<int>(); var lists = new List<byte[]>(); var counts = new List<int>();
             if (!r.Shapes.TryGetValue(StyleObject, out s) || s.Size != 240 || !r.Shapes.TryGetValue(SlotObject, out s) || s.Size != 64 || !r.Shapes.TryGetValue(OptionObject, out s) || s.Size != 8) return image;
             foreach (int style in r.ElementsOf(StyleObject))
@@ -642,6 +649,32 @@ namespace Czft
                 n++;
             }
             return n;
+        }
+
+        // A rim's two records (the tuning option, and what it draws), copied from the game rim `donor` of the rims' records under a
+        // name of its own; `item`: the shop's rim whose tag it carries.
+        const uint DrawnPart = 0x77f2b89e, RimKind = 0x5fbd8e4d;
+        public void AddRim(CarRecord rims, string donor, string name, uint item)
+        {
+            Open(); Shape a, b; string what = Two.T("سجل الجنط", "rim record");
+            if (!rims.Shapes.TryGetValue(Part, out a) || a.Size != 0x48 || !rims.Shapes.TryGetValue(DrawnPart, out b) || b.Size != 0x30 || !Shapes.ContainsKey(Part) || Shapes[Part].Size != 0x48 || !Shapes.ContainsKey(DrawnPart) || Shapes[DrawnPart].Size != 0x30) throw Bad(what);
+            uint key = ScratchCar.Joaat(name), drawn = ScratchCar.Joaat(name + "_part"), was = ScratchCar.Joaat(donor);
+            int mod = rims.ElementsOf(Part).Where(o => BitConverter.ToUInt32(rims.Image, o + 8) == was).DefaultIfEmpty(-1).First(); if (mod < 0 || BitConverter.ToUInt32(rims.Image, mod + 12) != RimKind) throw Bad(what);
+            int list; List<uint> parts = rims.Names(mod + 0x20, out list); if (parts.Count != 1) throw Bad(what);
+            int part = rims.ElementsOf(DrawnPart).Where(o => BitConverter.ToUInt32(rims.Image, o + 8) == parts[0]).DefaultIfEmpty(-1).First(); if (part < 0 || BitConverter.ToUInt64(rims.Image, part + 0x20) != Hashes.Name64(donor)) throw Bad(what);
+            if (have == null) { have = new HashSet<ulong>(); foreach (var o in Objects()) if (TypeOf(o) != CarObject) have.Add((ulong)TypeOf(o) << 32 | NameOf(o)); }
+            if (!have.Add((ulong)Part << 32 | key) || !have.Add((ulong)DrawnPart << 32 | drawn)) throw new Failure(Two.T("اسم الجنط موجود في اللعبة: غيّر اسمه", "The rim's name is already in the game: change it"));
+            byte[] keepMod = rims.Image.Skip(mod).Take(0x48).ToArray(), keepPart = rims.Image.Skip(part).Take(0x30).ToArray(), d = rims.Image;
+            try
+            {
+                Zft.Put32(d, mod + 8, key); Zft.Put32(d, mod + 0x10, item); Zft.Put32(d, mod + 0x14, 0); Zft.Put32(d, mod + 0x18, 0); Zft.Put32(d, list, drawn); Zft.Put32(d, part + 8, drawn); Zft.Put64(d, part + 0x20, Hashes.Name64(name));
+                foreach (int o in new[] { mod, part })
+                {
+                    int bi = rims.Blocks.FindIndex(q => o >= q.At && o < q.At + rims.SizeOf(rims.Blocks.IndexOf(q)) && q.Type == (o == mod ? Part : DrawnPart));
+                    added.Add(new Copier { To = this, From = rims }.Copy((ulong)(o - rims.Blocks[bi].At) << 20 | (uint)(bi + 1), 1));
+                }
+            }
+            finally { keepMod.CopyTo(d, mod); keepPart.CopyTo(d, part); Zft.Put32(d, list, parts[0]); }
         }
 
         // The whole record again, with what was added.

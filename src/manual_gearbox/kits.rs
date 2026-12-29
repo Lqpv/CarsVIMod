@@ -89,7 +89,7 @@ unsafe extern "C" fn on_list(regs: *mut Regs) {
     }
     let stub = STUB.load(Relaxed) as u64;
     let asked = r.rdx as u32;
-    let wanted = asked == WHEEL_KIT || asked == super::livery::CATEGORY || super::susp::is_category(asked) || super::stickers::is_category(asked);
+    let wanted = asked == WHEEL_KIT || asked == super::livery::CATEGORY || asked == super::rims::CATEGORY || super::susp::is_category(asked) || super::stickers::is_category(asked);
     if wanted && stub != 0 {
         CALL.with(|c| c.set((r.ret, r.r8, asked, asked != WHEEL_KIT || super::susp::first_look())));
         r.ret = stub;
@@ -108,6 +108,17 @@ unsafe extern "C" fn listed(_rax: u64, slot: *mut u64) {
         // The car's liveries: whether the user's own is among them (its name in the garage).
         let keys = listed_keys(out).unwrap_or_default();
         super::livery::listed(&keys);
+    }
+    if asked == super::rims::CATEGORY {
+        // The user's own rims, on every car that has rims to choose from.
+        if let Some(had) = listed_keys(out) {
+            for key in super::rims::entries() {
+                if !had.contains(&key) && !append(out, key) {
+                    tracing::warn!(key = format_args!("{key:08x}"), had = had.len(), room = peek::<u32>(out).unwrap_or(0), "rims: one of the user's is not in the list");
+                }
+            }
+        }
+        return;
     }
     // The ride height's three entries: the whole list of their own category (which no car has), and
     // among the wheel kits when the garage first looks through the car's kit.

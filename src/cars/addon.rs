@@ -17,6 +17,16 @@
 //! `vehicleinfo` and `lights` records, which Czft keeps beside the others, are only what it is built from).
 //! A car needs all of it at once: its files handed to the game's streamer under the car's own names, its
 //! side records asked of the vehicle store, a row in its archive's asset map and a row in the handling table.
+//! Rims of the user's own come the same way, from a folder beside (`cars\rims`, Rims.cs):
+//!
+//! ```text
+//! rims\<rim>\<rim>.zdr, <rim>_hi.zdr, <rim>_mid.zdr   its three model files
+//! rims\<rim>\rim.txt                                 `title=<its name in the garage>`, `item=<the shop's rim it goes under>`
+//! new\vehicles_wheels.zmt                             the wheels' archive's asset map with the new rims' rows added
+//! ```
+//!
+//! Their two records each are in `merged.zmt`; how the garage comes to list them is in `rims.rs`.
+//!
 //! With a piece missing the game stops (a car listed in a map with no files, a car spawned with no handling
 //! row). So a car that is not whole and that no table names is left out alone; with one the tables name, or a
 //! hook that does not take, no new car and no changed map is given to the game. Why is kept for the menu.
@@ -60,7 +70,29 @@ struct File {
     name64: u64,
 }
 
+/// A rim given to the game: its folder's name, its option's key, the shop's item it goes under, its name in the garage.
+pub struct Rim {
+    /// Its folder.
+    pub dir: std::path::PathBuf,
+    pub name: String,
+    pub key: u32,
+    pub item: u32,
+    pub title: String,
+}
+
+/// The asset map of the wheels' archive.
+const WHEELS: &str = "vehicles_wheels";
+
+/// The user's own rims given to the game.
+pub fn rims() -> &'static [Rim] {
+    match FOUND.get() {
+        Some(Some(found)) if any() => &found.rims,
+        _ => &[],
+    }
+}
+
 struct Found {
+    rims: Vec<Rim>,
     cars: Vec<CString>,
     files: Vec<File>,
     /// The changed asset maps: archive name hash -> (type, path).
@@ -329,7 +361,59 @@ fn held(table: &[u8], names: &[u64], short: bool) -> Vec<bool> {
     has
 }
 
+/// The rims beside the new cars: each with its files, and what is wrong with it. The tables decide as for the cars: one no
+/// table knows is left out alone, one that is named and not whole keeps everything off (`false`).
+fn read_rims(dir: &Path) -> (Vec<(Rim, Vec<File>)>, bool) {
+    let mut all = Vec::new();
+    let mut whole = true;
+    let read = |file: &str| std::fs::read(dir.join(file)).unwrap_or_default();
+    let (map, merged) = (read(&format!("{WHEELS}.zmt")), read("merged.zmt"));
+    let mut there = Vec::new();
+    for entry in std::fs::read_dir(dir.with_file_name("rims")).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_ascii_lowercase) else { continue };
+        if !path.is_dir() || name.is_empty() || !name.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_') {
+            continue;
+        }
+        let info = std::fs::read_to_string(path.join("rim.txt")).unwrap_or_default();
+        let value = |key: &str| info.trim_start_matches('\u{feff}').lines().find_map(|l| l.trim().strip_prefix(key)?.strip_prefix('=')).map(str::trim);
+        let item = value("item").and_then(|v| u32::from_str_radix(v, 16).ok()).unwrap_or(0);
+        let title = value("title").filter(|t| !t.is_empty()).unwrap_or(&name).to_string();
+        let files: Vec<File> = MODELS
+            .iter()
+            .map(|suffix| path.join(format!("{name}{suffix}.zdr")))
+            .filter(|f| std::fs::metadata(f).is_ok_and(|m| m.is_file() && m.len() > 0))
+            .filter_map(|f| c_path(&f))
+            .map(|path| File { path, name32: 0, name64: 0 })
+            .collect();
+        let names: Vec<u64> = MODELS.iter().map(|suffix| name64(&format!("{name}{suffix}"))).collect();
+        let (listed, drawn) = (held(&map, &names, false), held(&merged, &names[..1], false)[0]);
+        there.push(name.clone());
+        if files.len() < MODELS.len() || item == 0 || !drawn || !listed.iter().all(|l| *l) {
+            let named = drawn || listed.iter().any(|l| *l);
+            log(&format!("rims: {name} is not whole or not in the tables{}", if named { ", which name it" } else { ": left out (open the program: it mends it)" }));
+            if named {
+                all_off(TABLES, &name);
+                whole = false;
+            }
+            continue;
+        }
+        log(&format!("rim: {name}"));
+        all.push((Rim { dir: path, key: joaat(&name), name, item, title }, files));
+    }
+    for name in std::fs::read_to_string(dir.join("rims.txt")).unwrap_or_default().lines().map(str::trim).filter(|n| !n.is_empty()) {
+        if !there.iter().any(|t| t == name) {
+            log(&format!("rims: the tables name {name}, whose folder is gone"));
+            all_off(TABLES, name);
+            whole = false;
+        }
+    }
+    all.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+    (all, whole)
+}
+
 fn read(dir: &Path) -> Option<Found> {
+    let (rims, rims_whole) = read_rims(dir);
     let mut folders = Vec::new();
     for entry in std::fs::read_dir(dir).ok()?.flatten() {
         let path = entry.path();
@@ -343,7 +427,7 @@ fn read(dir: &Path) -> Option<Found> {
         }
         folders.push(folder(&path, car));
     }
-    if folders.is_empty() {
+    if folders.is_empty() && rims.is_empty() {
         return None;
     }
     // Which cars each table knows. A car no table knows can be left out alone; one that some table names and that is
@@ -374,9 +458,9 @@ fn read(dir: &Path) -> Option<Found> {
             }
         }
     }
-    let mut found = Found { cars: Vec::new(), files: Vec::new(), maps: HashMap::new(), handling: CString::default(), beside: None };
+    let mut found = Found { rims: Vec::new(), cars: Vec::new(), files: Vec::new(), maps: HashMap::new(), handling: CString::default(), beside: None };
     let mut used = Vec::new();
-    let mut whole = true;
+    let mut whole = rims_whole;
     // Cars the tables were made with (the program writes their names) whose folder is gone.
     for name in std::fs::read_to_string(dir.join("tables.txt")).unwrap_or_default().lines().map(str::trim).filter(|n| !n.is_empty()) {
         if !folders.iter().any(|f| f.car == name) {
@@ -406,7 +490,16 @@ fn read(dir: &Path) -> Option<Found> {
             used.push(f.group);
         }
     }
-    if whole && found.cars.is_empty() {
+    if !rims.is_empty() {
+        used.push(WHEELS.to_string());
+    }
+    let mut marks: Vec<u64> = Vec::new();
+    for (rim, files) in rims {
+        marks.push(name64(&rim.name));
+        found.files.extend(files);
+        found.rims.push(rim);
+    }
+    if whole && found.cars.is_empty() && found.rims.is_empty() {
         return None;
     }
     let zmt = EXTENSIONS.iter().position(|e| *e == "zmt").unwrap_or(11) as u8;
@@ -426,7 +519,8 @@ fn read(dir: &Path) -> Option<Found> {
     // (the handling table of both does no harm when that mod is off: rows no car asks for)
     let mods = dir.ancestors().nth(3).unwrap_or(dir);
     let given = |all: &[u64]| -> Vec<u64> { all.iter().copied().filter(|n| found.cars.iter().any(|c| c.to_str().is_ok_and(|c| name64(c) == *n || u64::from(joaat(c)) == *n))).collect() };
-    let (long, short) = (given(&long), given(&short));
+    let (mut long, short) = (given(&long), given(&short));
+    long.extend(marks);
     let beside = made_with(dir, "merged", other_record(mods).as_deref(), &long, false).and_then(|p| c_path(&p));
     let handling = made_with(dir, "vehiclehandling", Some(&mods.join("platform").join("data").join("vehiclehandling.zmt")), &short, true);
     found.beside = beside;
@@ -441,7 +535,7 @@ fn read(dir: &Path) -> Option<Found> {
         log("new cars: something is missing, so no new car is given to the game (open the program: it mends them)");
         return None;
     }
-    log(&format!("new cars: {} ready", found.cars.len()));
+    log(&format!("new cars: {} ready, rims: {}", found.cars.len(), found.rims.len()));
     Some(found)
 }
 

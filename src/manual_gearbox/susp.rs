@@ -1,15 +1,19 @@
-//! Ride height, set from a row of its own in the garage: "Suspensions", under "Wheel Kits"; and the wheel
+//! Ride height, set from a row of its own in the garage's Wheels tab: "Suspensions"; and the wheel
 //! position (each axle moved forward or back, for a car whose body was swapped), from the row under it,
 //! "Wheel Position", made the same way: its own category ([`AXLE_CATEGORY`]) and two more carriers
 //! ([`AXLE_CARRIERS`]: front, rear). How an axle is moved: see [`axles`]. Two more rows come with that one,
 //! made the same way: "Camber" (the wheels' tilt) and "Wheel Spacing" (how far out the wheels sit), each
-//! with a front and a rear entry; what they do to the car is in `camber.rs`. The tab is given its rows by a
-//! node of the game's with as many ([`THREE_ROWS`] to [`SIX_ROWS`]). One more row, "Tire Size", is in the
-//! Wheels tab, before the rim styles (its rows and ours in a longer node's answer, [`ELEVEN_ROWS`]): see `tyres.rs`.
+//! with a front and a rear entry; what they do to the car is in `camber.rs`. One more row, "Tire Size", is
+//! before the rim styles: see `tyres.rs`. The tab's own rows and ours are given in the answer for a longer node
+//! of the game's ([`SIXTEEN_ROWS`]).
+//!
+//! The "Willie's Creations" row (the user's own liveries) is shown in "Pro Builds" instead of "Cosmetics", named
+//! "My Creations": in the one tab it is given as one more row, its paths asked where the game has it, and in the
+//! other it is marked as passed over ([`WILLIE`]).
 //!
 //! The garage's rows are a tree of the game's data, read by its script through one native ([`TREE`]: menu,
 //! path of keys, 0 -> the node's children, each a key, a kind and flags). The script is given one more
-//! child of "Pro Builds" ([`ROW`]), whose only child is a list of a category of ours ([`CATEGORY`]), as the
+//! child of "Wheels" ([`ROW`]), whose only child is a list of a category of ours ([`CATEGORY`]), as the
 //! "Wheel Kits" row's is the list of the wheel kits. No array is made here: the answers are the game's own
 //! for other nodes of the same shape (asked by us), with our keys written over theirs.
 //!
@@ -105,7 +109,7 @@ const WHEELS_TAB: u32 = 0xa899_4901;
 /// rim styles holds their sizes, and without it that row is gone.)
 const RIM_STYLE: u32 = 0x8b72_8e2f;
 /// Rows nobody sees, to fill the borrowed answer up: no name, no entries, no children.
-const FILL_ROWS: [u32; 2] = [0x37aa_5670, 0x37aa_5671];
+const FILL_ROWS: [u32; 8] = [0x37aa_5670, 0x37aa_5671, 0x37aa_5672, 0x37aa_5673, 0x37aa_5674, 0x37aa_5675, 0x37aa_5676, 0x37aa_5677];
 /// What a row with one list is, and its flags, as "Wheel Kits" is.
 const LIST_ROW: [u32; 2] = [0x5ab6_9bd4, 0x20];
 /// Every entry of the rows (0..3 the heights', 3..5 the wheel position's, 5..7 the camber's, 7..9 the
@@ -120,7 +124,7 @@ const ENTRY_ITEMS: [u32; 11] = [
     CAMBER_ITEMS[0], CAMBER_ITEMS[1], SPACE_ITEMS[0], SPACE_ITEMS[1],
     TYRE_ITEMS[0], TYRE_ITEMS[1],
 ];
-/// Our rows of the "Pro Builds" tab, each with its category, in the order the tab shows them.
+/// Our rows at the end of the Wheels tab, each with its category, in the order the tab shows them.
 const ROWS: [(u32, u32); 4] = [(ROW, CATEGORY), (AXLE_ROW, AXLE_CATEGORY), (CAMBER_ROW, CAMBER_CATEGORY), (SPACE_ROW, SPACE_CATEGORY)];
 /// The category of a row of ours.
 fn category_of(row: u32) -> u32 {
@@ -139,22 +143,27 @@ fn row_on(row: u32) -> bool {
         _ => AXLES_ON.load(Relaxed),
     }
 }
-/// The garage's menu for cars, its lobby, the "Pro Builds" tab and the "Wheel Kits" row; a node with three
-/// rows (the lobby, "Cosmetics", "Underglow"), whose answer is made the tab's.
+/// The garage's menu for cars, its lobby, the "Pro Builds" tab and the "Wheel Kits" row.
 pub(crate) const MENU: u32 = 0x497f_3bbe;
 pub(crate) const LOBBY: u32 = 0x3cce_b8f5;
 const PRO_BUILDS: u32 = 0x0169_856b;
 const WHEEL_KITS: u32 = 0xe135_1513;
-/// Nodes with three rows (the lobby, "Cosmetics", "Underglow"), four and six (in "Bodywork") and five (in
-/// "Interior"), whose answer is made the tab's: its two rows and ours (those the menu has on).
-const THREE_ROWS: [u32; 3] = [LOBBY, 0xe7ff_feee, 0xd37a_1f45];
-const FOUR_ROWS: [u32; 3] = [LOBBY, 0xbb56_efe1, 0x8f1b_641f];
-const FIVE_ROWS: [u32; 3] = [LOBBY, 0xa38d_597f, 0x000c_0b84];
-const SIX_ROWS: [u32; 3] = [LOBBY, 0xbb56_efe1, 0x17ea_1263];
-/// The node with eleven rows (the interior's tab), for the Wheels tab's eight, ours and two that fill it up;
-/// and one with none.
-const ELEVEN_ROWS: [u32; 2] = [LOBBY, 0xa38d_597f];
+/// The "Cosmetics" tab and its "Willie's Creations" row, shown in "Pro Builds" with a name of ours.
+const COSMETICS: u32 = 0xe7ff_feee;
+const WILLIE: u32 = 0x85db_998f;
+/// A node with three rows (the lobby, "Cosmetics", "Underglow"), whose answer is made the "Pro Builds" tab's.
+const THREE_ROWS: [u32; 3] = [LOBBY, COSMETICS, 0xd37a_1f45];
+/// The node with sixteen rows ("Bodywork"), for the Wheels tab's eight, ours and those that fill it up; and one
+/// with none.
+const SIXTEEN_ROWS: [u32; 2] = [LOBBY, 0xbb56_efe1];
 const NO_ROWS: [u32; 2] = [0xe7ff_feee, 0xdf39_0187];
+/// The list of rims' sections (the rim style row's children): ours joins the game's, made of a node of
+/// the game's with this many children of the same kind. Its own child is asked as this section's and its group's;
+/// nothing is under the ones that fill (the last node here, as deep as they are).
+const SECTIONS: [u32; 3] = [LOBBY, COSMETICS, 0x67e6_ac06];
+const SECTIONS_COUNT: usize = 23;
+const A_SECTION: [u32; 2] = [0xabf5_28c7, 0x06e8_c766];
+const NO_SECTION: [u32; 3] = [COSMETICS, 0x4508_0836, 0xd18d_0714];
 /// The rows on (the mod's menu: `height=0` / `wheelpos=0` / `tyresize=0` in menu.ini turn them off; the
 /// tyre size's also only with the game's code as known). Off, the row is
 /// not offered and the car is brought back to its own figures.
@@ -189,6 +198,8 @@ pub(crate) const ARRAY_DATA: u64 = 0x28;
 /// Natives (handlers' addresses in the image): a node's children; a mod's parts (key, out list); the item a
 /// viewer shows (key, out); whether a shop item can be bought; a recipe's slot; what a car has in a slot.
 pub(crate) const TREE: u32 = 0x3E8_DD30;
+/// And the items of a node of the tree's: `(menu, node, 0) -> (where, count and their size)`.
+const ITEMS: u32 = 0x3E8_DA00;
 const PARTS: u32 = 0x4A8_6220;
 const SHOWS: u32 = 0x4A8_5CC0;
 /// (vehicle, recipe): the recipe is put on the vehicle / taken off it. Nothing with no vehicle.
@@ -304,6 +315,11 @@ const LABELS_AR: [&str; 16] = [
     "ميلان الكفرات", "الأمامي", "الخلفي", "تباعد الكفرات", "الأمامي", "الخلفي",
     "حجم التاير", "الأمامي", "الخلفي",
 ];
+/// "Willie's Creations" in our words, English and Arabic; its text object.
+static MINE: &[u8] = b"My Creations\0";
+const MINE_AR: &str = "إبداعاتي";
+static MINE_AR_SHAPED: std::sync::OnceLock<&'static [u8]> = std::sync::OnceLock::new();
+static MINE_NAME: [AtomicU64; 2] = [const { AtomicU64::new(0) }; 2];
 static LABELS_AR_SHAPED: std::sync::OnceLock<Vec<&'static [u8]>> = std::sync::OnceLock::new();
 
 /// The rows' names in the language the menu asks for (English, or Arabic: [`super::arabic`]).
@@ -311,17 +327,18 @@ pub(crate) fn apply_language() {
     if HOOKED.load(Relaxed) != 1 {
         return;
     }
-    let arabic = LABELS_AR_SHAPED.get_or_init(|| {
-        LABELS_AR.iter().map(|t| {
-            let mut v = super::arabic::shape(t).into_bytes();
-            v.push(0);
-            &*Box::leak(v.into_boxed_slice())
-        }).collect()
-    });
+    let shaped = |t: &str| -> &'static [u8] {
+        let mut v = super::arabic::shape(t).into_bytes();
+        v.push(0);
+        Box::leak(v.into_boxed_slice())
+    };
+    let arabic = LABELS_AR_SHAPED.get_or_init(|| LABELS_AR.iter().map(|t| shaped(t)).collect());
+    let mine = *MINE_AR_SHAPED.get_or_init(|| shaped(MINE_AR));
     let on = super::arabic::on();
     for (i, object) in OBJECTS.iter().enumerate() {
         object[1].store(if on { arabic[i].as_ptr() } else { LABELS[i].as_ptr() } as u64, Relaxed);
     }
+    MINE_NAME[1].store(if on { mine.as_ptr() } else { MINE.as_ptr() } as u64, Relaxed);
 }
 /// The garage's own name over the menu (its key), and ours, given while the garage is opened from the mod's menu.
 const GARAGE_NAME: u32 = 0x5342_4d30;
@@ -341,7 +358,8 @@ thread_local! {
     /// and the label's place for its dictionary (0 none).
     static ASKED: Cell<(u64, u32, u8, u64)> = const { Cell::new((0, 0, 0, 0)) };
     /// The tree's call in flight on this thread: what is asked (1 the tab's rows, 2 our row's children,
-    /// 3 our list's, 4 the Wheels tab's rows), its path, and which of our rows.
+    /// 3 our list's, 4 the Wheels tab's rows, 5 a filling row's children, 6 "Willie's Creations" in "Pro Builds",
+    /// 7 the "Cosmetics" tab's rows), its path, and the row.
     static NODE: Cell<(u8, u64, u32)> = const { Cell::new((0, 0, 0)) };
     /// The native called just before this one asked what the car has as its wheel kit; and the list
     /// being made now is the one asked right after that.
@@ -386,6 +404,8 @@ pub(crate) fn install() {
     }
     OUR_NAME[1].store(b"CarsVIMod\0".as_ptr() as u64, Relaxed);
     OUR_NAME[0].store(b + TEXT_TABLE, Relaxed);
+    MINE_NAME[1].store(MINE.as_ptr() as u64, Relaxed);
+    MINE_NAME[0].store(b + TEXT_TABLE, Relaxed);
     // The names' hook goes on the text finder only when a garage opens (`hook_text`): other mods (the Arabic
     // translation) check that function's first bytes when the game starts and turn themselves off if a
     // hook is already there.
@@ -481,9 +501,9 @@ unsafe extern "C" fn on_text(regs: *mut Regs) {
     }
     let key = r.rdx as u32;
     #[cfg(feature = "shop-diag")]
-    let wanted = KEYS.contains(&key) || key == PRO_BUILDS || key == GARAGE_NAME || super::stickers::label(key).is_some() || super::livery::label(key).is_some() || test::LOG.load(Relaxed) != 0;
+    let wanted = KEYS.contains(&key) || matches!(key, PRO_BUILDS | GARAGE_NAME | WILLIE) || super::stickers::label(key).is_some() || super::livery::label(key).is_some() || super::rims::label(key).is_some() || test::LOG.load(Relaxed) != 0;
     #[cfg(not(feature = "shop-diag"))]
-    let wanted = KEYS.contains(&key) || key == PRO_BUILDS || key == GARAGE_NAME || super::stickers::label(key).is_some() || super::livery::label(key).is_some();
+    let wanted = KEYS.contains(&key) || matches!(key, PRO_BUILDS | GARAGE_NAME | WILLIE) || super::stickers::label(key).is_some() || super::livery::label(key).is_some() || super::rims::label(key).is_some();
     if wanted {
         ASKED.with(|a| a.set((r.ret, key, r.r8 as u8, r.r9)));
         r.ret = stub;
@@ -508,6 +528,13 @@ unsafe extern "C" fn found(rax: u64, slot: *mut u64) {
             if rax != 0 && super::shop::ours_open() && OUR_NAME[0].load(Relaxed) != 0 {
                 *slot.sub(1) = OUR_NAME.as_ptr() as u64;
             }
+        } else if key == WILLIE {
+            if rax != 0 && MINE_NAME[0].load(Relaxed) != 0 {
+                *slot.sub(1) = MINE_NAME.as_ptr() as u64;
+            }
+        } else if let Some(object) = super::rims::label(key).filter(|_| rax != 0) {
+            // (a rim of the shop's own that one of the user's goes under: the game's answer stands, but its characters)
+            *slot.sub(1) = object;
         } else if let Some(object) = KEYS
             .iter()
             .position(|k| *k == key)
@@ -515,6 +542,7 @@ unsafe extern "C" fn found(rax: u64, slot: *mut u64) {
             .map(|i| OBJECTS[i].as_ptr() as u64)
             .or_else(|| super::stickers::label(key))
             .or_else(|| super::livery::label(key))
+            .or_else(|| super::rims::label(key))
         {
             *slot.sub(1) = object;
             let d = DICTIONARY.load(Relaxed);
@@ -550,7 +578,7 @@ pub(crate) fn children(answer: u64) -> Option<Vec<(u64, [u32; 3])>> {
 }
 
 /// Before the tree is asked: our row's children are asked as the "Wheel Kits" row's (one list), and that
-/// list's as the wheel kits' (none).
+/// list's as the wheel kits' (none); "Willie's Creations" and all under it, where the game has them.
 fn node_pre(args: u64, argc: u32) {
     if argc < 2 || peek::<u32>(args) != Some(MENU) {
         return;
@@ -558,38 +586,51 @@ fn node_pre(args: u64, argc: u32) {
     let Some(path) = peek::<u64>(args + 8) else { return };
     let Some((len, at)) = array(path) else { return };
     let key = |i: u64| peek::<u32>(at + 4 * i).unwrap_or(0);
-    if !(2..=4).contains(&len) || key(0) != LOBBY || !matches!(key(1), PRO_BUILDS | WHEELS_TAB) {
+    if !(2..=8).contains(&len) || key(0) != LOBBY {
         return;
     }
-    let wheels = key(1) == WHEELS_TAB;
-    let row = key(2);
-    let ours = if wheels { row == TYRE_ROW } else { ROWS.iter().any(|r| r.0 == row) } && row_on(row);
-    let asked = match len {
-        2 if wheels => 4,
-        2 => 1,
-        3 if ours => 2,
-        3 if wheels && FILL_ROWS.contains(&row) => 5,
-        4 if ours && key(3) == category_of(row) => 3,
-        _ => return,
-    };
+    let row = if len > 2 { key(2) } else { 0 };
+    let filler = if len > 3 { key(3) } else { 0 };
+    let Some(asked) = what_asked(len, key(1), row, filler) else { return };
     // SAFETY: the script's own path, read just above; set back after the call.
     unsafe {
-        if matches!(asked, 2 | 3) {
-            ((at + 4) as *mut u32).write_unaligned(PRO_BUILDS);
-            ((at + 8) as *mut u32).write_unaligned(WHEEL_KITS);
-        }
-        if asked == 5 {
-            ((at + 4) as *mut [u32; 2]).write_unaligned(NO_ROWS);
+        match asked {
+            2 | 3 => ((at + 4) as *mut [u32; 2]).write_unaligned([PRO_BUILDS, WHEEL_KITS]),
+            5 => ((at + 4) as *mut [u32; 2]).write_unaligned(NO_ROWS),
+            9 => ((at + 12) as *mut u32).write_unaligned(A_SECTION[0]),
+            10 => ((at + 12) as *mut [u32; 2]).write_unaligned(A_SECTION),
+            11 => ((at + 4) as *mut [u32; 3]).write_unaligned(NO_SECTION),
+            6 => ((at + 4) as *mut u32).write_unaligned(COSMETICS),
+            _ => {}
         }
         if asked == 3 {
             ((at + 12) as *mut u32).write_unaligned(WHEEL_KIT);
         }
     }
-    NODE.with(|n| n.set((asked, path, row)));
+    NODE.with(|n| n.set((asked, path, if asked == 11 { filler } else { row })));
 }
 
-/// After the tree is asked: the path as it was; the tab is given our row after its own; our row's list is
-/// our category's.
+/// What of ours a path asks for ([`NODE`]'s numbers): its length, its tab, row, and the row's child.
+fn what_asked(len: u32, tab: u32, row: u32, child: u32) -> Option<u8> {
+    let ours = || row == TYRE_ROW || ROWS.iter().any(|r| r.0 == row);
+    match (tab, len) {
+        (WHEELS_TAB, 2) => Some(4),
+        (WHEELS_TAB, 3) if ours() => Some(2),
+        (WHEELS_TAB, 3) if FILL_ROWS.contains(&row) => Some(5),
+        (WHEELS_TAB, 4) if ours() && child == category_of(row) => Some(3),
+        (WHEELS_TAB, 3) if row == RIM_STYLE && super::rims::group().is_some() => Some(8),
+        (WHEELS_TAB, 4) if row == RIM_STYLE && child == super::rims::SECTION => Some(9),
+        (WHEELS_TAB, 5) if row == RIM_STYLE && child == super::rims::SECTION => Some(10),
+        (WHEELS_TAB, 4) if row == RIM_STYLE && FILL_ROWS.contains(&child) => Some(11),
+        (PRO_BUILDS, 2) => Some(1),
+        (PRO_BUILDS, _) if row == WILLIE => Some(6),
+        (COSMETICS, 2) => Some(7),
+        _ => None,
+    }
+}
+
+/// After the tree is asked: the path as it was; the tabs are given their rows; our row's list is our
+/// category's.
 fn node_post(args: u64, ret: u64, retc: u32) {
     let (asked, path, row) = NODE.with(|n| n.replace((0, 0, 0)));
     if asked == 0 {
@@ -598,9 +639,13 @@ fn node_post(args: u64, ret: u64, retc: u32) {
     let at = path + ARRAY_DATA;
     // SAFETY: the script's path, changed before this call.
     unsafe {
-        if matches!(asked, 2 | 3 | 5) {
-            ((at + 4) as *mut u32).write_unaligned(if row == TYRE_ROW || asked == 5 { WHEELS_TAB } else { PRO_BUILDS });
-            ((at + 8) as *mut u32).write_unaligned(row);
+        match asked {
+            2 | 3 | 5 => ((at + 4) as *mut [u32; 2]).write_unaligned([WHEELS_TAB, row]),
+            9 => ((at + 12) as *mut u32).write_unaligned(super::rims::SECTION),
+            10 => ((at + 12) as *mut [u32; 2]).write_unaligned([super::rims::SECTION, super::rims::GROUP]),
+            11 => ((at + 4) as *mut [u32; 3]).write_unaligned([WHEELS_TAB, RIM_STYLE, row]),
+            6 => ((at + 4) as *mut u32).write_unaligned(PRO_BUILDS),
+            _ => {}
         }
         if asked == 3 {
             ((at + 12) as *mut u32).write_unaligned(category_of(row));
@@ -612,9 +657,23 @@ fn node_post(args: u64, ret: u64, retc: u32) {
     let answer = peek::<u64>(ret).unwrap_or(0);
     match asked {
         1 | 4 => {
-            if let Some(ours) = if asked == 1 { with_row(args, path, answer) } else { wheels_row(args, path, answer) } {
+            if let Some(ours) = if asked == 1 { pro_rows(args, path, answer) } else { wheels_rows(args, path, answer) } {
                 // SAFETY: the native's answer slot, the interpreter's, right after the call.
                 unsafe { (ret as *mut u64).write_unaligned(ours) };
+            }
+        }
+        8 => {
+            if let Some(ours) = whole(answer).and_then(|r| with_section(&r)).and_then(|r| made_of(args, path, &SECTIONS, &r)) {
+                // SAFETY: as above.
+                unsafe { (ret as *mut u64).write_unaligned(ours) };
+            }
+        }
+        9 => {
+            if let Some([(at, [group, ..])]) = children(answer).as_deref()
+                && *group == A_SECTION[1]
+            {
+                // SAFETY: the child just made for this answer, read just above.
+                unsafe { (*at as *mut u32).write_unaligned(super::rims::GROUP) };
             }
         }
         2 => {
@@ -623,31 +682,43 @@ fn node_post(args: u64, ret: u64, retc: u32) {
                 unsafe { (*at as *mut u32).write_unaligned(category_of(row)) };
             }
         }
+        7 => {
+            if let Some((at, _)) = children(answer).and_then(|c| c.into_iter().find(|(_, r)| r[0] == WILLIE)) {
+                // SAFETY: as above.
+                unsafe { ((at + HIDDEN) as *mut u8).write(1) };
+            }
+        }
         _ => {}
     }
 }
 
-/// The Wheels tab's rows with ours after the tyre styles: the game's answer for a node with more rows, each
-/// made one of these. Nothing (the tab as it is) when the game has no such answer, or with the row off.
-fn wheels_row(args: u64, path: u64, answer: u64) -> Option<u64> {
-    if !row_on(TYRE_ROW) {
-        return None;
-    }
-    let old = children(answer)?.iter().map(|(at, _)| Some((peek::<[u32; 4]>(*at)?, peek::<u8>(*at + HIDDEN)?))).collect::<Option<Vec<Child>>>()?;
-    let wanted = with_tyres(&old)?;
-    let ours = answer_of(args, path, &ELEVEN_ROWS)?;
+/// The children of an answer, whole.
+fn whole(answer: u64) -> Option<Vec<Child>> {
+    children(answer)?.iter().map(|(at, _)| Some((peek::<[u32; 4]>(*at)?, peek::<u8>(*at + HIDDEN)?))).collect()
+}
+
+/// The game's answer for `node`, which has as many children as `rows`, each made one of these.
+fn made_of(args: u64, path: u64, node: &[u32], rows: &[Child]) -> Option<u64> {
+    let ours = answer_of(args, path, node)?;
     let made = children(ours)?;
-    if made.len() != wanted.len() {
+    if made.len() != rows.len() {
         return None;
     }
-    for ((at, _), (row, hidden)) in made.iter().zip(wanted) {
+    for ((at, _), (row, hidden)) in made.iter().zip(rows) {
         // SAFETY: the children just made for our call, read just above.
         unsafe {
-            (*at as *mut [u32; 4]).write_unaligned(row);
-            ((*at + HIDDEN) as *mut u8).write(hidden);
+            (*at as *mut [u32; 4]).write_unaligned(*row);
+            ((*at + HIDDEN) as *mut u8).write(*hidden);
         }
     }
     Some(ours)
+}
+
+/// The Wheels tab's rows with ours (those on): the tyre size after the tyre styles, the others at the end.
+/// Nothing (the tab as it is) when the game has no such answer, or with all of them off.
+fn wheels_rows(args: u64, path: u64, answer: u64) -> Option<u64> {
+    let on: Vec<u32> = ROWS.iter().map(|r| r.0).filter(|r| row_on(*r)).collect();
+    made_of(args, path, &SIXTEEN_ROWS, &with_ours(&whole(answer)?, row_on(TYRE_ROW), &on)?)
 }
 
 /// A child of the tree whole: its key, kind, flags and group, and whether it is passed over (a byte at
@@ -655,15 +726,33 @@ fn wheels_row(args: u64, path: u64, answer: u64) -> Option<u64> {
 type Child = ([u32; 4], u8);
 const HIDDEN: u64 = 0x10;
 
-fn with_tyres(rows: &[Child]) -> Option<Vec<Child>> {
+fn with_ours(rows: &[Child], tyres: bool, others: &[u32]) -> Option<Vec<Child>> {
     let place = rows.iter().position(|(r, _)| r[0] == RIM_STYLE)?;
-    if rows.iter().any(|(r, _)| r[0] == TYRE_ROW) {
+    if (!tyres && others.is_empty()) || rows.iter().any(|(r, _)| r[0] == TYRE_ROW || others.contains(&r[0])) {
         return None;
     }
     let row = |key, hidden| ([key, LIST_ROW[0], LIST_ROW[1], 0], hidden);
     let mut new = rows.to_vec();
-    new.insert(place, row(TYRE_ROW, 0));
-    new.extend(FILL_ROWS.map(|key| row(key, 1)));
+    if tyres {
+        new.insert(place, row(TYRE_ROW, 0));
+    }
+    new.extend(others.iter().map(|&key| row(key, 0)));
+    let fill = 16usize.checked_sub(new.len()).filter(|n| *n <= FILL_ROWS.len())?;
+    new.extend(FILL_ROWS[..fill].iter().map(|&key| row(key, 1)));
+    Some(new)
+}
+
+/// The list of rims' sections with ours, the first.
+fn with_section(sections: &[Child]) -> Option<Vec<Child>> {
+    let (first, _) = sections.iter().find(|(r, _)| r[0] == A_SECTION[0])?;
+    if sections.iter().any(|(r, _)| r[0] == super::rims::SECTION) {
+        return None;
+    }
+    let like = |key, hidden| ([key, first[1], first[2], first[3]], hidden);
+    let mut new = vec![like(super::rims::SECTION, 0)];
+    new.extend_from_slice(sections);
+    let fill = SECTIONS_COUNT.checked_sub(new.len()).filter(|n| *n <= FILL_ROWS.len())?;
+    new.extend(FILL_ROWS[..fill].iter().map(|&key| like(key, 1)));
     Some(new)
 }
 
@@ -682,32 +771,15 @@ fn answer_of(args: u64, path: u64, node: &[u32]) -> Option<u64> {
     Some(super::shop::call_with(base() + u64::from(TREE), &mut call)[0])
 }
 
-/// The tab's rows (two) and ours after them: the game's answer for a node with as many rows, each made one
-/// of these. Nothing when the game has no such answer, or with both rows off.
-fn with_row(args: u64, path: u64, answer: u64) -> Option<u64> {
-    let rows = children(answer)?;
-    let (_, last) = *rows.last()?;
-    let our_rows: Vec<u32> = ROWS.iter().map(|r| r.0).filter(|r| row_on(*r)).collect();
-    if our_rows.is_empty() || rows.len() != 2 || rows.iter().any(|(_, r)| ROWS.iter().any(|o| o.0 == r[0])) {
+/// The "Pro Builds" tab's rows (two) and "Willie's Creations" after them, as "Cosmetics" has it. Nothing when
+/// the game has no such answers.
+fn pro_rows(args: u64, path: u64, answer: u64) -> Option<u64> {
+    let mut rows = whole(answer)?;
+    if rows.len() != 2 || rows.iter().any(|(r, _)| r[0] == WILLIE) {
         return None;
     }
-    let node = match our_rows.len() {
-        1 => THREE_ROWS,
-        2 => FOUR_ROWS,
-        3 => FIVE_ROWS,
-        _ => SIX_ROWS,
-    };
-    let ours = answer_of(args, path, &node)?;
-    let made = children(ours)?;
-    if made.len() != rows.len() + our_rows.len() {
-        return None;
-    }
-    let wanted = rows.iter().map(|(_, r)| *r).chain(our_rows.iter().map(|&k| [k, last[1], last[2]]));
-    for ((at, _), row) in made.iter().zip(wanted) {
-        // SAFETY: the children just made for our call, read just above.
-        unsafe { (*at as *mut [u32; 3]).write_unaligned(row) };
-    }
-    Some(ours)
+    rows.push(whole(answer_of(args, path, &[LOBBY, COSMETICS])?)?.into_iter().find(|(r, _)| r[0] == WILLIE)?);
+    made_of(args, path, &THREE_ROWS, &rows)
 }
 
 // ---- The garage's questions -----------------------------------------------------------------------------
@@ -741,10 +813,10 @@ pub(crate) fn native_pre(handler: u32, args: u64, argc: u32) {
 
 /// An entry's parts, just answered: the list becomes all the car has on (the game's own list of it, made
 /// in the answer's place), so that the garage finds the entry on the car already: showing it changes
-/// nothing, and it reads "Applied" with no price. `wheels`: an entry among the
-/// wheels, where the garage names whatever is on a car with worn wheels "Restore": there it keeps its own
-/// name, front or rear, and reads "Not owned" till the wheels are restored.
-fn own_parts(out: u64, wheels: bool) {
+/// nothing, and it reads "Applied" with no price. In the Wheels tab the garage names whatever is on a car with
+/// worn wheels "Restore": there it keeps its own name, front or rear, and reads "Not owned" till the wheels are
+/// restored.
+fn own_parts(out: u64) {
     let b = base();
     let Some(asked) = peek::<u64>(out) else { return };
     let vehicle = super::shop::call_with(b + LAST_VEHICLE, &mut [0; 2]);
@@ -752,7 +824,7 @@ fn own_parts(out: u64, wheels: bool) {
         return;
     }
     let on = |slot: u64| super::shop::call_with(b + IN_SLOT, &mut [vehicle[0], vehicle[1], slot])[0] as u32;
-    if wheels && WHEEL_WEAR.iter().any(|&(slot, none)| ![0, none].contains(&on(slot))) {
+    if WHEEL_WEAR.iter().any(|&(slot, none)| ![0, none].contains(&on(slot))) {
         return;
     }
     super::shop::call_with(b + INSTALLED, &mut [vehicle[0], vehicle[1], out]);
@@ -801,9 +873,23 @@ pub(crate) fn native_post(handler: u32, args: u64, ret: u64, argc: u32, retc: u3
     let arg = |i: u64| if (i as u32) < argc && args != 0 { peek::<u64>(args + 8 * i).unwrap_or(0) } else { 0 };
     match handler {
         TREE => node_post(args, ret, retc),
+        // What stands in a section beside its rims (the choice of their size): as in the game's own.
+        ITEMS if arg(1) as u32 == super::rims::GROUP && retc >= 2 && ret != 0 => {
+            let theirs = super::shop::call_with(base() + u64::from(ITEMS), &mut [arg(0), u64::from(A_SECTION[1]), arg(2)]);
+            // SAFETY: the native's two answer slots, the interpreter's, right after the call.
+            unsafe { (ret as *mut [u64; 2]).write_unaligned([theirs[0], theirs[1]]) };
+        }
+        _ if super::rims::ITEM.contains(&handler) => super::rims::item_told(arg(0) as u32, arg(1)),
+        super::rims::GROUP_KEYS if arg(0) as u32 == super::rims::GROUP && retc >= 2 && ret != 0 => {
+            if let Some(ours) = super::rims::group() {
+                super::rims::pictures();
+                // SAFETY: the native's two answer slots, the interpreter's, right after the call.
+                unsafe { (ret as *mut [u64; 2]).write_unaligned(ours) };
+            }
+        }
         PARTS => {
             if ENTRIES.iter().position(|k| *k == arg(0) as u32).is_some_and(active) {
-                own_parts(arg(1), TYRE_CARRIERS.contains(&(arg(0) as u32)));
+                own_parts(arg(1));
             }
         }
         VIEWER => {
@@ -1471,16 +1557,50 @@ mod tests {
     #[test]
     fn the_wheels_tab_keeps_all_its_rows_beside_ours() {
         let rows: Vec<Child> = [(0xa9fa_15da, 0), (0x90fa_1f1d, 0), (RIM_STYLE, 0), (0x39d5_e253, 0), (0x1f70_789a, 0), (0xc736_7dff, 1), (0x08de_36eb, 0), (0x50d7_e3fe, 0)].map(|(k, hidden)| ([k, 0x89ba_4f9a, 0, k ^ 1], hidden)).to_vec();
-        let new = with_tyres(&rows).unwrap();
-        // As many as the borrowed answer has, ours before the rim styles, the game's own whole and in order.
-        assert_eq!(new.len(), 11);
+        let all: Vec<u32> = ROWS.iter().map(|r| r.0).collect();
+        let mine = |k: u32| k == TYRE_ROW || all.contains(&k) || FILL_ROWS.contains(&k);
+        // Whichever are on: as many as the borrowed answer has, the game's own whole and in order.
+        for (tyres, others) in [(true, &all[..]), (true, &[]), (false, &all[1..]), (false, &all[..1])] {
+            let new = with_ours(&rows, tyres, others).unwrap();
+            assert_eq!(new.len(), 16);
+            assert_eq!(new.iter().filter(|(r, _)| !mine(r[0])).copied().collect::<Vec<_>>(), rows);
+            assert_eq!(new.iter().filter(|(r, h)| mine(r[0]) && *h == 0).count(), usize::from(tyres) + others.len());
+            assert_eq!(new.iter().map(|(r, _)| r[0]).collect::<std::collections::HashSet<_>>().len(), 16);
+        }
+        let new = with_ours(&rows, true, &all).unwrap();
+        // The tyre size before the rim styles, the others after the game's own.
         assert_eq!(new[2], ([TYRE_ROW, LIST_ROW[0], LIST_ROW[1], 0], 0));
-        let ours = |k: u32| k == TYRE_ROW || FILL_ROWS.contains(&k);
-        assert_eq!(new.iter().filter(|(r, _)| !ours(r[0])).copied().collect::<Vec<_>>(), rows);
-        // Already there, or no such place: left as it is.
-        assert_eq!(with_tyres(&new), None);
-        assert_eq!(with_tyres(&rows[..2]), None);
+        assert_eq!(new[9..13].iter().map(|(r, _)| r[0]).collect::<Vec<_>>(), all);
+        // All off, already there, or no such place: left as it is.
+        assert_eq!(with_ours(&rows, false, &[]), None);
+        assert_eq!(with_ours(&new, true, &all), None);
+        assert_eq!(with_ours(&rows[..2], true, &all), None);
         assert!(is_category(category_of(TYRE_ROW)) && category_of(SPACE_ROW) == SPACE_CATEGORY);
+    }
+
+    #[test]
+    fn our_rims_have_a_section_before_the_games() {
+        let game: Vec<Child> = (0..19).map(|i| ([if i == 0 { A_SECTION[0] } else { i }, 0x7073_4fa0, 0, 7 + i], u8::from(i == 5))).collect();
+        let new = with_section(&game).unwrap();
+        assert_eq!((new.len(), new[0]), (SECTIONS_COUNT, ([super::super::rims::SECTION, 0x7073_4fa0, 0, 7], 0)));
+        assert_eq!(new[1..20], game[..]);
+        assert!(new[20..].iter().all(|(r, hidden)| *hidden == 1 && FILL_ROWS.contains(&r[0])));
+        assert_eq!((with_section(&new), with_section(&game[1..])), (None, None));
+        assert_eq!(what_asked(4, WHEELS_TAB, RIM_STYLE, super::super::rims::SECTION), Some(9));
+        assert_eq!(what_asked(5, WHEELS_TAB, RIM_STYLE, super::super::rims::SECTION), Some(10));
+        assert_eq!(what_asked(4, WHEELS_TAB, RIM_STYLE, A_SECTION[0]), None);
+    }
+
+    #[test]
+    fn paths_of_ours_are_known_by_their_tab() {
+        assert_eq!(what_asked(2, WHEELS_TAB, 0, 0), Some(4));
+        assert_eq!(what_asked(3, WHEELS_TAB, ROW, 0), Some(2));
+        assert_eq!(what_asked(4, WHEELS_TAB, CAMBER_ROW, CAMBER_CATEGORY), Some(3));
+        assert_eq!(what_asked(3, WHEELS_TAB, RIM_STYLE, 0), None);
+        assert_eq!(what_asked(3, PRO_BUILDS, ROW, 0), None);
+        assert_eq!([3, 4, 5].map(|n| what_asked(n, PRO_BUILDS, WILLIE, 1)), [Some(6); 3]);
+        assert_eq!(what_asked(3, COSMETICS, WILLIE, 0), None);
+        assert_eq!(what_asked(2, COSMETICS, 0, 0), Some(7));
     }
 
     #[test]

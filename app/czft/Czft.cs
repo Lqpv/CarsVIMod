@@ -271,7 +271,8 @@ namespace Czft
             DragDrop += delegate(object s, DragEventArgs e)
             {
                 var files = e.Data.GetData(DataFormats.FileDrop) as string[];
-                if (files != null && files.Length > 0 && !busy) Open(files[0]);
+                if (files == null || files.Length == 0 || busy) return;
+                if (page == 4) BeginInvoke(new Action(() => AddRims(files))); else Open(files[0]);
             };
 
             status = updated ? string.Format(Two.T("تحدّث البرنامج إلى v{0}", "The app was updated to v{0}"), AppVersion) : Missing() ?? Two.T("اسحب ملف الموتر على النافذة، أو اضغط على المربع وتختاره", "Drag a model file onto the window, or click the box to pick one");
@@ -427,7 +428,7 @@ namespace Czft
             else
             {
                 mw = 1000; ox = (W - 1000) / 2; oy = 56;
-                if (page == 1) DrawInstalled(g); else if (page == 3) DrawShowroom(g); else DrawManual(g);
+                if (page == 1) DrawInstalled(g); else if (page == 3) DrawShowroom(g); else if (page == 4) DrawRims(g); else DrawManual(g);
                 mw = W; ox = 0; oy = 0;
             }
             DrawTopBar(g);
@@ -535,9 +536,9 @@ namespace Czft
                 + (cars.Count > 0 ? " (" + string.Join(Two.T("، ", ", "), cars.ToArray()) + ")" : "") + Two.T(".\r\n\r\nاللعبة لازم تكون مسكّرة. تكمل؟", ".\r\n\r\nThe game must be closed. Continue?"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) RestoreGame();
         }
         // Opens the editor (0) or the installed cars (1).
-        // (the page it shows: 0 the editor, 1 the installed cars, 3 the showroom)
+        // (the page it shows: 0 the editor, 1 the installed cars, 3 the showroom, 4 the rims)
         public int TabNow { get { return page; } }
-        public void OpenTab(int n) { if (busy) return; page = n; if (n == 1) { instScroll = 0; instNote = ""; LoadInstalled(); } if (n == 3) ShowLoad(false); Invalidate(); }
+        public void OpenTab(int n) { if (busy) return; page = n; if (n == 1) { instScroll = 0; instNote = ""; LoadInstalled(); } if (n == 3) ShowLoad(false); if (n == 4) { rimScroll = 0; rimNote = ""; LoadRims(); } Invalidate(); }
 
         void Tab(Graphics g, string id, RectangleF r, string text, bool on, Action act)
         {

@@ -226,6 +226,10 @@ namespace CarsVI
                         g.FillEllipse(b, 5.6f, 14.4f, 2.4f, 2.4f); g.FillEllipse(b, 16, 14.4f, 2.4f, 2.4f);
                         g.DrawLine(pen, 6, 18, 6, 20.5f); g.DrawLine(pen, 18, 18, 18, 20.5f);
                         break;
+                    case "wheel":
+                        g.DrawEllipse(pen, 3.5f, 3.5f, 17, 17); g.DrawEllipse(pen, 10, 10, 4, 4);
+                        for (int i = 0; i < 5; i++) { double a = i * Math.PI * 2 / 5 - Math.PI / 2; g.DrawLine(pen, 12 + (float)Math.Cos(a) * 2.4f, 12 + (float)Math.Sin(a) * 2.4f, 12 + (float)Math.Cos(a) * 8, 12 + (float)Math.Sin(a) * 8); }
+                        break;
                     case "list":
                         for (int i = 0; i < 3; i++) { g.FillEllipse(b, 3.4f, 5.4f + i * 6, 2.4f, 2.4f); g.DrawLine(pen, 9, 6.6f + i * 6, 20.5f, 6.6f + i * 6); }
                         break;

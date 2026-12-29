@@ -161,6 +161,8 @@ namespace Czft
 
         // the fixed panes (glass the converter put on no bone): the one across the car at the front is the windscreen, the
         // one at the rear the rear screen, the largest pane of each side and end a quarter window; the rest stays on the body
+        // (a sunroof lies flat: it is neither screen, though a GTA V file may hang it on the rear one's bone)
+        static bool Roof(Piece p) { return p.Role == "glass" && p.Facing()[2] > 0.93; }
         static Dictionary<Piece, string> ClassifyGlass(List<Piece> pieces, double[] lo, double[] hi)
         {
             var res = new Dictionary<Piece, string>(); var cand = new List<KeyValuePair<double, Piece>>(); double w = hi[0] - lo[0], middle = (lo[1] + hi[1]) / 2;
@@ -169,7 +171,7 @@ namespace Czft
             {
                 double x0 = double.MaxValue, x1 = double.MinValue;
                 for (int i = 0; i < p.P.Length; i += 3) { if (p.P[i] < x0) x0 = p.P[i]; if (p.P[i] > x1) x1 = p.P[i]; }
-                if (x0 < -0.15 * w && x1 > 0.15 * w) cand.Add(new KeyValuePair<double, Piece>(Mean(p, 1, true), p));
+                if (x0 < -0.15 * w && x1 > 0.15 * w && !Roof(p)) cand.Add(new KeyValuePair<double, Piece>(Mean(p, 1, true), p));
             }
             var front = cand.Where(c => c.Key > middle).ToList(); var rear = cand.Where(c => c.Key <= middle).ToList();
             if (front.Count > 0) { double y = front.Max(c => c.Key); foreach (var c in front) if (Math.Abs(c.Key - y) < 0.35) res[c.Value] = "windscreen"; }
@@ -369,6 +371,8 @@ namespace Czft
                 else if (ends.ContainsKey(p)) bone = ends[p];
                 else if (glassBone.ContainsKey(p)) bone = glassBone[p];
                 else if (p.Role == "interior" || p.Role == "seats" || p.Role == "doorinner") bone = "interior";
+                else if (Starts(head, "windscreen") && Roof(p)) bone = "bodyshell";
+                else if (head == "engineblock") bone = "bodyshell";       // (GTA V hangs the exhaust and the frame on it too: as the engine they reached from bumper to bumper, and a bump at 14 km/h stopped the car)
                 else if (V.Bones.ContainsKey(head) && Array.IndexOf(Lamps, head) < 0 && Seen(head) >= 0.5 * V.Cars && head != "chassis" && head != "chassis_dummy" && !Starts(head, "wheel") && !Starts(head, "hub") && !Starts(head, "camber") && !Starts(head, "brakedisc")) bone = head;
                 else bone = "bodyshell";
                 if ((p.Role == "lightinner" || p.Role == "emissive" || p.Role == "lens") && lamp == null) unnamed++;

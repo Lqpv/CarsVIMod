@@ -47,17 +47,21 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.6.2", UpdatesDate = "2026-12-28";
+        public const string UpdatesVersion = "1.7.0", UpdatesDate = "2026-12-29";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "قراج باسم المود", "القائمة اللي تفتحها من المنيو صار اسمها CarsVIMod، والكاميرا على سيارتك من أول لحظة وفي كل الأقسام." },
-                new[] { "سيارتك تبقى مكانها", "تفتح القراج وتطلع منه، والسيارة ما تتحرك من مكانها ولا يتغير اتجاهها." },
-                new[] { "لانشرات أكثر", "تحسين التعرف على اللانشرات اللي لها مجلد مودات خاص، واليد مع اللي يشغل اللعبة مباشرة." } } },
+                new[] { "جنوطي", "جنط كل سيارة تركّبها ينضاف للقراج بصورته، ويتركب على أي سيارة. وتضيف جنط لحاله من ملف: الورشة ‹ جنوطي." },
+                new[] { "سيارات قراند 5 أنظف", "الصدامات والرفارف ناعمة، والزجاج والأنوار كاملة، وما تتعطل المكينة من صدمة خفيفة." },
+                new[] { "ترتيب القراج", "ارتفاع السيارة ومكان الكفرات وميلانها وتباعدها في تبويب العجلات، وإبداعاتي في التجهيزات الاحترافية." },
+                new[] { "إصلاحات القراج", "باب القراج الحقيقي يفتح بعد قائمة المود، والقائمة تقبل سيارات كانت ترفضها." },
+                new[] { "حدّث سياراتك", "عشان توصلها الإصلاحات والجنوط: الورشة ‹ سياراتي ‹ أعد تركيب القديمة." } } },
             { "en", new[] {
-                new[] { "The mod's own garage", "The garage opened from the menu is now named CarsVIMod, with the camera on your car from the first moment and in every tab." },
-                new[] { "Your car stays put", "Opening the garage and leaving it no longer moves the car or turns it round." },
-                new[] { "More runners", "Better support for runners with a mods folder of their own, and for the pad with runners that start the game directly." } } },
+                new[] { "My Rims", "Every installed car's rim is in the garage and fits any car. Add a rim from a file: Workshop › My rims." },
+                new[] { "Cleaner GTA V cars", "Smooth bumpers and arches, complete glass and lamps, and no more engine failure from a light bump." },
+                new[] { "Garage order", "Ride height, wheel position, camber and spacing are in the Wheels tab; My Creations is in Pro Builds." },
+                new[] { "Garage fixes", "The real garage's door opens again after the mod's menu, and the menu takes cars it used to refuse." },
+                new[] { "Update your cars", "To get the fixes and rims: Workshop › My cars › Reinstall the old ones." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -248,7 +252,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.6.2";
+        public const string AppVersion = "1.7.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -291,7 +295,8 @@ namespace ManualVI
             var app = new App(args.Contains("--updated"));
             // (--page <name>: opens on that section)
             int at = Array.IndexOf(args, "--page");
-            if (at >= 0 && at + 1 < args.Length && args[at + 1] == "showroom") { app.page = "czft"; app.shopTab = 3; app.shopShow = true; }        // the workshop's showroom
+            if (at >= 0 && at + 1 < args.Length && args[at + 1] == "showroom") { app.page = "czft"; app.shopTab = 3; app.shopShow = true; }
+            else if (at >= 0 && at + 1 < args.Length && args[at + 1] == "rims") { app.page = "czft"; app.shopTab = 4; app.shopRims = true; }        // the workshop's showroom
             else if (at >= 0 && at + 1 < args.Length && (Pages.Contains(args[at + 1]) || InShop(args[at + 1]))) app.page = args[at + 1];
             Application.Run(app);
         }
@@ -497,7 +502,7 @@ namespace ManualVI
         LiveryCar ledCar;
         StickerSide stk;
         Panel clip;
-        bool ledStk, shopCars, shopShow, syncing;
+        bool ledStk, shopCars, shopShow, shopRims, syncing;
         string shopPage = "liveries";
 
         // A place in the tools' column (beside the rail, under the top bar).
@@ -515,18 +520,18 @@ namespace ManualVI
         // car, the installed ones.
         void DrawTools(Graphics g, float x)
         {
-            string[] ids = { "liveries", "stickers", "czft", "cars", "showroom" }, icons = { "liveries", "stickers", "czft", "list", "features" };
-            string[] names = { LV("تلبيسة", "Livery"), LV("ملصقات", "Stickers"), LV("تركيب", "Install"), LV("سياراتي", "My cars"), LV("المعرض", "Gallery") };
+            string[] ids = { "liveries", "stickers", "czft", "cars", "rims", "showroom" }, icons = { "liveries", "stickers", "czft", "list", "wheel", "features" };
+            string[] names = { LV("تلبيسة", "Livery"), LV("ملصقات", "Stickers"), LV("تركيب", "Install"), LV("سياراتي", "My cars"), LV("جنوطي", "Rims"), LV("المعرض", "Gallery") };
             // (the workshop moves between its own pages too: a showroom car opens in the editor)
-            if (shop != null && page == "czft" && shopTab < 0) { shopShow = shop.TabNow == 3; if (shop.TabNow == 0) shopCars = false; }
-            int step = Rtl ? 84 : 92;     // (the English names are longer)
-            var all = M(x, 11, 5 * step + 8, 38);
+            if (shop != null && page == "czft" && shopTab < 0) { shopShow = shop.TabNow == 3; shopRims = shop.TabNow == 4; if (shop.TabNow == 0) shopCars = false; }
+            int step = ToolStep;
+            var all = M(x, 11, 6 * step + 8, 38);
             Fill(g, all, 12, Theme.Field);
             for (int i = 0; i < ids.Length; i++)
             {
                 string id = ids[i], hot = "tool" + i;
                 var r = M(x + 4 + i * step, 15, step - 2, 30);
-                bool on = id == "showroom" ? page == "czft" && shopShow : id == "cars" ? page == "czft" && shopCars && !shopShow : id == "czft" ? page == "czft" && !shopCars && !shopShow : page == id;
+                bool on = id == "showroom" ? page == "czft" && shopShow : id == "rims" ? page == "czft" && shopRims : id == "cars" ? page == "czft" && shopCars && !shopShow && !shopRims : id == "czft" ? page == "czft" && !shopCars && !shopShow && !shopRims : page == id;
                 if (on) Fill(g, r, 9, Color.FromArgb(236, 236, 239));
                 else if (Hov(hot)) Fill(g, r, 9, A(26, 255, 255, 255));
                 var c = on ? Theme.OnAccent : Hov(hot) ? Color.White : A(190, 255, 255, 255);
@@ -535,8 +540,9 @@ namespace ManualVI
                 AddHot(hot, r, () =>
                 {
                     if (shop != null && shop.Busy) return;
-                    shopShow = id == "showroom";
+                    shopShow = id == "showroom"; shopRims = id == "rims";
                     if (id == "showroom") { shopCars = false; shopTab = 3; page = "czft"; }
+                    else if (id == "rims") { shopCars = false; shopTab = 4; page = "czft"; }
                     else if (id == "cars") { shopCars = true; shopTab = 1; page = "czft"; }
                     else if (id == "czft") { shopCars = false; shopTab = 0; page = "czft"; }
                     else page = id;
@@ -553,6 +559,10 @@ namespace ManualVI
             if (stk != null) { try { stk.Dispose(); } catch { } stk = null; }
             Invalidate();
         }
+
+        // (the English names are longer)
+        int ToolStep { get { return Rtl ? 82 : 86; } }
+        const float ToolsAt = 250;
 
         // What sits in the middle follows the tool chosen: the car with its livery or sticker tools, or the installer.
         bool shopFailed;
@@ -704,12 +714,12 @@ namespace ManualVI
             // the editor: the car being worked on, and in the installer its settings and its guide
             if (InShop(page))
             {
-                DrawTools(g, 296);
-                var cp = M(104, 13, 184, 34);
+                DrawTools(g, ToolsAt);
+                var cp = M(100, 13, 144, 34);
                 Fill(g, cp, 17, Hov("carpill") ? Theme.PanelHot : Theme.Field);
                 Border(g, cp, 17, Theme.FieldLine);
                 CarsVI.Icons.Draw(g, "car", new RectangleF(Rtl ? cp.Right - 34 : cp.X + 12, cp.Y + 6, 22, 22), Color.White);
-                Txt(g, led != null ? ledCar.Shown : LV("اختر سيارة", "Choose a car"), F(13.5f, true), Color.White, new RectangleF(cp.X + (Rtl ? 30 : 40), cp.Y, cp.Width - 70, cp.Height), 0, false, led != null);
+                Txt(g, led != null ? ledCar.Shown : LV("اختر سيارة", "Pick a car"), F(13.5f, true), Color.White, new RectangleF(cp.X + (Rtl ? 30 : 40), cp.Y, cp.Width - 70, cp.Height), 0, false, led != null);
                 Txt(g, "▾", F(12, false), Theme.Muted, new RectangleF(Rtl ? cp.X + 8 : cp.Right - 26, cp.Y, 18, cp.Height), 1);
                 AddHot("carpill", cp, () => NewLivery());
             }
@@ -757,7 +767,7 @@ namespace ManualVI
         bool backShown;
         void DrawBack(Graphics g, float end)
         {
-            float from = 296 + 5 * (Rtl ? 84 : 92) + 8, w = Rtl ? 92 : 78;
+            float from = ToolsAt + 6 * ToolStep + 8, w = Rtl ? 92 : 78;
             var r = M(from + (end - from - w) / 2, 13, w, 34);
             bool hot = Hov("back");
             Fill(g, r, 17, hot ? Theme.PanelHot : Theme.Field);
@@ -1116,7 +1126,7 @@ namespace ManualVI
             string[] steps = {
                 LV("اضغط «تلبيسة جديدة» واختر سيارتك. السيارات اللي ركّبتها من Czft تطلع أول القائمة.", "Press \"New livery\" and pick your car. Cars you installed with Czft are first in the list."),
                 LV("صمّم على مجسم السيارة 3D: لفّها بالماوس، والصق صورك ونصوصك عليها مثل الملصقات، واحفظ.", "Design on the 3D car: turn it with the mouse, stick your pictures and texts on it, and save."),
-                LV("في القراج: تجميل ← إبداعات ويلي ← «My Livery» (تلبيستي). أي تغيير يبان بعد تشغيل اللعبة من جديد.", "In the garage: Cosmetics > Willie's Creations > \"My Livery\". A change shows after the game is started again.") };
+                LV("في القراج: تجهيزات احترافية ← إبداعاتي ← «My Livery» (تلبيستي). أي تغيير يبان بعد تشغيل اللعبة من جديد.", "In the garage: Pro Builds > My Creations > \"My Livery\". A change shows after the game is started again.") };
             for (int i = 0; i < 3; i++)
             {
                 var dot = M(64, 140 + i * 30, 22, 22);
@@ -1211,7 +1221,7 @@ namespace ManualVI
             using (var d = new LiveryPicker(Rtl))
             {
                 // the list drops down from the car's field in the top bar
-                var cp = M(104, 13, 184, 34);
+                var cp = M(100, 13, 144, 34);
                 d.StartPosition = FormStartPosition.Manual;
                 d.Location = PointToScreen(new Point((int)(Rtl ? cp.Right * scale - d.ClientSize.Width : cp.X * scale), (int)(cp.Bottom * scale) + 6));
                 if (CarsVI.Inside.Show(d, this, 2) != DialogResult.OK || d.Car == null) return;

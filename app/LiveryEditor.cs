@@ -413,8 +413,8 @@ namespace ManualVI
                 // A livery saved before designs were kept: its picture is the background.
                 try { SetBase(Read(Liveries.PngOf(car), S), "file"); } catch { }
             }
-            Say(L("في القراج: تجميل ← إبداعات ويلي ← «My Livery» (تلبيستي). التغيير يبان بعد تشغيل اللعبة من جديد.",
-                  "In the garage: Cosmetics > Willie's Creations > \"My Livery\". A change shows after the game is started again."));
+            Say(L("في القراج: تجهيزات احترافية ← إبداعاتي ← «My Livery» (تلبيستي). التغيير يبان بعد تشغيل اللعبة من جديد.",
+                  "In the garage: Pro Builds > My Creations > \"My Livery\". A change shows after the game is started again."));
             if (car.Donor != null && !car.Own)
                 Say(L("هالسيارة مركّبة بطريقة قديمة: أعد تركيبها من «سياراتي» عشان تنضبط التلبيسة والملصقات عليها.",
                       "This car was installed the old way: install it again from \"My cars\" so liveries and stickers fit it."));

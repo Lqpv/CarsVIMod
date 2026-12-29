@@ -38,6 +38,18 @@ namespace Czft
         public int Tris { get { return T.Length / 3; } }
         public int Verts { get { return P.Length / 3; } }
 
+        /// <summary>how much of the surface looks along each axis, either way (shares of its area)</summary>
+        public double[] Facing()
+        {
+            var s = new double[3]; double all = 0;
+            for (int t = 0; t + 2 < T.Length; t += 3)
+            {
+                int a = T[t] * 3, b = T[t + 1] * 3, c = T[t + 2] * 3; double ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+                double x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; s[0] += Math.Abs(x); s[1] += Math.Abs(y); s[2] += Math.Abs(z); all += Math.Sqrt(x * x + y * y + z * z);
+            }
+            if (all > 0) for (int i = 0; i < 3; i++) s[i] /= all; return s;
+        }
+
         public void Centre(out double x, out double y, out double z)
         {
             x = y = z = 0;
@@ -55,6 +67,9 @@ namespace Czft
         // Wheel centres when the file itself tells them (left front, right front, left rear, right rear), +Y forward.
         public double[][] Wheels;
         public double Radius;
+        // The wheels of a file that keeps them apart from the body (GTA V): for the rim only, the body's measures leave them out.
+        public readonly List<Piece> WheelPieces = new List<Piece>();
+        public double WheelRadius;
         public bool FrontKnown;             // the file says where the front is (+Y)
         public int Doors = -1;              // door count when the file tells it
         public Dictionary<string, double[]> Textures;   // texture name -> its plain colour r g b and the see-through share

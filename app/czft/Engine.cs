@@ -169,6 +169,45 @@ namespace Czft
                     Build(argv[1], i >= 0 && i + 1 < argv.Length ? argv[i + 1] : null, k >= 0 && k + 1 < argv.Length ? argv[k + 1] : null, argv.Contains("--archive"),
                         n >= 0 && n + 1 < argv.Length ? argv[n + 1] : null);
                 }
+                else if (cmd == "rim" && argv.Length > 2)
+                {
+                    // rim <the runner's folder> <model file> [--title <text>] [--turn] [--over <rim>]: the rim of a file (one wheel, or a
+                    // whole car's) as a rim of its own in the garage. With "-" for the folder it is only shown (--work <folder>).
+                    int ti = Array.IndexOf(argv, "--title"), oi = Array.IndexOf(argv, "--over"), wi = Array.IndexOf(argv, "--work"); bool turn = argv.Contains("--turn"); string source = Long(argv[2]);
+                    if (!File.Exists(source)) throw new Failure(Two.T("ملف الجنط ما لقيته: ", "The rim's file was not found: ") + argv[2]);
+                    Say(5, Two.T("أفتح الجنط", "Opening the rim")); CarModel rm = CarModel.Load(source, Say); if (rm.Pieces.Count == 0) throw new Failure(Two.T("ما في الملف أي مجسم", "There is no mesh in the file"));
+                    Say(40, Two.T("أطلع الجنط من الملف", "Taking the rim out of the file")); RimMaker.Shape shape = RimMaker.OfFile(rm, turn);
+                    if (shape == null) throw new Failure(Two.T("ما لقيت جنط في الملف: لازم يكون فيه جنط واحد، أو سيارة كاملة بكفراتها", "No rim was found in the file: it must hold one rim, or a whole car with its wheels"));
+                    if (wi >= 0 && wi + 1 < argv.Length) { Directory.CreateDirectory(argv[wi + 1]); RimMaker.Picture(shape, Path.Combine(argv[wi + 1], "rim.mesh")); }
+                    if (argv[1] == "-") { Say(100, Two.T("خلص", "Done")); Result(new Dictionary<string, object> { { "triangles", shape.Tris } }); return 0; }
+                    var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true); if (mods.Count == 0) throw new Failure(Two.T("ما لقيت لانشر للعبة ولا مجلد mods في: ", "No game runner and no mods folder in: ") + argv[1]);
+                    UntilClosed(argv[1]); Say(60, Two.T("أسوي ملفات الجنط", "Making the rim's files"));
+                    string title = ti >= 0 && ti + 1 < argv.Length ? argv[ti + 1] : Path.GetFileNameWithoutExtension(source), rn = Rims.Put(Game(), Data, mods, shape, oi >= 0 && oi + 1 < argv.Length ? argv[oi + 1].ToLowerInvariant() : null, title, source, "", turn, line => Console.Error.WriteLine(line));
+                    Say(85, Two.T("أرتب جداول اللعبة", "Tidying the game's tables")); foreach (string d in mods) { NewCars.Tables(Game(), Data, d); CarsVI.ModFiles.Put(d); }
+                    Say(100, Two.T("خلص", "Done")); Result(new Dictionary<string, object> { { "rim", rn } });
+                }
+                else if (cmd == "carrims" && argv.Length > 1)
+                {
+                    // carrims <the runner's folder> [<car>...]: the rims of the installed new cars' own models (those named, or every one that has none yet)
+                    var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true); UntilClosed(argv[1]); var lack = new HashSet<string>(Rims.Lacking(mods, Data).Select(c => c.Name)); var ask = argv.Skip(2).Select(a => a.ToLowerInvariant()).ToList();
+                    var cars = mods.SelectMany(NewCars.List).GroupBy(c => c.Name).Select(g => g.First()).Where(c => ask.Count > 0 ? ask.Contains(c.Name) : lack.Contains(c.Name)).ToList(); var made = new List<string>(); var none = new List<string>(); int i = 0;
+                    foreach (var c in cars)
+                    {
+                        string source; c.Made.TryGetValue("source", out source); source = Long(source); Say(5 + 90 * i++ / cars.Count, Two.T("أطلع جنط: ", "Taking the rim of: ") + (c.Title ?? c.Name));
+                        if (string.IsNullOrEmpty(source) || !File.Exists(source)) { none.Add(c.Name + "=file"); continue; }
+                        quiet = true; Measures cm; CarModel cmodel; try { cmodel = CarModel.Load(source, Say); cm = Roles.Study(cmodel); } finally { quiet = false; }
+                        string got = Rims.OfCar(Game(), Data, mods, cmodel, cm, c.Name, c.Title, source, null, line => Console.Error.WriteLine(line)); if (got != null) made.Add(c.Name + "=" + got); else { none.Add(c.Name + "=none"); Rims.HasNone(Data, c); }
+                    }
+                    if (made.Count > 0) foreach (string d in mods) CarsVI.ModFiles.Put(d);
+                    Say(100, Two.T("خلص", "Done")); Result(new Dictionary<string, object> { { "made", made.ToArray() }, { "none", none.ToArray() } });
+                }
+                else if (cmd == "unrim" && argv.Length > 2)
+                {
+                    // unrim <the runner's folder> <rim>...: takes rims out and writes the tables again
+                    var mods = Runners.ModsDirs(argv[1], "CarsVIMod.dll", true); UntilClosed(argv[1]);
+                    Say(30, Two.T("أحذف الجنط وأرتب جداول اللعبة", "Removing the rim and tidying the game's tables")); Rims.Remove(Game(), Data, mods, argv.Skip(2).Select(a => a.ToLowerInvariant()).ToList());
+                    Say(100, Two.T("خلص", "Done")); Result(new Dictionary<string, object> { { "removed", argv.Skip(2).ToArray() } });
+                }
                 else if (cmd == "unnew" && argv.Length > 2)
                 {
                     // unnew <the runner's folder> <car>...: takes new cars out and writes the two tables again
@@ -355,7 +394,8 @@ namespace Czft
                 System.Threading.Thread.Sleep(2000);
             }
         }
-        static void Say(int pct, string msg) { stdout.WriteLine("@P " + pct + " " + OneLine(msg)); }
+        static bool quiet;
+        static void Say(int pct, string msg) { if (!quiet) stdout.WriteLine("@P " + pct + " " + OneLine(msg)); }
         static void Result(object v) { stdout.WriteLine("@R " + Js().Serialize(v)); }
 
         // ---- JSON --------------------------------------------------------------------------------------------
@@ -600,7 +640,7 @@ namespace Czft
         static double[] ExhaustExtra = new double[3];
         // How cars are made now, kept beside each one (build=): raised when a change to the making asks for the cars to be
         // installed again. A car with a lower number, or none, was made the old way.
-        internal const int MakeNow = 7;
+        internal const int MakeNow = 8;
 
         static string MadeLines(string work, Dictionary<string, object> job, string carName)
         {
@@ -726,6 +766,8 @@ namespace Czft
             if (!quiet) Say(14, Two.T("أفتح الموتر", "Opening the model"));
             Measures m;
             CarModel model = Open(source, out m);
+            RimMaker.Shape ownRim = null;
+            if (!quiet) try { ownRim = RimMaker.OfCar(model, m); if (ownRim != null && ownRim.Tris < Rims.Plain) ownRim = null; } catch (Exception) { ownRim = null; }
             bool frontLow = m.FrontLow != flip;
             double[] F = flip ? m.RearAxle : m.FrontAxle;
             double[] stockAxles = stretch ? null : Zft.Axles(stock.Res, stock.Drawable);
@@ -1183,7 +1225,9 @@ namespace Czft
             Note wheelNote = notes.FirstOrDefault(n => n.Tag == "wheels");
             Color rim = wheelNote == null || wheelNote.Level == Check.Good ? Color.FromArgb(168, 170, 178)
                 : wheelNote.Level == Check.Bad ? Color.FromArgb(240, 84, 84) : Color.FromArgb(255, 186, 64);
-            foreach (var c in centres) solids.AddRange(Wheel(c, wheel, rim));
+            // (the model's own rim where it has one, as the car will wear it)
+            var worn = ownRim == null ? null : RimMaker.Lighter(ownRim);
+            foreach (var c in centres) solids.AddRange(worn == null ? Wheel(c, wheel, rim) : RimMaker.OnTyre(worn, ownRim.Share, c, wheel, wheelNote == null || wheelNote.Level == Check.Good ? Color.Empty : rim));
             // a driver where the game puts one: on the game car's seat, whatever the new body is
             Bone seatBone = Zft.Bones(stock.Res, stock.Drawable).FirstOrDefault(b => b.Name == "seat_dside_f");
             if (seatBone != null)
@@ -2139,6 +2183,15 @@ namespace Czft
                 }
             }
             if (seat != null && !told) Cabin(pieces, box, seat, tag);
+            // The glass of a tailgate goes with it, whatever its file calls it: GTA V hangs the two leaves' panes on the rear doors' own window
+            // bones, and with no such doors here the game drew none of them. (A saloon's rear window is higher than its lid: it stays.)
+            var gate = new Box3(); foreach (var p in pieces) if (p.Rigid == "bone:boot" && (p.Role == "paintdoor" || p.Role == "paint") && p.Tris > 0) { gate.Add(box[p].Lo[0], box[p].Lo[1], box[p].Lo[2]); gate.Add(box[p].Hi[0], box[p].Hi[1], box[p].Hi[2]); }
+            if (gate.Count > 0)
+                foreach (var p in pieces)
+                {
+                    if (p.Role != "glass" || p.Tris == 0 || p.Rigid != null && !p.Rigid.StartsWith("bone:window_")) continue; Box3 b = box[p]; double[] f = p.Facing(), c = Enumerable.Range(0, 3).Select(a => (b.Lo[a] + b.Hi[a]) / 2).ToArray();
+                    if (f[1] > 1.3 * f[0] && f[1] > 0.4 && b.Lo[0] > gate.Lo[0] - 0.05 && b.Hi[0] < gate.Hi[0] + 0.05 && c[1] > gate.Lo[1] - 0.1 && c[1] < gate.Hi[1] + 0.2 && c[2] > gate.Lo[2] && c[2] < gate.Hi[2]) p.Rigid = "bone:boot";
+                }
             string file = Path.Combine(work, "names.txt");
             if (File.Exists(file))
             {
@@ -2882,6 +2935,15 @@ namespace Czft
                     string info = Path.Combine(mods, "CarsVIMod", "cars", NewCars.Folder, newName, "car.txt");
                     if (File.Exists(info)) File.AppendAllText(info, MadeLines(work, ReadJson(jobFile), carName), new UTF8Encoding(false));
                 }
+                // the model's own rims, for the garage and on the car (a car is whole without them: what goes wrong is only told)
+                try
+                {
+                    string src = Str(ReadJson(Path.Combine(work, "probe_result.json")), "source"); if (string.IsNullOrEmpty(src) || !File.Exists(src)) src = Long(src);
+                    quiet = true; Measures rm; CarModel rmodel = CarModel.Load(src, Say); rm = Roles.Study(rmodel); quiet = false; Say(98, Two.T("أضيف جنوط السيارة للقراج", "Adding the car's rims to the garage"));
+                    done["rim"] = Rims.OfCar(Game(), Data, modsDirs, rmodel, rm, newName, asNew, src, Over, s => log.AppendLine(s)) ?? "";
+                }
+                catch (Exception e) { done["rim"] = ""; log.AppendLine("the car's rims: " + e); }
+                finally { quiet = false; try { File.WriteAllText(Path.Combine(work, "build.log"), log.ToString(), new UTF8Encoding(false)); } catch { } }
                 // made again on another game car: its name is another, the car it was goes
                 if (Over != null && Over != newName) NewCars.Remove(Game(), Data, modsDirs, new[] { Over });
                 done["installed"] = where; done["new"] = newName; done["hash"] = "0x" + Hashes.Name64(newName).ToString("X16");

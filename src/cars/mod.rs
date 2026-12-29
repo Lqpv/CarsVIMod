@@ -24,7 +24,7 @@
 //! Log: `logs\carloader.log` beside the `mods` folder. `CARLOADER=0` turns it off.
 
 
-mod addon;
+pub(crate) mod addon;
 mod hook;
 pub mod menu;
 mod tex;
@@ -219,7 +219,7 @@ fn scan(dir: &Path, into: &mut HashMap<u64, Vec<(u8, CString)>>, depth: u32) {
         let Ok(kind) = entry.file_type() else { continue };
         if kind.is_dir() {
             // the new cars' folder has rules of its own (addon.rs)
-            let new_cars = depth == 0 && path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("new"));
+            let new_cars = depth == 0 && path.file_name().is_some_and(|n| n.eq_ignore_ascii_case("new") || n.eq_ignore_ascii_case("rims"));
             if depth < 4 && !new_cars {
                 scan(&path, into, depth + 1);
             }

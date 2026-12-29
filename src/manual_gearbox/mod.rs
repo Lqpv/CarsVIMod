@@ -65,6 +65,7 @@ mod tyres;
 pub(crate) mod camber;
 pub(crate) mod livery;
 pub(crate) mod stickers;
+pub(crate) mod rims;
 pub(crate) mod arabic;
 #[cfg(feature = "shop-diag")]
 pub(crate) mod shop_diag;

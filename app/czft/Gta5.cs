@@ -516,16 +516,19 @@ namespace Czft
             int lp = -1;
             for (int lod = 0; lod < 4 && lp < 0; lod++) lp = r.Ptr(dr + 0x50 + lod * 8);
             if (lp < 0) throw new Failure(Two.T("ملف قراند 5 ما فيه مجسم", "The GTA V file has no mesh"));
-            int mp = r.Ptr(lp), mn = r.U16(lp + 8);
             var wheelZ = new Dictionary<string, double[]>();
+            // the meshes of a drawable's level; `hung`: they hang on this bone, whatever they say themselves
+            Action<int, int, List<Piece>> take = (levels, hung, into) =>
+            {
+            int mp = r.Ptr(levels), mn = r.U16(levels + 8);
             for (int i = 0; i < mn && mp >= 0 && r.Ok(mp + i * 8, 8); i++)
             {
                 int mo = r.Ptr(mp + i * 8);
                 if (mo < 0 || !r.Ok(mo, 0x30)) continue;
                 int gp = r.Ptr(mo + 8), gn = r.U16(mo + 0x10), shm = r.Ptr(mo + 0x20);
                 uint bind = r.U32(mo + 0x28);
-                bool skin = ((bind >> 8) & 0xFF) != 0;
-                int modelBone = (int)(bind >> 24);
+                bool skin = hung < 0 && ((bind >> 8) & 0xFF) != 0;
+                int modelBone = hung >= 0 ? hung : (int)(bind >> 24);
                 for (int k = 0; k < gn && gp >= 0 && r.Ok(gp + k * 8, 8); k++)
                 {
                     int g = r.Ptr(gp + k * 8);
@@ -618,10 +621,12 @@ namespace Czft
                         for (int up = kv.Key, hops = 0; up >= 0 && up < names.Count && hops < 8; up = parents[up], hops++)
                             if (MovingBone.IsMatch(names[up])) { piece.Rigid = "bone:" + names[up]; break; }
                         if (piece.N != null) CarModel.Normalise(piece.N);
-                        m.Pieces.Add(piece);
+                        into.Add(piece);
                     }
                 }
             }
+            };
+            take(lp, -1, m.Pieces);
             if (m.Pieces.Count == 0) throw new Failure(Two.T("ما انقرى من ملف قراند 5 أي مجسم", "No mesh could be read from the GTA V file"));
             // wheels from the bones
             string[] wn = { "wheel_lf", "wheel_rf", "wheel_lr", "wheel_rr" };
@@ -633,12 +638,38 @@ namespace Czft
                     if (p.Bone == "wheel_lf" || p.Bone == "wheelmesh_lf")
                         for (int i = 2; i < p.P.Length; i += 3) { lo = Math.Min(lo, p.P[i]); hi = Math.Max(hi, p.P[i]); }
                 m.Radius = hi > lo ? (hi - lo) / 2 : 0;
+                // (most of the game's own way: the wheel is not in the body's drawable but in the part that breaks off it)
+                if (m.Radius == 0) try { OwnWheels(r, sk, names, take, m); } catch (Exception) { m.WheelPieces.Clear(); m.WheelRadius = 0; }
             }
+            // (its large flat triangles show in the game's light: the curves get finer ones)
+            Smooth.Of(m.Pieces, 220000); if (m.WheelPieces.Count > 0) Smooth.Of(m.WheelPieces, 60000);
             m.Bones = new Dictionary<string, double[]>();
             for (int i = 0; i < names.Count; i++) m.Bones[names[i]] = (double[])pos[i].Clone();
             var used = new HashSet<string>(m.Pieces.Select(p => p.Bone));
             m.Doors = new[] { "door_dside_f", "door_pside_f", "door_dside_r", "door_pside_r" }.Count(used.Contains);
             return m;
+        }
+
+        // The wheels among the fragment's parts that come off (physics: group, first level, its children), each hung on its bone.
+        static void OwnWheels(Rsc r, int sk, List<string> names, Action<int, int, List<Piece>> take, CarModel m)
+        {
+            if (r.Version == 165 || sk < 0) return;
+            int group = r.Ptr(0xF0); if (group < 0 || !r.Ok(group, 0x28)) return;
+            int level = r.Ptr(group + 0x10); if (level < 0 || !r.Ok(level, 0x120)) return;
+            int children = r.Ptr(level + 0xD0), count = r.U8(level + 0x11E), bones = r.Ptr(sk + 0x20); if (children < 0 || bones < 0) return;
+            for (int i = 0; i < count && r.Ok(children + i * 8, 8); i++)
+            {
+                int child = r.Ptr(children + i * 8); if (child < 0 || !r.Ok(child, 0xB0)) continue;
+                int tag = r.U16(child + 0x12), bone = -1;
+                for (int b = 0; b < names.Count && bone < 0; b++) if (r.Ok(bones + b * 0x50, 0x50) && r.U16(bones + b * 0x50 + 0x44) == tag) bone = b;
+                if (bone <= 0 || !System.Text.RegularExpressions.Regex.IsMatch(names[bone], "^wheel_[lr][fmr]$")) continue;
+                int drawable = r.Ptr(child + 0xA0); if (drawable < 0 || !r.Ok(drawable, 0x70)) continue;
+                int levels = -1; for (int lod = 0; lod < 4 && levels < 0; lod++) levels = r.Ptr(drawable + 0x50 + lod * 8);
+                if (levels < 0 || !r.Ok(levels, 0x10)) continue;
+                int from = m.WheelPieces.Count; take(levels, bone, m.WheelPieces);
+                double lo = 1e30, hi = -1e30; foreach (Piece p in m.WheelPieces.Skip(from)) for (int k = 2; k < p.P.Length; k += 3) { lo = Math.Min(lo, p.P[k]); hi = Math.Max(hi, p.P[k]); }
+                if (hi > lo) m.WheelRadius = Math.Max(m.WheelRadius, (hi - lo) / 2);
+            }
         }
 
         static List<double[]> boneRot;

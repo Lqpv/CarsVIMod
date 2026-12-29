@@ -719,6 +719,28 @@ namespace Czft
             public int Meshlets, Triangles, References, Flags, F1; public Buf Data;           // meshlet data
         }
 
+        // One geometry with bones on every vertex, as a rim's file has it (Rims.cs): its two blocks of data and the numbers that tell of them.
+        internal class Packed { public byte[] Verts, Meshes; public int[] At = new int[52]; public byte[] Sizes = new byte[52], Formats = new byte[52]; public int Stride, Count, Meshlets, Triangles, References, F1, Tail; public float[] Min, Max, Density; }
+        internal static Packed PackOne(ZwGeometry x, int bones)
+        {
+            CarDesc one = new CarDesc(); one.Materials.Add(new ZwMaterial()); ZftWriter w = new ZftWriter(one); w.nb = bones; Geo g = w.Plan(x);
+            Packed r = new Packed { Count = g.Count, Meshlets = g.Meshlets, Triangles = g.Triangles, References = g.References, F1 = g.F1, Tail = g.Tail, Min = g.Min, Max = g.Max, Density = g.Density, Meshes = Exact(g.Data) };
+            r.Verts = Exact(VertexData(g, r.At, r.Sizes, r.Formats, out r.Stride)); return r;
+        }
+        static byte[] Exact(Buf b) { byte[] r = new byte[b.N]; Buffer.BlockCopy(b.D, 0, r, 0, b.N); return r; }
+        static Buf VertexData(Geo g, int[] offs, byte[] sizes, byte[] formats, out int stride)
+        {
+            for (int i = 0; i < 52; i++) offs[i] = 0x80;
+            Buf data = new Buf(0x80, 0x80 + g.Streams.Sum(s => s.Data.Length + 3)); stride = 0;
+            foreach (ZwStream s in g.Streams)
+            {
+                offs[s.Slot] = data.N; sizes[s.Slot] = (byte)s.Size; formats[s.Slot] = (byte)s.Format; stride += s.Size;
+                data.U32At(HeadIndex[Array.IndexOf(HeadSlots, s.Slot)] * 4, (uint)(data.N / 2) << 8 | (uint)HeadCode(s.Size, s.Format)); data.Bytes(s.Data).Pad(4);
+            }
+            data.U32At(0x5C, 0x200); data.F32At(0x60, g.G.PositionOffset); data.U32At(0x6C, (uint)g.G.PositionMode); data.F32At(0x70, g.G.PositionScale); data.F32At(0x7C, 4f);
+            return data;
+        }
+
         static readonly int[] HeadSlots = { 0, 24, 4, 28, 29, 16, 20, 9, 25, 26, 30, 31, 33 }, HeadIndex = { 0, 1, 2, 3, 4, 6, 8, 11, 12, 13, 14, 15, 17 };
         static int HeadCode(int size, int format)
         {
@@ -870,14 +892,8 @@ namespace Czft
         readonly Dictionary<int[], string> drawn = new Dictionary<int[], string>();
         void BuildGeometry(Geo g, int number, int inModel)
         {
-            string key = "geo" + number, from; const int M = (int)Ph.Mdl; bool again = drawn.TryGetValue(g.G.Triangles, out from); if (!again) drawn[g.G.Triangles] = from = key; int[] offs = new int[52]; for (int i = 0; i < 52; i++) offs[i] = 0x80;
-            Buf data = new Buf(0x80, 0x80 + g.Streams.Sum(s => s.Data.Length + 3)), lay = new Buf(0, 0x140); byte[] sizes = new byte[52], formats = new byte[52]; int stride = 0;
-            foreach (ZwStream s in g.Streams)
-            {
-                offs[s.Slot] = data.N; sizes[s.Slot] = (byte)s.Size; formats[s.Slot] = (byte)s.Format; stride += s.Size;
-                data.U32At(HeadIndex[Array.IndexOf(HeadSlots, s.Slot)] * 4, (uint)(data.N / 2) << 8 | (uint)HeadCode(s.Size, s.Format)); data.Bytes(s.Data).Pad(4);
-            }
-            data.U32At(0x5C, 0x200); data.F32At(0x60, g.G.PositionOffset); data.U32At(0x6C, (uint)g.G.PositionMode); data.F32At(0x70, g.G.PositionScale); data.F32At(0x7C, 4f);
+            string key = "geo" + number, from; const int M = (int)Ph.Mdl; bool again = drawn.TryGetValue(g.G.Triangles, out from); if (!again) drawn[g.G.Triangles] = from = key; int[] offs = new int[52];
+            Buf lay = new Buf(0, 0x140); byte[] sizes = new byte[52], formats = new byte[52]; int stride; Buf data = VertexData(g, offs, sizes, formats, out stride);
             Need(stride < 256, "more than 255 bytes a vertex");
             if (!again) Add(key + ".vdata", data, 16, M, inModel, 1, number, 6).Phys = true;
             foreach (int o in offs) lay.U32((uint)o); lay.Bytes(sizes).Bytes(formats).U64(1 | (ulong)stride << 2 | (ulong)g.Count << 10);

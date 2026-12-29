@@ -209,7 +209,7 @@ namespace Czft
             // the door handles: the larger look of what has a handle's shape at the outside of each door
             var left = new Face(1, 2, 0, -1); var right = new Face(1, 2, 0, 1); var ahead = new Face(0, 2, 1, 1); var behind = new Face(0, 2, 1, -1); double middle = (front + rear) / 2;
             foreach (Piece p in box.Keys) if (p.Role != "wheel" && p.Role != "drop" && p.Role != "decal") { if (!side[0].Contains(p) && !side[1].Contains(p)) { left.Add(p); right.Add(p); } ahead.Add(p); behind.Add(p); }
-            Func<Piece, bool> outside = p => { Box3 b = box[p]; double x = Mid(b, 0); return (x < 0 ? left : right).Seen(p, 0.05) > 0.5; };
+            Func<Piece, bool> outside = p => { Box3 b = box[p]; double x = Mid(b, 0); return (b.Lo[0] < -0.8 * half && b.Hi[0] > 0.8 * half ? left.Seen(p, 0.05) + right.Seen(p, 0.05) : (x < 0 ? left : right).Seen(p, 0.05)) > 0.5; };      // (both sides' in one piece: each half on its own)
             var grips = new Dictionary<Piece, int>(); Look grip = Look.None;
             for (int d = 0; d < Doors.Length; d++) { Box3 of; if (door.TryGetValue(Doors[d], out of)) foreach (Piece p in box.Keys) if (on[p] == Doors[d] && looks[p] != Look.None && !res.ContainsKey(p) && AsHandle(box[p], of) && outside(p)) grips[p] = 0x4a + d; }
             double most = 0; foreach (Look l in new[] { Look.Paint, Look.Chrome, Look.Metal, Look.Black }) { double a = grips.Keys.Where(p => looks[p] == l).Sum(p => Area(p)); if (a > most * 1.2) { most = a; grip = l; } }
@@ -217,6 +217,8 @@ namespace Czft
 
             // the front: the grille, dark, and its bright bars; the badges; the bright strips; the exhaust's own tips
             Func<Piece, bool> inLamp = p => { Box3 b = box[p]; return lamps.Any(l => Mid(b, 0) > l.Lo[0] - 0.02 && Mid(b, 0) < l.Hi[0] + 0.02 && Mid(b, 1) > l.Lo[1] - 0.06 && Mid(b, 1) < l.Hi[1] + 0.06 && Mid(b, 2) > l.Lo[2] - 0.02 && Mid(b, 2) < l.Hi[2] + 0.02 && Size(b, 0) < Size(l, 0) + 0.1 && Size(b, 2) < Size(l, 2) + 0.1); };
+            // the frame of the windscreen or of the rear window leans, and is at none of the car's sides or ends: as wide as the glass, about as high, and nothing over it
+            Func<Piece, Box3, bool> aroundGlass = (p, b) => Size(b, 0) > 1.1 * half && Size(b, 2) > 0.18 * (high - low) && Mid(b, 2) > low + 0.5 * (high - low) && Math.Max(ahead.Seen(p, 0.10), behind.Seen(p, 0.10)) > 0.35 && !Regex2(p.Name, "wiper");
             var dark = new List<Piece>(); var bright = new List<Piece>(); int badges = 0, strips = 0, tips = 0, inner = 0;
             // the bumpers that are not painted: chrome or black as a whole, by what most of each is
             string bumped = "";
@@ -238,7 +240,7 @@ namespace Czft
                 if (shine && Regex2(p.Name, "badge|emblem|logo") || shine && (nose || tail) && !Regex(p, "bumper|grill|lamp|light") && Size(b, 0) < 0.40 && Size(b, 2) < 0.20 && Size(b, 1) < 0.10 && Mid(b, 2) > low + 0.25 * (high - low) && (tail || Math.Abs(Mid(b, 0)) < 0.10)) { give(p, Badge); if (!Looks.ContainsKey(Badge) || l == Look.Chrome) Looks[Badge] = l; badges++; }
                 else if ((nose || !shine && b.Hi[1] > front - 0.40 && ahead.Seen(p, 0.10) > 0.1) && at != "bumper_f" && !Regex(p, "bumper") && AtGrille(b, half, front, low, high)) (shine ? bright : dark).Add(p);
                 else if (shine && Regex(p, "exhaust|tailpipe|muffler") && b.Lo[1] < rear + 0.6) { give(p, Tips); Looks[Tips] = l; tips++; }
-                else if (shine && (nose || tail || outside(p)) && Mid(b, 2) > low) { give(p, Strip); if (!Looks.ContainsKey(Strip) || l == Look.Chrome) Looks[Strip] = l; strips++; }
+                else if (shine && (nose || tail || outside(p) || aroundGlass(p, b)) && Mid(b, 2) > low) { give(p, Strip); if (!Looks.ContainsKey(Strip) || l == Look.Chrome) Looks[Strip] = l; strips++; }
             }
             bool two = dark.Sum(p => Area(p)) > 0.01;          // (a grille of bright bars alone is the grille itself)
             if (two && bright.Count == 0)         // bars in the body's colour before a dark grille

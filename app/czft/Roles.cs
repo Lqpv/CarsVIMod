@@ -93,6 +93,7 @@ namespace Czft
             string sh = p.Material, bone = p.Bone ?? "", tex = (p.Texture ?? "").ToLowerInvariant();
             if (Regex.IsMatch(bone, @"^(wheel|wheelmesh|hub)_|_l[1-9]$|_ng$|lowlod|dummy")) return "wheel";
             if (Regex.IsMatch(bone, @"^(suspension|transmission)_")) return "drop";       // the game car keeps its own running gear
+            if (Has(sh, "badges|decal") && Regex.IsMatch(tex, @"^(clear_?)?glass") && Regex.IsMatch((p.Name ?? "") + bone, "glass|light")) return "glass";      // (a lamp's clear cover drawn with the badges' shader)
             if (Has(sh, "badges|decal")) return "decal";          // logos and lettering laid over the body: kept when the game car can draw them (Engine.cs)
             if (Has(sh, "licenseplate|blurredrotor|nowater|track")) return "drop";
             bool door = p.Rigid != null;

@@ -352,12 +352,16 @@ namespace Czft
                     for (int s = 0; s < n; s++) if (all[s] != null && all[s].Count >= 12) { int seen = all[s].Count(kv => kv.Value > v.First[kv.Key] - 0.004); double share = seen / (double)all[s].Count; lock (best) { best[k][s] = Math.Max(best[k][s], share); points[k][s] = Math.Max(points[k][s], seen); } }
                 }
             });
+            var panes = new List<Box3>(); foreach (Piece g in pieces) if (g.Role == "glass" && g.Tris > 0 && ((g.Rigid ?? "").StartsWith("bone:window_") || g.Rigid == "bone:boot")) { var b = new Box3(); for (int i = 0; i + 2 < g.P.Length; i += 3) b.Add(g.P[i], g.P[i + 1], g.P[i + 2]); panes.Add(b); }
             double[] seat; places.TryGetValue("seat_dside_f", out seat); int moved = 0; var said = new List<string>();
             for (int k = 0; k < ids.Count; k++)
             {
                 if (shells[k] == null) continue; Piece p = ids[k];
                 // (what stands in the cabin itself stays: an open car shows its seats)
                 Func<double, double, double, bool> within = (x, y, z) => Within(seat, half, x, y, z);
+                // (a pane goes some way down into its door: what is called leather or a door card is that up to well over the pane's foot)
+                double sill = System.Text.RegularExpressions.Regex.IsMatch((p.Name ?? "") + " " + (p.Material ?? "") + " " + (p.Texture ?? ""), "leather|card|cloth|fabric|suede|alcantara", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ? 0.15 : 0.01;
+                bool panel = (p.Rigid ?? "").Contains("door_") || (p.Rigid ?? "").Contains("boot");
                 var bare = Enumerable.Range(0, boxes[k].Count).Select(s =>
                 {
                     if (best[k][s] < 0.35 || points[k][s] < 30) return false; Box3 b = boxes[k][s];
@@ -367,8 +371,9 @@ namespace Czft
                 int[] of = shells[k]; var takes = new bool[of.Length];
                 for (int t = 0; t < of.Length; t++)
                 {
-                    takes[t] = bare[of[t]]; if (takes[t] || tris[k][t] < 0.4) continue; double x = 0, y = 0, z = 0;
-                    for (int c = 0; c < 3; c++) { int i = p.T[t * 3 + c] * 3; x += p.P[i] / 3; y += p.P[i + 1] / 3; z += p.P[i + 2] / 3; } takes[t] = !within(x, y, z);
+                    double x = 0, y = 0, z = 0; for (int c = 0; c < 3; c++) { int i = p.T[t * 3 + c] * 3; x += p.P[i] / 3; y += p.P[i + 1] / 3; z += p.P[i + 2] / 3; }
+                    // (what frames a door's or a tailgate's glass is no leather on any car: seen through the glass it took the seats' colour)
+                    takes[t] = bare[of[t]] || panel && panes.Any(g => y > g.Lo[1] - 0.12 && y < g.Hi[1] + 0.12 && x > g.Lo[0] - 0.15 && x < g.Hi[0] + 0.15 && z > g.Lo[2] + sill); if (takes[t] || tris[k][t] < 0.4) continue; takes[t] = !within(x, y, z);
                 }
                 if (!takes.Any(x => x)) continue; Piece outer = takes.All(x => x) ? p : SeatFit.Pick(p, t => takes[t / 3]); if (outer == null) continue;
                 if (outer != p) { Piece rest = SeatFit.Pick(p, t => !takes[t / 3]); int at = pieces.IndexOf(p); if (rest != null) pieces[at] = rest; else pieces.RemoveAt(at); pieces.Add(outer); }

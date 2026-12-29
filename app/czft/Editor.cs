@@ -971,6 +971,7 @@ namespace Czft
                 Invalidate();
                 return;
             }
+            if (page == 4) { ScrollRims(-Math.Sign(e.Delta)); return; }
             if (page != 0) return;
             if (InView(PointToClient(MousePosition)))
             {

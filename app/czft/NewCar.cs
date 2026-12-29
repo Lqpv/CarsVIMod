@@ -180,6 +180,22 @@ namespace Czft
             Buffer.BlockCopy(BitConverter.GetBytes(count + 2), 0, top, 0x28, 4); Buffer.BlockCopy(BitConverter.GetBytes(count + 2), 0, top, 0x2c, 4);
         }
 
+        // The rims' archive's asset map: rows for a rim of its own (its model and its three files' names), copied from the game rim's.
+        public void AddRim(string donor, string name)
+        {
+            int bm = Block(0x35113883), bl = Block(0xccc5bbe5), bk = Block(0x4f), bp = Block(7), bt = Block(0x70a06c31);
+            byte[] models = Blocks[bm], lods = Blocks[bl], keys = Blocks[bk], top = Blocks[bt]; ulong was = Hashes.Name64(donor); string what = Two.T("خريطة الجنوط", "rims map");
+            var mod = Enumerable.Range(0, models.Length / 0xb0).Select(i => i * 0xb0).Where(i => BitConverter.ToUInt64(models, i + 8) == was).ToList(); Check(mod.Count == 1, what);
+            ulong p = BitConverter.ToUInt64(models, mod[0] + 0x18); Check(BlockOf(p) == bl + 2 && OffsetOf(p) + 0x18 <= lods.Length, what); int lod = OffsetOf(p);
+            int n = BitConverter.ToInt32(lods, lod + 8); p = BitConverter.ToUInt64(lods, lod + 0x10); Check(n == 3 && BlockOf(p) == bk + 2 && OffsetOf(p) + n * 8 <= keys.Length, what);
+            var names = RimMaker.Suffixes.ToDictionary(s => Hashes.Name64(donor + s), s => Hashes.Name64(name + s)); var old = Enumerable.Range(0, n).Select(i => BitConverter.ToUInt64(keys, OffsetOf(p) + i * 8)).ToArray(); Check(old.All(names.ContainsKey), what);
+            int newKeys = keys.Length; Grow(bk, Words(old.Select(k => names[k]).ToArray()));
+            int newLod = lods.Length; var row = Part(lods, lod, 0x18); Buffer.BlockCopy(BitConverter.GetBytes(Ptr(bk + 2, newKeys)), 0, row, 0x10, 8); Grow(bl, row);
+            int newMod = models.Length; row = Part(models, mod[0], 0xb0); Buffer.BlockCopy(BitConverter.GetBytes(Hashes.Name64(name)), 0, row, 8, 8); Buffer.BlockCopy(BitConverter.GetBytes(Ptr(bl + 2, newLod)), 0, row, 0x18, 8); Grow(bm, row);
+            int count = BitConverter.ToInt32(top, 0x28); Check(BitConverter.ToInt32(top, 0x2c) == count && BitConverter.ToUInt64(top, 0x30) == Ptr(bp + 2, 0) && count * 8 == Blocks[bp].Length, what);
+            Grow(bp, Words(Ptr(bm + 2, newMod))); Buffer.BlockCopy(BitConverter.GetBytes(count + 1), 0, top, 0x28, 4); Buffer.BlockCopy(BitConverter.GetBytes(count + 1), 0, top, 0x2c, 4);
+        }
+
         // The handling table: a row of its own for the new car's short name, sharing the game car's parts. The
         // list of rows is at the start of its block and cannot grow there, so it is written anew at the block's end.
         // The kinds of a row's parts that are the engine and what it drives (88d3a1a3: the engine, its inertia,
@@ -483,7 +499,7 @@ namespace Czft
         }
 
         // The tables' own list of the cars they were made with, written after them (the mod looks at it too).
-        const string TableNames = "tables.txt";
+        const string TableNames = "tables.txt", RimNames = "rims.txt";
 
         // What is wrong with the new cars of a mods folder: `broken` cars whose files are not all there, and whether the tables
         // are not those of the cars that are. Null when all is well.
@@ -554,7 +570,8 @@ namespace Czft
         public static Trouble Check(string modsDir)
         {
             string root = Path.Combine(modsDir, "CarsVIMod", "cars", Folder);
-            if (!Directory.Exists(root)) return null;
+            var rims = Rims.List(modsDir);
+            if (!Directory.Exists(root)) return rims.Count > 0 ? new Trouble { Tables = true } : null;
             var t = new Trouble();
             var cars = List(modsDir);
             foreach (string dir in Directory.GetDirectories(root))
@@ -563,10 +580,14 @@ namespace Czft
                 if (!name.StartsWith(Aside) && !cars.Any(c => c.Name == name)) t.Broken.Add(name);
             }
             var tables = new[] { "vehiclehandling", "vehiclelist", "merged" }.Concat(cars.Select(c => c.Group)).Distinct().Select(n => new FileInfo(Path.Combine(root, n + ".zmt"))).ToList();
-            string names = Path.Combine(root, TableNames);
-            if (cars.Count > 0)
+            string names = Path.Combine(root, TableNames), rimNames = Path.Combine(root, RimNames);
+            if (rims.Count > 0) tables.Add(new FileInfo(Path.Combine(root, Rims.Group + ".zmt")));
+            if (cars.Count + rims.Count > 0)
             {
+                if (!rims.Select(r => r.Name).SequenceEqual(File.Exists(rimNames) ? File.ReadAllLines(rimNames).Select(l => l.Trim()).Where(l => l != "").OrderBy(l => l, StringComparer.Ordinal) : new string[0].AsEnumerable())) t.Tables = true;
                 if (tables.Any(f => !f.Exists || f.Length == 0)) t.Tables = true;
+                else if (t.Tables) { }
+                else if (cars.Count == 0) t.Tables = File.Exists(names);
                 else if (File.Exists(names)) t.Tables = !cars.Select(c => c.Name).SequenceEqual(File.ReadAllLines(names).Select(l => l.Trim()).Where(l => l != "").OrderBy(l => l, StringComparer.Ordinal));
                 else
                 {
@@ -598,7 +619,7 @@ namespace Czft
             foreach (string mods in modsDirs)
             {
                 string root = Path.Combine(mods, "CarsVIMod", "cars", Folder);
-                if (!Directory.Exists(root)) continue;
+                if (!Directory.Exists(root) && Rims.List(mods).Count == 0) continue;
                 Sweep(root);
                 Trouble t = Check(mods);
                 if (t != null)
@@ -670,12 +691,17 @@ namespace Czft
             }
             return table.Build();
         }
-        static byte[] RecordWith(byte[] from, List<NewCarInfo> cars)
+        static byte[] RecordWith(byte[] from, List<NewCarInfo> cars, List<RimInfo> rims, CarRecord rimRecords)
         {
             var all = new CarRecord(from);
             foreach (var c in cars)
                 foreach (string record in new[] { "vehicleinfo", "lights" })
-                    all.Add(new CarRecord(CarRecord.ReadLoose(Path.Combine(c.Dir, record + ".zmt"))));
+                {
+                    // (a car whose own rim is there comes with it on; the garage changes it as any)
+                    byte[] own = CarRecord.ReadLoose(Path.Combine(c.Dir, record + ".zmt")); RimInfo rim = record == "vehicleinfo" ? rims.FirstOrDefault(r => r.Car == c.Name) : null;
+                    all.Add(new CarRecord(rim == null ? own : CarRecord.StylesWithRim(own, rim.Name)));
+                }
+            foreach (var r in rims) all.AddRim(rimRecords, Rims.Donor, r.Name, r.Item);
             return all.Build();
         }
 
@@ -684,12 +710,15 @@ namespace Czft
         public static void Tables(string game, string dataDir, string modsDir)
         {
             string root = Path.Combine(modsDir, "CarsVIMod", "cars", Folder);
-            var cars = List(modsDir);
+            var cars = List(modsDir); var rims = Rims.List(modsDir);
+            if (cars.Count + rims.Count > 0) Directory.CreateDirectory(root);
             var want = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             byte[] merged = null, beside = null;
             var with = new List<string>();
-            if (cars.Count > 0)
+            if (cars.Count + rims.Count > 0)
             {
+                CarRecord rimRecords = rims.Count == 0 ? null : new CarRecord(Record(game, dataDir, Rims.Records, true, Two.T("سجل جنوط اللعبة", "the game's rim records")));
+                if (rims.Count > 0) { var wheels = new Psin(GroupMap(game, dataDir, Rims.Group)); foreach (var r in rims) wheels.AddRim(Rims.Donor, r.Name); want[Rims.Group + ".zmt"] = wheels.Build(); }
                 want["vehiclehandling.zmt"] = HandlingWith(Handling(game, dataDir), cars);
                 foreach (var g in cars.GroupBy(c => c.Group))
                 {
@@ -705,12 +734,12 @@ namespace Czft
                 var list = new Psin(Record(game, dataDir, CarList, false, Two.T("قائمة سيارات اللعبة", "the game's car list")));
                 foreach (var c in cars) ListCar(list, c.Name);
                 want["vehiclelist.zmt"] = list.Build();
-                merged = RecordWith(Record(game, dataDir, AllCars, true, Two.T("سجل سيارات اللعبة", "the game's car record")), cars);
+                merged = RecordWith(Record(game, dataDir, AllCars, true, Two.T("سجل سيارات اللعبة", "the game's car record")), cars, rims, rimRecords);
                 // the same two on top of another mod's (one that cannot be read is left out: the new cars then stay out of the game
                 // while that mod's is in it, and nothing else changes)
-                string r = OtherRecord(modsDir), h = OtherHandling(modsDir);
+                string o = OtherRecord(modsDir), h = OtherHandling(modsDir);
                 if (h != null) try { want["with-vehiclehandling.zmt"] = HandlingWith(File.ReadAllBytes(h), cars); } catch (Exception e) { with.Add("# vehiclehandling: " + e.Message); }
-                if (r != null) try { beside = RecordWith(CarRecord.ReadLoose(r), cars); } catch (Exception e) { with.Add("# merged: " + e.Message); }
+                if (o != null) try { beside = RecordWith(CarRecord.ReadLoose(o), cars, rims, rimRecords); } catch (Exception e) { with.Add("# merged: " + e.Message); }
                 with.InsertRange(0, With(modsDir));
             }
             if (!Directory.Exists(root)) return;
@@ -731,6 +760,7 @@ namespace Czft
             if (File.Exists(note)) File.Delete(note);
             string names = Path.Combine(root, TableNames);
             if (File.Exists(names)) File.Delete(names);
+            string rimNames = Path.Combine(root, RimNames); if (File.Exists(rimNames)) File.Delete(rimNames);
             foreach (string k in want.Keys)
             {
                 string to = Path.Combine(root, k);
@@ -741,7 +771,8 @@ namespace Czft
                 if (!want.ContainsKey(Path.GetFileName(f))) File.Delete(f);
             if (with.Count > 0) File.WriteAllLines(note, with.ToArray(), new UTF8Encoding(false));
             if (cars.Count > 0) File.WriteAllLines(names, cars.Select(c => c.Name).ToArray(), new UTF8Encoding(false));
-            if (cars.Count == 0 && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
+            if (rims.Count > 0) File.WriteAllLines(rimNames, rims.Select(r => r.Name).ToArray(), new UTF8Encoding(false));
+            if (cars.Count + rims.Count == 0 && Directory.GetFileSystemEntries(root).Length == 0) Directory.Delete(root);
         }
 
         // Names a new car may not take: the game's cars (every row of its handling table) and the new cars there.

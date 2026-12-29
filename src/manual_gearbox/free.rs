@@ -31,9 +31,12 @@ static ANY_CAR: AtomicBool = AtomicBool::new(false);
 /// The checks a garage makes of the car it is given (its script's function at 0x61f8f), each a native call
 /// at a fixed place of the script: `(handler, place, the answer that lets the car in)`. A normal car gets
 /// these answers anyway; a police or army one does not, and is sent away with a help message.
-const CAR_CHECKS: [(u32, u64, u64); 1] = [
+const CAR_CHECKS: [(u32, u64, u64); 2] = [
     // "Is this an emergency / service vehicle?"
     (0x4A8_0E20, 0x6_25B9, 0),
+    // "What does it have in slot 8c570222?" A car with anything there is sent away: some of the game's cars
+    // come with it from the factory, and a new car made on such a one has it too.
+    (0x4A8_2780, 0x6_2585, 0),
 ];
 
 /// From the menu: garages take any vehicle, or only those the game lets in.

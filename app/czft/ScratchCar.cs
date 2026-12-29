@@ -259,7 +259,7 @@ namespace Czft
         class Bucket
         {
             public int Model, Serial; public Kind Kind; public int Verts, Refs;
-            public readonly List<double> P = new List<double>(), N = new List<double>(), UV0 = new List<double>(), UV1 = new List<double>();
+            public readonly List<double> P = new List<double>(), N = new List<double>(), UV0 = new List<double>(), UV1 = new List<double>(), Way = new List<double>();
             public readonly List<Run> Runs = new List<Run>();
             public readonly List<ushort> Bones = new List<ushort>(); public readonly List<uint> S24 = new List<uint>(), S25 = new List<uint>(), S26 = new List<uint>(), S31 = new List<uint>(); public readonly List<int> T = new List<int>();
         }
@@ -376,6 +376,8 @@ namespace Czft
             int own; if (zones.TryGetValue(j.Piece, out own)) return own;
             string panel = S.FirstUp(j.Bone, PaintNumber.ContainsKey), bump;
             if ((panel == null || panel == "bodyshell") && bumpers.TryGetValue(j.Piece, out bump)) panel = bump;      // told by its shape, whatever its name
+            // (paint beside a bumper that is not painted is the body's: with the bumper's number it came out chrome)
+            if (panel != null && panel.StartsWith("bumper_") && GarageZones.Looks.ContainsKey((int)PaintNumber[panel]) && (j.Piece.Role == "paint" || j.Piece.Role == "paintdoor")) return 0;
             return panel == null ? 0 : (int)PaintNumber[panel];
         }
 
@@ -430,7 +432,7 @@ namespace Czft
         // a piece goes into the open geometry of its model and kind (a new one when that is full)
         void Fill(Job j, List<Bucket> buckets, Dictionary<int, Bucket> open, Dictionary<string, double> area)
         {
-            Kind kind = j.Kind; bool flat = kind == Kind.Paint || kind == Kind.Uphol || kind == Kind.Lens || kind == Kind.Glass; int[] axis = null; if (flat) j = Sides(j, out axis);
+            Kind kind = j.Kind; bool flat = kind == Kind.Paint || kind == Kind.Uphol || kind == Kind.Lens || kind == Kind.Glass || kind == Kind.Plain; int[] axis = null; if (flat) j = Sides(j, out axis);
             double[] P = j.Shape.P, N = j.Shape.N, UV = j.Shape.UV; int[] T = j.Shape.T; int nv = P.Length / 3, slot = j.Model * 16 + (int)kind; string bone = j.Bone, role = j.Piece.Role; Bucket b;
             int refs = References(T, nv);
             if (kind != Kind.Glass && T.Length > 3 && (nv > Cap || T.Length / 3 > CapT || refs > CapR))
@@ -471,7 +473,7 @@ namespace Czft
                 double x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2], l = Math.Sqrt(nx * nx + ny * ny + nz * nz);
                 if (l > 1e-12) { nx /= l; ny /= l; nz /= l; } else { nx = ny = 0; nz = 1; }
                 b.P.Add(x); b.P.Add(y); b.P.Add(z); b.N.Add(nx); b.N.Add(ny); b.N.Add(nz); b.Bones.Add(bi); b.S24.Add(v24);
-                if (kind == Kind.Plain || kind == Kind.Lampface) { double u = UV[i * 2], v = UV[i * 2 + 1]; b.UV0.Add(u); b.UV0.Add(v); b.UV1.Add(u); b.UV1.Add(v); }
+                if (kind == Kind.Plain || kind == Kind.Lampface) { double u = UV[i * 2], v = UV[i * 2 + 1]; b.UV0.Add(u); b.UV0.Add(v); b.UV1.Add(u); b.UV1.Add(v); if (axis != null) { b.Way.Add(axis[i] == 0 ? y : x); b.Way.Add(axis[i] == 2 ? y : z); } }
                 else if (kind == Kind.Stitch) { b.UV0.Add(UV[i * 2]); b.UV0.Add(UV[i * 2 + 1]); b.UV1.Add(0.67); b.UV1.Add(0.1465); }         // (its second set: one place on the game's leather sheet)
                 else
                 {
@@ -497,7 +499,7 @@ namespace Czft
             if (j.Lamp != null && (kind == Kind.Lampface || kind == Kind.Lens)) { double a; area.TryGetValue(bone, out a); area[bone] = a + sum; }
         }
 
-        static double[] Normals(double[] P, int[] T)
+        internal static double[] Normals(double[] P, int[] T)
         {
             var N = new double[P.Length / 3 * 3];
             for (int t = 0; t + 2 < T.Length; t += 3)
@@ -557,7 +559,9 @@ namespace Czft
                 }
                 else if (slot == 4)
                 {
-                    uint[] w4, w9; Frames(P, N, U0, T, nv, out w4, out w9); g.Streams.Add(ZwStream.From(4, 4, 41, w4));
+                    // (a plain piece's own texture coordinates may stand on one point or fold back: its frame then turned round between two corners and
+                    // the light broke up into facets. Its relief is flat, so the frame is laid along the surface like the paint's; leather's by its grain)
+                    uint[] w4, w9; Frames(P, N, b.Kind == Kind.Plain ? b.Way.ToArray() : b.Kind == Kind.Uphol ? U1 : U0, T, nv, out w4, out w9); g.Streams.Add(ZwStream.From(4, 4, 41, w4));
                     if (b.Kind != Kind.Plain) g.Streams.Add(ZwStream.From(9, 4, 24, w9));
                 }
                 else if (slot == 20)
@@ -585,7 +589,7 @@ namespace Czft
         // Slot 4 and slot 9. Slot 4: bit 31 set, bit 30 = mirrored texture frame, bits 20-29 = the tangent's angle round the
         // normal (1024 a turn, clockwise from the first direction of the branch-free basis), bits 10-19 and 0-9 the normal
         // (octahedral map). Slot 9: the tangent as 10:10:10 and 3 (0 when mirrored) in the top two bits.
-        static void Frames(double[] P, double[] N, double[] U, int[] T, int nv, out uint[] w4, out uint[] w9)
+        internal static void Frames(double[] P, double[] N, double[] U, int[] T, int nv, out uint[] w4, out uint[] w9)
         {
             // tangents from the first texture set: each triangle's two texture directions, summed at its corners
             var tan = new double[nv * 3]; var bit = new double[nv * 3];
