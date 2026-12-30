@@ -47,21 +47,17 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.8.0", UpdatesDate = "2026-12-30";
+        public const string UpdatesVersion = "1.8.1", UpdatesDate = "2026-12-30";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "الوزنية", "قسم جديد في المنيو: الوزن والكفرات والدفرنش والمساعدات والنوابض، توزن سيارتك على سواقتك." },
-                new[] { "احفظها باسم", "كل سيارة لها وزنياتها بأسماء من عندك، ونوع الدفع ينحفظ معها." },
-                new[] { "وزنية الدرفت من المنيو", "تشغّلها وتطفّيها وأنت في سيارتك، وكفراتك تبقى مثل ما هي." },
-                new[] { "أنظمة اللعبة", "مساعد التفحيط للخلف ومساعدة القلب ومسكة الدركسون، تحت بعض في صفحة الوزنية." },
-                new[] { "انشال من المنيو", "لانش كنترول والتحكم بالجر (TC)." } } },
+                new[] { "الوزنية والمنيو يشتغلون مع المودات الثانية", "كانت الوزنية وقائمة الكراج توقف إذا فيه مود ثاني سبقنا على نفس المكان في اللعبة." },
+                new[] { "كراش أقل", "اللعبة ما عاد تكرش من سيارة بدون محرك في الشارع." },
+                new[] { "سيارتك بس", "في الزحمة كان المود ممكن يحسب سيارة ثانية سيارتك ويغيّر دفعها، والحين يعرف سيارتك من اللعبة نفسها." } } },
             { "en", new[] {
-                new[] { "Balance", "New in the menu: weight, tyres, differentials, springs and dampers, set to the way you drive." },
-                new[] { "Save with a name", "Each car has its own balances, named by you, with the drive layout in them." },
-                new[] { "Drift Setup from the menu", "On and off while you sit in the car, and your tyres stay as they are." },
-                new[] { "Game systems", "Reverse slide assist, the game's roll help and the steering catch, together on the Balance page." },
-                new[] { "Gone from the menu", "Launch control and traction control (TC)." } } },
+                new[] { "Balance and menu beside other mods", "Balance and the garage menu stopped when another mod had reached the same place in the game first." },
+                new[] { "Fewer crashes", "The game no longer crashes over a street car that has no engine." },
+                new[] { "Your car only", "In traffic the mod could take another car for yours and change its drive layout; it now asks the game which car is yours." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -250,7 +246,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.8.0";
+        public const string AppVersion = "1.8.1";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;

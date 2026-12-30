@@ -56,6 +56,9 @@ const SPUN_CALL: u64 = 0x26_FBAD;
 const SPUN_CALLED: u64 = 0x538_0D60;
 const SOLVED_CALL: u64 = 0x26_FECE;
 const SOLVED: u64 = 0x519_1070;
+/// In the same step, the differentials in full ([`on_differentials`]).
+const DIFFS_CALL: u64 = 0x26_FB39;
+const DIFFS: u64 = 0x52D_7740;
 /// The driver's help for a car in the air or stuck: the entity in rcx; then three places it may put a mark in.
 const HELP_CALL: u64 = 0x518_CA21;
 const HELP: u64 = 0x2D_3C40;
@@ -640,6 +643,40 @@ impl Kept {
     }
 }
 
+/// Whether a drivetrain is of a car the player does not drive, by the game's own word; false when that is not known.
+pub(crate) fn another_car(drivetrain: u64) -> bool {
+    let car = CAR.load(Relaxed);
+    car != 0
+        && HOOKED.load(Relaxed) == 1
+        && ms() < ASKED_AT.load(Relaxed) + 1000
+        && super::pointer_ok(drivetrain)
+        && car_of(drivetrain).is_some_and(|c| c != car)
+}
+
+/// The step of the differentials in full (0x14026f7a0's call): it reads the engine's figures without looking whether
+/// the car still has one, and the game stops with a car that has lost its engine. Such a car's differentials are
+/// marked as not there, as the game marks those of an axle that is not driven.
+unsafe extern "C" fn on_differentials(regs: *mut Regs) {
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    // SAFETY: the game's own argument, a drivetrain and its step's state, each pointer checked.
+    unsafe {
+        let drivetrain = (*regs).rcx;
+        if !pointer_ok(drivetrain) {
+            return;
+        }
+        let state = raw::<u64>(drivetrain + 0x10);
+        if !pointer_ok(state) || raw::<u64>(state + 0x2a0) != 0 {
+            return;
+        }
+        for at in [0x10a2, 0x10d6, 0x110a] {
+            ((state + at) as *mut u8).write(0);
+        }
+    }
+    if !TOLD.swap(true, Relaxed) {
+        tracing::info!("a car without an engine: its differentials are left out");
+    }
+}
+
 /// Whether there is a car for the page to work on.
 pub(crate) fn has_car() -> bool {
     OURS.load(Relaxed) && WHEELED.load(Relaxed)
@@ -963,6 +1000,10 @@ pub(crate) fn install() {
             .and_then(|()| super::hook::replace_call((b + HELP_CALL) as usize, (b + HELP) as usize, on_help as *const () as usize))
             .and_then(|()| super::hook::replace_call((b + PLACE_CALL) as usize, (b + PLACE) as usize, on_place as *const () as usize))
     };
+    // SAFETY: as above.
+    if let Err(e) = unsafe { super::hook::redirect_call((b + DIFFS_CALL) as usize, (b + DIFFS) as usize, on_differentials) } {
+        tracing::warn!("cars without an engine: not looked after: {e:#}");
+    }
     HOOKED.store(if done.is_ok() { 1 } else { 2 }, Relaxed);
     match done {
         Ok(()) => tracing::info!(models = KEPT.lock().map_or(0, |k| k.len()), "balance: ready"),
@@ -1287,6 +1328,25 @@ mod tests {
         assert_eq!(pressed(0.0, 0.1, 200), 0.0);
         assert_eq!(pressed(0.02, 0.1, 50), 0.02);
         assert!((pressed(0.2, 0.1, 50) - 0.15).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_car_without_an_engine_has_no_differentials() {
+        for (engine, left) in [(0u64, 0u8), (0x10_0000, 1)] {
+            let mut state = vec![0u64; 0x230];
+            let at = state.as_mut_ptr() as u64;
+            // SAFETY: inside the block above.
+            unsafe {
+                ((at + 0x2a0) as *mut u64).write(engine);
+                for flag in [0x10a2, 0x10d6, 0x110a] {
+                    ((at + flag) as *mut u8).write(1);
+                }
+                let drivetrain = [0u64, 0, at];
+                let mut regs = Regs { rax: 0, rcx: drivetrain.as_ptr() as u64, rdx: 0, r8: 0, r9: 0, r10: 0, r11: 0, flags: 0, ret: 0 };
+                on_differentials(&mut regs);
+                assert_eq!([0x10a2, 0x10d6, 0x110a].map(|f| ((at + f) as *const u8).read()), [left; 3]);
+            }
+        }
     }
 
     #[test]

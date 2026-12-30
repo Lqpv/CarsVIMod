@@ -38,6 +38,15 @@
 
 ### تنبيه الحماية أو "فيروس"
 
+**ملفات الإصدار 1.8.1** (الأخير). ما انفحصت على VirusTotal للحين، وهذي أرقامها عشان تتأكد إن ملفك هو الأصلي:
+
+| الملف | sha256 |
+|---|---|
+| `CarsVIMod-v1.8.1.zip` | `705bb1283024494bef8af976f270bc21a487441e16741a3d6245b32f5bbbf425` |
+| `CarsVIMod.exe` | `bf401fa2caaa759c6714c17fc9dbccaffd777780ca0b03c3413138ae1bce50c6` |
+| `CarsVIMod.dll` | `367cde0be3564e52cdc5a7ce71dddfef80bd491f0fdee1c680d64320304933fc` |
+| `CarsVIMod-Gauge.exe` | `7965ea1dabdc6c0f75030106064b20ca9cb98998ae8dd8e8c239b93a4d3d208d` |
+
 **فحص ملفات الإصدار 1.8.0** في VirusTotal بحوالي 70 برنامج حماية (30 ديسمبر 2026). الرقم يعني كم برنامج اشتبه في الملف، واضغط عليه
 تشوف التقرير كامل:
 
@@ -294,6 +303,15 @@ to their new place (`mods\CarsVIMod\cars`); your settings, liveries and stickers
 Each time the app opens it checks for a newer mod or app and updates on a press. The **Updates** page lists what is new.
 
 ### A protection or "virus" warning
+
+**The files of version 1.8.1** (the latest). Not scanned on VirusTotal yet; their numbers, to check that yours is the original:
+
+| File | sha256 |
+|---|---|
+| `CarsVIMod-v1.8.1.zip` | `705bb1283024494bef8af976f270bc21a487441e16741a3d6245b32f5bbbf425` |
+| `CarsVIMod.exe` | `bf401fa2caaa759c6714c17fc9dbccaffd777780ca0b03c3413138ae1bce50c6` |
+| `CarsVIMod.dll` | `367cde0be3564e52cdc5a7ce71dddfef80bd491f0fdee1c680d64320304933fc` |
+| `CarsVIMod-Gauge.exe` | `7965ea1dabdc6c0f75030106064b20ca9cb98998ae8dd8e8c239b93a4d3d208d` |
 
 **The files of version 1.8.0, scanned** on VirusTotal by about 70 antivirus engines (30 December 2026). The number is how many
 engines suspected the file; press it for the full report:

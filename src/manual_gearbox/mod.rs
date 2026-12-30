@@ -610,6 +610,14 @@ const KEY_SETTLES: u64 = 500;
 static FINDER: Mutex<Finder> = Mutex::new(Finder { candidates: Vec::new(), player: 0 });
 
 impl Finder {
+    /// The game's own word that this gearbox is another car's, however well its throttle follows the trigger.
+    fn not_the_player(&mut self, gearbox: u64) {
+        self.candidates.retain(|c| c.0 != gearbox);
+        if self.player == gearbox {
+            self.player = 0;
+        }
+    }
+
     /// `throttle` the update's, `rt` the pad's right trigger, `cut` whether
     /// the game may be holding the throttle shut itself (a shift under way,
     /// the limiter); `unsure` when a disagreement proves nothing (a gas key just pressed or let go, the
@@ -801,7 +809,14 @@ unsafe extern "C" fn update_entered(regs: *mut Regs, rsi: u64) {
     let (gas_key, brake_key, key_changed) = keys::held(now);
     let unsure = now.saturating_sub(key_changed) < KEY_SETTLES || brake_key || triggers[0] > 0.05;
     let seen_rt = if gas_key { 1.0 } else { triggers[1] };
-    let player = FINDER.lock().unwrap_or_else(PoisonError::into_inner).see(gb, throttle, seen_rt, cut, unsure, now);
+    let from_drive = regs.ret == (BASE.load(Relaxed) + DRIVE_CALL_RET) as u64;
+    // (a car of the street on the gas as the trigger is pressed is not the player's: its wheels are left alone)
+    let player = if from_drive && balance::another_car(rsi) {
+        FINDER.lock().unwrap_or_else(PoisonError::into_inner).not_the_player(gb);
+        false
+    } else {
+        FINDER.lock().unwrap_or_else(PoisonError::into_inner).see(gb, throttle, seen_rt, cut, unsure, now)
+    };
     if player {
         if PLAYER.swap(gb, Relaxed) != gb {
             HELD.store(-1, Relaxed);
@@ -857,7 +872,6 @@ unsafe extern "C" fn update_entered(regs: *mut Regs, rsi: u64) {
     // The drivetrain's speed at the engine (the gear's ratio times the driven wheels' speed, rad/s), the
     // seventh argument as 0x145198890 passes it (through 0x1451998f0's jump): below zero the wheels turn
     // against the gear (the car slides the other way). Read only on that call.
-    let from_drive = regs.ret == (BASE.load(Relaxed) + DRIVE_CALL_RET) as u64;
     let drive: f32 = if from_drive {
         // SAFETY: that caller's stack, above the return address.
         unsafe { ((&raw const regs.ret as u64 + 0x38) as *const f32).read_unaligned() }
@@ -2102,6 +2116,24 @@ mod tests {
             assert!(!f.see(0x2000, 1.0, 1.0, false, false, 200 + i));
             assert!(f.see(0x1000, 1.0, 1.0, false, false, 200 + i));
         }
+    }
+
+    #[test]
+    fn a_car_the_game_knows_as_anothers_is_never_the_player() {
+        let mut f = finder();
+        let (me, lorry) = (0x1000, 0x2000);
+        // Both on the gas as the trigger is: the lorry would do as well.
+        for i in 0..60u64 {
+            f.not_the_player(lorry);
+            f.see(me, 1.0, 1.0, false, false, i);
+        }
+        assert!(f.see(me, 1.0, 1.0, false, false, 60));
+        // Taken for the player before the game's word came: let go at once.
+        let mut f = finder();
+        assert!((0..60).any(|i| f.see(lorry, 1.0, 1.0, false, false, i)));
+        f.not_the_player(lorry);
+        assert_eq!((f.player, f.candidates.len()), (0, 0));
+        assert!(!f.see(lorry, 1.0, 1.0, false, false, 61));
     }
 
     #[test]

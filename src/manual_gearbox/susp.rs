@@ -232,9 +232,10 @@ const WAKE: u64 = 0x44F_BB70;
 static WRITTEN: AtomicBool = AtomicBool::new(false);
 const LENGTHS_HEAD: [u8; 11] = [0x56, 0x48, 0x83, 0xec, 0x30, 0xc5, 0xf8, 0x29, 0x74, 0x24, 0x20];
 const WHEEL_KIT: u32 = 0x8a4a_3454;
-/// A native's first bytes: push rsi; push rdi, and soon `cmp dword [rcx + 0x10], 0` (its name, when asked).
+/// A native's first bytes: push rsi; push rdi, and soon `cmp dword [rcx + 0x10], 0` (its name, when asked);
+/// or another mod's hook over them.
 pub(super) fn native_ok(at: u64) -> bool {
-    peek::<[u8; 12]>(at).is_some_and(|h| h[..2] == [0x56, 0x57] && h.windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]))
+    peek::<[u8; 12]>(at).is_some_and(|h| h[..2] == [0x56, 0x57] && h.windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00])) || super::hook::hooked_by_another(at)
 }
 
 /// The most a car is lowered and raised, centimetres.

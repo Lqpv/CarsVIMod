@@ -326,18 +326,23 @@ fn checked(rva: u64, head: &[u8]) -> Option<u64> {
     let b = base();
     (b != 0 && head.iter().enumerate().all(|(i, h)| peek::<u8>(b + rva + i as u64) == Some(*h))).then_some(b + rva)
 }
-
+/// A function's first bytes: the game's own, or another mod's hook over them.
+fn known(rva: u64, head: &[u8]) -> bool {
+    checked(rva, head).is_some() || super::hook::hooked_by_another(base() + rva)
+}
 
 /// Hooks the game's code once (called often from the menu's thread: cheap after).
 pub(crate) fn install() {
     let b = base() as usize;
     if b == 0 || HOOKED.load(Relaxed) != 0 { return; }
-    // All or nothing: every place checked before any is hooked.
-    let all = checked(RUNNER, &RUNNER_HEAD).is_some() && checked(REQUEST, &REQUEST_HEAD).is_some()
-        && checked(RELEASE, &RELEASE_HEAD).is_some() && checked(START, &START_HEAD).is_some()
+    // All or nothing: every place checked before any is hooked. (A function's first bytes may be
+    // another mod's hook already, put there before us: the runner's are, by some. The steps inside the
+    // interpreter, checked as they are, tell the game's version.)
+    let all = known(RUNNER, &RUNNER_HEAD) && known(REQUEST, &REQUEST_HEAD)
+        && known(RELEASE, &RELEASE_HEAD) && known(START, &START_HEAD)
         && checked(NATIVE_PRE, &NATIVE_PRE_HEAD).is_some() && checked(NATIVE_POST, &NATIVE_POST_HEAD).is_some()
-        && checked(STORE_BYTE, &STORE_BYTE_HEAD).is_some() && checked(INIT, &INIT_HEAD).is_some()
-        && checked(ALLOC, &ALLOC_HEAD).is_some() && checked(ROOT, &ROOT_HEAD).is_some()
+        && checked(STORE_BYTE, &STORE_BYTE_HEAD).is_some() && known(INIT, &INIT_HEAD)
+        && known(ALLOC, &ALLOC_HEAD) && known(ROOT, &ROOT_HEAD)
         && checked(INTRINSIC_POST, &INTRINSIC_POST_HEAD).is_some();
     if !all {
         HOOKED.store(2, Relaxed);
@@ -708,7 +713,7 @@ unsafe extern "C" fn on_init(regs: *mut Regs) {
 /// A block of the game's own, registered with the managed heap, holding `reference`; 0 when not made.
 fn rooted(reference: u64) -> u64 {
     let b = base();
-    if checked(ALLOC, &ALLOC_HEAD).is_none() || checked(ROOT, &ROOT_HEAD).is_none() { return 0; }
+    if !known(ALLOC, &ALLOC_HEAD) || !known(ROOT, &ROOT_HEAD) { return 0; }
     // SAFETY: the game's allocator and root registration, their first bytes checked; called on a script
     // thread; the block is written before it is registered.
     unsafe {
@@ -1014,7 +1019,7 @@ fn far_ready() -> bool {
 
 fn head_ok(rva: u64, head: &[u8; 8]) -> bool {
     let b = base();
-    b != 0 && peek::<[u8; 8]>(b + rva).as_ref() == Some(head)
+    b != 0 && (peek::<[u8; 8]>(b + rva).as_ref() == Some(head) || super::hook::hooked_by_another(b + rva))
 }
 
 /// Calls a native handler with its own result slots (the game's natives check the count at +0x10).

@@ -428,6 +428,18 @@ pub unsafe fn hook_entry(entry: usize, prologue: &[u8], before: Before) -> Resul
     unsafe { overwrite(entry, &patch) }
 }
 
+/// Whether another mod's hook stands at `at`, a function's first byte: a jump out of the game's image. The
+/// function is still there behind it, to be hooked ([`hook_entry`] goes before theirs) or called.
+pub fn hooked_by_another(at: u64) -> bool {
+    if super::peek::<[u8; 6]>(at).is_none() {
+        return false;
+    }
+    // SAFETY: just read.
+    let Some(to) = (unsafe { jump_at(at as usize) }) else { return false };
+    let (here, there) = (query(at as usize), query(to));
+    matches!((here, there), (Some(h), Some(t)) if t.State == MEM_COMMIT && t.AllocationBase != h.AllocationBase)
+}
+
 /// Where a jump at `at` goes: `jmp rel32`, or `jmp [rip + disp32]` (the address read from beside it).
 ///
 /// # Safety
@@ -544,6 +556,33 @@ mod tests {
         DOUBLE_FIRST.store(1, SeqCst);
         assert_eq!(f(3, 4), 10);
         DOUBLE_FIRST.store(0, SeqCst);
+    }
+
+    static BOTH: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn an_entry_another_mod_hooked_first_is_hooked_before_theirs() {
+        unsafe extern "C" fn ours(regs: *mut Regs) {
+            BOTH.fetch_add(unsafe { (*regs).rcx }, SeqCst);
+        }
+        // Theirs: 14 bytes of far jump over whole instructions, to a stub that adds 1 to rcx, runs them, goes back.
+        // push rbx; sub rsp, 0x20; mov rax, rcx; add rax, rdx; nop; nop; nop | add rsp, 0x20; pop rbx; ret
+        let first = [0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xC8, 0x48, 0x01, 0xD0, 0x90, 0x90, 0x90];
+        let f_at = make_fn(&[&first[..], &[0x48, 0x83, 0xC4, 0x20, 0x5B, 0xC3]].concat());
+        assert!(!hooked_by_another(f_at as u64));
+        let far = |to: usize| [&[0xFF, 0x25, 0, 0, 0, 0][..], &(to as u64).to_le_bytes()].concat();
+        // (in a block of its own, as another mod's memory is)
+        let stub = [&[0x48, 0xFF, 0xC1][..], &first, &far(f_at + 14)].concat();
+        let s_at = unsafe { VirtualAlloc(std::ptr::null(), PAGE, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE) } as usize;
+        assert_ne!(s_at, 0);
+        unsafe { std::ptr::copy_nonoverlapping(stub.as_ptr(), s_at as *mut u8, stub.len()) };
+        unsafe { std::ptr::copy_nonoverlapping(far(s_at).as_ptr(), f_at as *mut u8, 14) };
+        let f: extern "C" fn(u64, u64) -> u64 = unsafe { std::mem::transmute(f_at) };
+        assert_eq!(f(3, 4), 8);
+        assert!(hooked_by_another(f_at as u64));
+        unsafe { hook_entry(f_at, &first[..5], ours) }.unwrap();
+        assert_eq!(f(3, 4), 8);
+        assert_eq!(BOTH.load(SeqCst), 3);
     }
 
     static TAKEN: AtomicU64 = AtomicU64::new(0);
