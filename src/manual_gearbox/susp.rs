@@ -203,23 +203,23 @@ const ITEMS: u32 = 0x3E8_DA00;
 const PARTS: u32 = 0x4A8_6220;
 const SHOWS: u32 = 0x4A8_5CC0;
 /// (vehicle, recipe): the recipe is put on the vehicle / taken off it. Nothing with no vehicle.
-const ADD: u32 = 0x4A7_E390;
-const REMOVE: u32 = 0x4A8_CF40;
+pub(super) const ADD: u32 = 0x4A7_E390;
+pub(super) const REMOVE: u32 = 0x4A8_CF40;
 /// (shop item, which, out, 0, 0): one of the item's prices: `out + 0x10` is a list of amounts (each a
 /// currency and, 4 bytes on, how much; the element's size is at the list's `+0x10`).
 const COST: u32 = 0x3E8_CFD0;
-const IN_SLOT: u64 = 0x4A8_2780;
+pub(super) const IN_SLOT: u64 = 0x4A8_2780;
 /// A slot's recipes for a car and styles (car, slot, styles, out).
 const LIST: u32 = 0x4A8_4430;
 /// Called once as a viewer opens and once as it closes (car): never between its items.
 const VIEWER: u32 = 0x4A8_6900;
 /// The player's last vehicle; a vehicle's kit (its model's).
-const LAST_VEHICLE: u64 = 0x450_1530;
+pub(super) const LAST_VEHICLE: u64 = 0x450_1530;
 /// (vehicle, out): the list of all the vehicle has on.
 const INSTALLED: u64 = 0x4A8_44F0;
 /// The slots of a car's wear on its rims and tyres, each with the part that stands for none.
 const WHEEL_WEAR: [(u64, u32); 2] = [(0x3695_85aa, 0x94b4_b4bc), (0x2c29_ea96, 0x94dd_81f3)];
-const VEHICLE_KIT: u64 = 0x4A8_29C0;
+pub(super) const VEHICLE_KIT: u64 = 0x4A8_29C0;
 /// The game's own way of setting a suspension's ride height offset (suspension, metres): it writes the
 /// offset, then works out again the lengths the springs go by. Its first bytes: `vmovss [rcx + 0x48], xmm1`
 /// and a jump to that working out, whose own first bytes follow.
@@ -233,7 +233,7 @@ static WRITTEN: AtomicBool = AtomicBool::new(false);
 const LENGTHS_HEAD: [u8; 11] = [0x56, 0x48, 0x83, 0xec, 0x30, 0xc5, 0xf8, 0x29, 0x74, 0x24, 0x20];
 const WHEEL_KIT: u32 = 0x8a4a_3454;
 /// A native's first bytes: push rsi; push rdi, and soon `cmp dword [rcx + 0x10], 0` (its name, when asked).
-fn native_ok(at: u64) -> bool {
+pub(super) fn native_ok(at: u64) -> bool {
     peek::<[u8; 12]>(at).is_some_and(|h| h[..2] == [0x56, 0x57] && h.windows(4).any(|w| w == [0x83, 0x79, 0x10, 0x00]))
 }
 
@@ -860,6 +860,7 @@ pub(crate) fn native_post(handler: u32, args: u64, ret: u64, argc: u32, retc: u3
         return;
     }
     model_now();
+    super::balance::asked();
     #[cfg(feature = "shop-diag")]
     test::asked();
     super::tyres::show(ms());

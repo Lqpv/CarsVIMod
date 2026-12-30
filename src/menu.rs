@@ -43,11 +43,8 @@ enum Row {
     /// Quick shift (menu.ini `quickshift=1`): in manual the press shifts, the gear is in at once, and any gear
     /// goes in at any speed.
     QuickShift,
-    /// Traction control's level (menu.ini `tc=`, 0 off to 3 high).
-    Tc,
-    /// Launch control's revs (menu.ini `launch=`, percent of the top; 0 off).
-    Launch,
-    /// All that helps a slide backwards (menu.ini `slide=0`: off, the game's own way).
+    /// All that helps a slide backwards, kept with the car's balance (menu.ini `slide=0`: off, the game's own way,
+    /// for every car whose balance does not say).
     SlideAid,
     /// Every style's options and the drift setup in any garage (menu.ini `kits=0`: the game's own lists).
     Kits,
@@ -70,6 +67,44 @@ enum Row {
     Garage,
     /// Opens the garage's page: the garage menu and this mod's garage options.
     GaragePage,
+    /// Opens the car's balance page (`manual_gearbox::balance`), which begins with the saved ones.
+    Balance,
+    BalSetup,
+    /// Saves the balance in use with a name (opens [`Page::BalName`]).
+    BalNew,
+    /// Opens the page of the saved one in use: the changes put into it, its name, taking it away.
+    BalSaves,
+    BalUpdate,
+    BalRename,
+    BalDelete,
+    /// The game's own drift setup put on the car, or taken off.
+    BalKit,
+    BalWeight,
+    BalSusp,
+    BalTyre,
+    BalDiff,
+    /// The balance's figures, in the order `balance::change` takes them (f front, r rear).
+    BalCg,
+    BalFore,
+    BalSide,
+    BalLean,
+    BalGripF,
+    BalGripR,
+    BalSpringF,
+    BalSpringR,
+    BalBumpF,
+    BalBumpR,
+    BalRebF,
+    BalRebR,
+    BalRollF,
+    BalRollR,
+    BalDiffF,
+    BalDiffR,
+    BalDiffC,
+    /// The game's own turning of a stuck or flying car with the steering.
+    BalHelp,
+    /// How much of the steering's catch on two wheels, which the game takes away, is given back.
+    BalCatch,
     /// Opens the gauge's page.
     Gauge,
     /// Opens the menu's own page.
@@ -93,14 +128,12 @@ enum Row {
     MenuY,
 }
 
-const MAIN: [Row; 12] = [
+const MAIN: [Row; 10] = [
     Row::Cars,
     Row::Drive,
     Row::Manual,
     Row::QuickShift,
-    Row::Tc,
-    Row::Launch,
-    Row::SlideAid,
+    Row::Balance,
     Row::Garage,
     Row::GaragePage,
     Row::Gauge,
@@ -108,8 +141,20 @@ const MAIN: [Row; 12] = [
     Row::MenuLang,
 ];
 /// The garage's page.
-const GARAGE_ROWS: [Row; 6] = [Row::Kits, Row::Free, Row::AnyCar, Row::Height, Row::WheelPos, Row::TyreSize];
-const MENU_ROWS: [Row; 5] = [Row::MenuSize, Row::MenuPlace, Row::MenuX, Row::MenuY, Row::GarageAr];
+const GARAGE_ROWS: [Row; 7] =
+    [Row::Kits, Row::Free, Row::AnyCar, Row::Height, Row::WheelPos, Row::TyreSize, Row::GarageAr];
+/// (The last three stand under a heading of their own, the game's systems: Menu.cs, `Section`.)
+const BALANCE_ROWS: [Row; 11] = [
+    Row::BalSetup, Row::BalNew, Row::BalSaves, Row::BalKit, Row::BalWeight, Row::BalTyre, Row::BalDiff, Row::BalSusp,
+    Row::SlideAid, Row::BalHelp, Row::BalCatch,
+];
+const BAL_SAVES_ROWS: [Row; 3] = [Row::BalUpdate, Row::BalRename, Row::BalDelete];
+const BAL_WEIGHT_ROWS: [Row; 3] = [Row::BalCg, Row::BalFore, Row::BalSide];
+const BAL_SUSP_ROWS: [Row; 8] =
+    [Row::BalSpringF, Row::BalSpringR, Row::BalBumpF, Row::BalBumpR, Row::BalRebF, Row::BalRebR, Row::BalRollF, Row::BalRollR];
+const BAL_TYRE_ROWS: [Row; 3] = [Row::BalGripF, Row::BalGripR, Row::BalLean];
+const BAL_DIFF_ROWS: [Row; 3] = [Row::BalDiffF, Row::BalDiffR, Row::BalDiffC];
+const MENU_ROWS: [Row; 4] = [Row::MenuSize, Row::MenuPlace, Row::MenuX, Row::MenuY];
 /// The moves' range in steps; a step is half a percent of the screen (Gauges.cs, Menu.cs).
 const NUDGE: i32 = 80;
 const GAUGE: [Row; 12] = [
@@ -145,6 +190,14 @@ const MENU_SIZE: (i32, i32) = (70, 150);
 enum Page {
     Main,
     Garage,
+    Balance,
+    BalSaves,
+    /// A name being typed ([`naming`]), on the keyboard or with the letters on the page.
+    BalName,
+    BalWeight,
+    BalSusp,
+    BalTyre,
+    BalDiff,
     Gauge,
     Menu,
     /// The installed cars: its rows are the cars themselves (`crate::cars::menu`), not [`Row`]s.
@@ -255,6 +308,10 @@ struct Menu {
     state_dirty: bool,
     gauge_dirty: bool,
     look_dirty: bool,
+    /// The balance name being typed, what was wrong with it, and that a press more takes the saved one away.
+    typed: Typed,
+    said: &'static str,
+    sure: bool,
     /// A car was asked for from this opening of the menu, which closes when it comes.
     waiting: bool,
     /// menu.ini's time as last read or written here: another one means the program changed it.
@@ -288,8 +345,6 @@ impl Menu {
     fn apply(&self) {
         let m = self;
         set_opener(&Opener::read(&m.look));
-        manual_gearbox::tc::LEVEL.store(m.tc_level(), Relaxed);
-        manual_gearbox::launch::PERCENT.store(m.launch(), Relaxed);
         manual_gearbox::set_quick_shift(m.quick_shift());
         manual_gearbox::set_slide_aid(m.slide_aid());
         manual_gearbox::kits::set_on(m.kits());
@@ -387,27 +442,23 @@ impl Menu {
         self.look.get("quickshift") == Some("1")
     }
 
-    /// Launch control's revs in percent of the top (one of its steps; 0 off).
-    fn launch(&self) -> u8 {
-        let v = self.look.get("launch").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0);
-        if manual_gearbox::launch::STEPS.contains(&v) { v } else { 0 }
-    }
-
-    fn tc_level(&self) -> u8 {
-        self.look.get("tc").and_then(|v| v.parse::<u8>().ok()).unwrap_or(0).min(manual_gearbox::tc::MAX_LEVEL)
-    }
-
     fn with(gauge: Ini, look: Ini) -> Self {
-        Self { open: false, sel: 0, page: Page::Main, gauge, look, state_dirty: true, gauge_dirty: false, look_dirty: false, waiting: false, look_time: None }
+        Self { open: false, sel: 0, page: Page::Main, gauge, look, state_dirty: true, gauge_dirty: false, look_dirty: false, typed: Typed::default(), said: "", sure: false, waiting: false, look_time: None }
     }
 
     fn rows(&self) -> &'static [Row] {
         match self.page {
             Page::Main => &MAIN,
             Page::Garage => &GARAGE_ROWS,
+            Page::Balance => &BALANCE_ROWS,
+            Page::BalSaves => &BAL_SAVES_ROWS,
+            Page::BalWeight => &BAL_WEIGHT_ROWS,
+            Page::BalSusp => &BAL_SUSP_ROWS,
+            Page::BalTyre => &BAL_TYRE_ROWS,
+            Page::BalDiff => &BAL_DIFF_ROWS,
             Page::Gauge => &GAUGE,
             Page::Menu => &MENU_ROWS,
-            Page::Cars => &[],
+            Page::Cars | Page::BalName => &[],
         }
     }
 
@@ -438,14 +489,42 @@ impl Menu {
             self.state_dirty = true;
             return;
         }
-        if self.page == Page::Cars {
+        if self.open && self.page == Page::BalName {
+            match nav {
+                Nav::Up => self.typed.go(0, -1),
+                Nav::Down => self.typed.go(0, 1),
+                Nav::Left => self.typed.go(-1, 0),
+                Nav::Right => self.typed.go(1, 0),
+                Nav::Ok => {
+                    if self.typed.press() {
+                        self.name_done();
+                    }
+                }
+                Nav::Back => self.leave_name(),
+                Nav::Toggle => {
+                    self.leave_name();
+                    self.open = false;
+                }
+            }
+            OPEN.store(self.open, Relaxed);
+            self.state_dirty = true;
+            return;
+        }
+        if matches!(self.page, Page::Cars | Page::BalName) {
             self.page = Page::Main;
             self.sel = 0;
         }
+        let sure = std::mem::take(&mut self.sure);
         let rows = self.rows();
         let row = rows[self.sel.min(rows.len() - 1)];
         let opens = match row {
             Row::GaragePage => Some(Page::Garage),
+            Row::Balance => Some(Page::Balance),
+            Row::BalSaves => Some(Page::BalSaves),
+            Row::BalWeight => Some(Page::BalWeight),
+            Row::BalSusp => Some(Page::BalSusp),
+            Row::BalTyre => Some(Page::BalTyre),
+            Row::BalDiff => Some(Page::BalDiff),
             Row::Gauge => Some(Page::Gauge),
             Row::Menu => Some(Page::Menu),
             Row::Cars => Some(Page::Cars),
@@ -462,9 +541,19 @@ impl Menu {
                 self.sel = 0;
             }
             Nav::Back if self.open && self.page != Page::Main => {
-                let from = match self.page { Page::Gauge => Row::Gauge, Page::Garage => Row::GaragePage, _ => Row::Menu };
-                self.page = Page::Main;
-                self.sel = MAIN.iter().position(|r| *r == from).unwrap_or(0);
+                let (from, to) = match self.page {
+                    Page::Gauge => (Row::Gauge, Page::Main),
+                    Page::Garage => (Row::GaragePage, Page::Main),
+                    Page::Balance => (Row::Balance, Page::Main),
+                    Page::BalSaves => (Row::BalSaves, Page::Balance),
+                    Page::BalWeight => (Row::BalWeight, Page::Balance),
+                    Page::BalSusp => (Row::BalSusp, Page::Balance),
+                    Page::BalTyre => (Row::BalTyre, Page::Balance),
+                    Page::BalDiff => (Row::BalDiff, Page::Balance),
+                    _ => (Row::Menu, Page::Main),
+                };
+                self.page = to;
+                self.sel = self.rows().iter().position(|r| *r == from).unwrap_or(0);
             }
             Nav::Toggle | Nav::Back => self.open = false,
             _ if !self.open => return,
@@ -475,11 +564,77 @@ impl Menu {
                 self.sel = 0;
             }
             Nav::Left if opens.is_some() => {}
+            Nav::Ok if row == Row::BalNew => self.start_name(false),
+            Nav::Ok if row == Row::BalRename => self.start_name(true),
+            Nav::Ok if row == Row::BalUpdate => {
+                manual_gearbox::balance::update();
+            }
+            Nav::Ok if row == Row::BalDelete => {
+                // (asked twice: it does not come back)
+                if sure {
+                    manual_gearbox::balance::remove();
+                } else {
+                    self.sure = manual_gearbox::balance::has_car() && manual_gearbox::balance::chosen_name().is_some();
+                }
+            }
+            Nav::Left | Nav::Right if matches!(row, Row::BalNew | Row::BalRename | Row::BalUpdate | Row::BalDelete) => {}
             Nav::Left => self.change(row, -1, false),
             Nav::Right => self.change(row, 1, false),
             Nav::Ok => self.change(row, 1, true),
         }
         OPEN.store(self.open, Relaxed);
+        self.state_dirty = true;
+    }
+
+    /// The page where a name is typed: for the balance in use, or (`again`) another for the saved one.
+    fn start_name(&mut self, again: bool) {
+        use manual_gearbox::balance;
+        let en = self.lang() == "en";
+        let name = if again { balance::chosen_name() } else { Some(balance::new_name(if en { "Setup" } else { "وزنية" })) };
+        let (Some(name), true) = (name, balance::has_car()) else { return };
+        self.typed = Typed { name, again, fresh: !again, latin: en, model: balance::model(), ..Typed::default() };
+        self.said = "";
+        self.page = Page::BalName;
+        NAMING.store(true, Relaxed);
+    }
+
+    fn leave_name(&mut self) {
+        NAMING.store(false, Relaxed);
+        let (page, row) = if self.typed.again { (Page::BalSaves, Row::BalRename) } else { (Page::Balance, Row::BalSetup) };
+        self.page = page;
+        self.sel = self.rows().iter().position(|r| *r == row).unwrap_or(0);
+    }
+
+    /// The name is given; the page stays, saying why, when it cannot be.
+    fn name_done(&mut self) {
+        let name = self.typed.name.trim();
+        self.said = if name.is_empty() {
+            "empty"
+        } else if manual_gearbox::balance::model() != self.typed.model {
+            // (another car since)
+            "nocar"
+        } else {
+            manual_gearbox::balance::name(name, self.typed.again).err().unwrap_or("")
+        };
+        if self.said.is_empty() {
+            self.leave_name();
+        }
+    }
+
+    /// What the keyboard gave while a name is typed.
+    fn key(&mut self, k: Typing) {
+        match k {
+            Typing::Text(t) => self.typed.add(&t),
+            Typing::Erase => self.typed.erase(),
+            // Enter: the letter chosen with the arrows, else the name is done.
+            Typing::Enter if self.typed.moved => return self.press(Nav::Ok),
+            Typing::Enter => self.name_done(),
+            Typing::Move(nav) => {
+                self.press(nav);
+                self.typed.moved = true;
+            }
+            Typing::Leave => self.leave_name(),
+        }
         self.state_dirty = true;
     }
 
@@ -503,6 +658,7 @@ impl Menu {
                 let next = drive::step(drive::WANTED.load(Relaxed), dir, drive::OWN.load(Relaxed));
                 drive::WANTED.store(next, Relaxed);
                 tracing::info!(wanted = drive::name(next), "manual6: drive layout asked (menu)");
+                manual_gearbox::balance::keep_drive();
                 return;
             }
             Row::Manual => {
@@ -518,6 +674,10 @@ impl Menu {
                 return;
             }
             Row::SlideAid => {
+                if manual_gearbox::balance::turn_slide(self.slide_aid()) {
+                    tracing::info!(own = ?manual_gearbox::balance::slide(), "manual6: backward slide helpers, for this car (menu)");
+                    return;
+                }
                 let on = !self.slide_aid();
                 self.look.set("slide", if on { "1" } else { "0" });
                 self.look_dirty = true;
@@ -562,26 +722,19 @@ impl Menu {
                 tracing::info!(on, key, "manual6: a garage row of ours (menu)");
                 return;
             }
-            Row::Gauge | Row::Menu | Row::Cars | Row::GaragePage => return,
-            Row::Launch => {
-                let steps = &manual_gearbox::launch::STEPS;
-                let i = steps.iter().position(|s| *s == self.launch()).unwrap_or(0) as i32;
-                let n = steps.len() as i32;
-                let next = if wrap && i + dir >= n { 0 } else { (i + dir).clamp(0, n - 1) };
-                let v = steps[next as usize];
-                self.look.set("launch", &v.to_string());
-                self.look_dirty = true;
-                manual_gearbox::launch::PERCENT.store(v, Relaxed);
-                tracing::info!(percent = v, "manual6: launch control (menu)");
+            Row::Gauge | Row::Menu | Row::Cars | Row::GaragePage | Row::Balance => return,
+            Row::BalWeight | Row::BalSusp | Row::BalTyre | Row::BalDiff | Row::BalSaves => return,
+            Row::BalNew | Row::BalUpdate | Row::BalRename | Row::BalDelete => return,
+            Row::BalKit => {
+                manual_gearbox::balance::turn_kit();
                 return;
             }
-            Row::Tc => {
-                let (now, max) = (i32::from(self.tc_level()), i32::from(manual_gearbox::tc::MAX_LEVEL));
-                let next = if wrap && now + dir > max { 0 } else { (now + dir).clamp(0, max) };
-                self.look.set("tc", &next.to_string());
-                self.look_dirty = true;
-                manual_gearbox::tc::LEVEL.store(next as u8, Relaxed);
-                tracing::info!(level = next, "manual6: traction control (menu)");
+            Row::BalSetup => {
+                manual_gearbox::balance::change(usize::MAX, dir, wrap);
+                return;
+            }
+            _ if (Row::BalCg as usize..=Row::BalCatch as usize).contains(&(row as usize)) => {
+                manual_gearbox::balance::change(row as usize - Row::BalCg as usize, dir, wrap);
                 return;
             }
             Row::PerfShow => {
@@ -690,7 +843,7 @@ impl Menu {
     fn write_state(&self) {
         let (wanted, own) = (drive::WANTED.load(Relaxed), drive::OWN.load(Relaxed));
         let text = format!(
-            "open={}\r\npage={}\r\nsel={}\r\nrows={}\r\ndrive={}\r\ncar={}\r\nmanual={}\r\nquickshift={}\r\ntc={}\r\nlaunch={}\r\nslide={}\r\nkits={}\r\nfree={}\r\nanycar={}\r\nheight={}\r\nwheelpos={}\r\ntyresize={}\r\nplace={}\r\nlang={}\r\nmenuplace={}\r\nmenusize={}\r\nmenudx={}\r\nmenudy={}\r\ngarage={}\r\ngaragear={}\r\n",
+            "open={}\r\npage={}\r\nsel={}\r\nrows={}\r\ndrive={}\r\ncar={}\r\nmanual={}\r\nquickshift={}\r\nslide={}\r\nkits={}\r\nfree={}\r\nanycar={}\r\nheight={}\r\nwheelpos={}\r\ntyresize={}\r\nplace={}\r\nlang={}\r\nmenuplace={}\r\nmenusize={}\r\nmenudx={}\r\nmenudy={}\r\ngarage={}\r\ngaragear={}\r\n",
             u8::from(self.open),
             format!("{:?}", self.page).to_lowercase(),
             self.sel,
@@ -700,9 +853,7 @@ impl Menu {
             drive::name(own),
             u8::from(manual_gearbox::manual_on()),
             u8::from(self.quick_shift()),
-            self.tc_level(),
-            self.launch(),
-            u8::from(self.slide_aid()),
+            u8::from(manual_gearbox::balance::slide().unwrap_or(self.slide_aid())),
             u8::from(self.kits()),
             u8::from(self.free()),
             u8::from(self.any_car()),
@@ -722,6 +873,12 @@ impl Menu {
         let titles = crate::cars::menu::titles();
         let opener = Opener::read(&self.look);
         text.push_str(&format!("openkey={}\r\nopenpad={}\r\n", opener.key_text(), opener.pad_text()));
+        text.push_str(&manual_gearbox::balance::state());
+        text.push_str(&format!("balsure={}\r\n", u8::from(self.sure)));
+        if self.page == Page::BalName {
+            text.push_str(&self.typed.state());
+            text.push_str(&format!("namesaid={}\r\n", self.said));
+        }
         let said = crate::cars::menu::said();
         let line = |t: &str| t.replace(['\r', '\n'], " ");
         text.push_str(&format!("carsaid={}\r\ncarabout={}\r\ncartitle={}\r\n", said.word, line(&said.about), line(&said.title)));
@@ -754,6 +911,137 @@ impl Menu {
             let _ = std::fs::rename(&tmp, &path);
         }
     }
+}
+
+// ---- A name typed ---------------------------------------------------------------------------------------
+/// The letters on the page, a row a line, left to right as on a keyboard; the last row's words are the display's:
+/// the other letters, a space, erase, save.
+const ARABIC: [&str; 5] = ["1234567890-", "ضصثقفغعهخحج", "شسيبلاتنمكط", "ئءؤرىةوزظدذ", "أإآ"];
+const LATIN: [&str; 5] = ["1234567890-", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM", "._+&#"];
+const LAST_ROW: [&str; 4] = ["other", "space", "erase", "save"];
+
+/// A name is being typed: every key is the page's (no lock elsewhere).
+static NAMING: AtomicBool = AtomicBool::new(false);
+
+struct Typed {
+    name: String,
+    /// The saved one's name is changed; else a new one is saved.
+    again: bool,
+    /// The name is one offered: the first letter typed takes its place.
+    fresh: bool,
+    /// The last key was an arrow: Enter presses the letter chosen.
+    moved: bool,
+    latin: bool,
+    /// The letter chosen (column, row); at first "save".
+    at: (usize, usize),
+    model: u64,
+}
+
+impl Default for Typed {
+    fn default() -> Self {
+        Self { name: String::new(), again: false, fresh: false, moved: false, latin: false, at: (3, 5), model: 0 }
+    }
+}
+
+enum Typing {
+    Text(String),
+    Erase,
+    Enter,
+    Move(Nav),
+    Leave,
+}
+
+impl Typed {
+    fn rows(&self) -> &'static [&'static str; 5] {
+        if self.latin { &LATIN } else { &ARABIC }
+    }
+
+    fn count(&self, row: usize) -> usize {
+        self.rows().get(row).map_or(LAST_ROW.len(), |r| r.chars().count())
+    }
+
+    /// The middle of a key, in letters' widths from the left (each row stands in the middle; the last is as wide as 11).
+    fn middle(&self, col: usize, row: usize) -> f32 {
+        let n = self.count(row) as f32;
+        if row == 5 { 11.0 / n * (col as f32 + 0.5) } else { (11.0 - n) / 2.0 + col as f32 + 0.5 }
+    }
+
+    fn go(&mut self, x: i32, y: i32) {
+        let (col, row) = self.at;
+        if y == 0 {
+            self.at.0 = cycle(col, self.count(row), x);
+            return;
+        }
+        let (from, to) = (self.middle(col, row), cycle(row, 6, y));
+        let near = (0..self.count(to)).min_by(|a, b| (self.middle(*a, to) - from).abs().total_cmp(&(self.middle(*b, to) - from).abs()));
+        self.at = (near.unwrap_or(0), to);
+    }
+
+    fn add(&mut self, text: &str) {
+        if std::mem::take(&mut self.fresh) {
+            self.name.clear();
+        }
+        self.moved = false;
+        for c in text.chars().filter(|c| !c.is_control()) {
+            if self.name.chars().count() < manual_gearbox::balance::NAME_MOST && !(c == ' ' && self.name.is_empty()) {
+                self.name.push(c);
+            }
+        }
+    }
+
+    fn erase(&mut self) {
+        self.moved = false;
+        if std::mem::take(&mut self.fresh) {
+            self.name.clear();
+        }
+        self.name.pop();
+    }
+
+    /// The letter chosen is pressed. Whether it was "save".
+    fn press(&mut self) -> bool {
+        let (col, row) = self.at;
+        let moved = self.moved;
+        match (row, col) {
+            (5, 0) => {
+                self.latin = !self.latin;
+            }
+            (5, 1) => self.add(" "),
+            (5, 2) => self.erase(),
+            (5, _) => return true,
+            _ => {
+                if let Some(c) = self.rows()[row].chars().nth(col) {
+                    self.add(&c.to_string());
+                }
+            }
+        }
+        self.moved = moved;
+        false
+    }
+
+    fn state(&self) -> String {
+        let letters = self.rows().map(|r| r.chars().map(String::from).collect::<Vec<_>>().join(" ")).join("|");
+        format!("name={}\r\nnamespace={}\r\nnamefresh={}\r\nnameagain={}\r\nletters={letters}|{}\r\nletterx={}\r\nlettery={}\r\nlatin={}\r\n", self.name, u8::from(self.name.ends_with(' ')), u8::from(self.fresh), u8::from(self.again), LAST_ROW.join(" "), self.at.0, self.at.1, u8::from(self.latin))
+    }
+}
+
+/// What a key writes in the language the game's window types in now ("" for none).
+fn written_by(vk: i32, thread: u32) -> String {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, GetKeyState, GetKeyboardLayout, MapVirtualKeyExW, ToUnicodeEx};
+    let mut keys = [0u8; 256];
+    let mut out = [0u16; 8];
+    // SAFETY: plain queries, and the call's own buffers with their lengths.
+    let n = unsafe {
+        let held = |k: i32| GetAsyncKeyState(k) as u16 & 0x8000 != 0;
+        if held(0x11) || held(0x12) || held(0x5B) || held(0x5C) {
+            return String::new();
+        }
+        keys[0x10] = if held(0x10) { 0x80 } else { 0 };
+        keys[0x14] = (GetKeyState(0x14) & 1) as u8;
+        let layout = GetKeyboardLayout(thread);
+        // (4: the keyboard's own state is left as it is)
+        ToUnicodeEx(vk as u32, MapVirtualKeyExW(vk as u32, 0, layout), keys.as_ptr(), out.as_mut_ptr(), out.len() as i32, 4, layout)
+    };
+    String::from_utf16_lossy(&out[..n.clamp(0, 8) as usize])
 }
 
 fn with_menu<T>(f: impl FnOnce(&mut Menu) -> T) -> T {
@@ -991,6 +1279,9 @@ fn holds_down(holds: i32) -> bool {
 /// Whether larp must read this key as up: the menu's key always, the others while the menu is open or
 /// since, while still held.
 pub fn hides_key(vk: i32) -> bool {
+    if vk >= 8 && NAMING.load(Relaxed) {
+        return true;
+    }
     if vk != 0 && vk == TOGGLE_KEY.load(Relaxed) {
         // (with Ctrl, Shift or Alt asked for: the key alone is the game's)
         return holds_down(TOGGLE_HOLDS.load(Relaxed));
@@ -1003,9 +1294,8 @@ pub fn hides_key(vk: i32) -> bool {
 pub fn start() {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    // menu.ini's settings for the mod (traction control) from the start, before the menu is ever opened.
+    // menu.ini's settings for the mod from the start, before the menu is ever opened.
     with_menu(|m| {
-        tracing::info!(level = m.tc_level(), "manual6: traction control");
         let o = Opener::read(&m.look);
         tracing::info!(key = %o.key_text(), pad = %o.pad_text(), "manual6: what opens the menu");
     });
@@ -1016,8 +1306,12 @@ pub fn start() {
         let mut looked = Instant::now();
         let mut height_line = String::new();
         let mut held: [Option<(Instant, Instant)>; 7] = [None; 7];
+        // The keys down while a name is typed, and when Backspace or an arrow may count again.
+        let mut typing: Option<[bool; 256]> = None;
+        let mut again = Instant::now();
         loop {
-            std::thread::sleep(Duration::from_millis(30));
+            // (sooner while a name is typed, for quick fingers)
+            std::thread::sleep(Duration::from_millis(if NAMING.load(Relaxed) { 10 } else { 30 }));
             #[cfg(feature = "garage-test")]
             manual_gearbox::garage::install();
             // The garage menu's hooks (they learn from the first real visit).
@@ -1031,12 +1325,14 @@ pub fn start() {
             manual_gearbox::livery::install();
             // Ride height from the garage's list.
             manual_gearbox::susp::install();
+            manual_gearbox::balance::install();
+            manual_gearbox::balance::flush();
             let now = Instant::now();
             // SAFETY: plain queries.
-            let front = unsafe {
+            let (front, thread) = unsafe {
                 let mut pid = 0;
-                GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
-                pid == std::process::id()
+                let thread = GetWindowThreadProcessId(GetForegroundWindow(), &mut pid);
+                (pid == std::process::id(), thread)
             };
             // Our own import: larp's is ours (`key_state` in lib.rs) and reads these keys as up.
             let raw = |k: i32| unsafe { GetAsyncKeyState(k) } as u16 & 0x8000 != 0;
@@ -1061,9 +1357,39 @@ pub fn start() {
                 }
             }
             let mut navs = Vec::new();
+            let mut typed = Vec::new();
+            if NAMING.load(Relaxed) {
+                // (those already down as the page opens are not typed)
+                let was = typing.get_or_insert_with(|| std::array::from_fn(|k| raw(k as i32)));
+                for vk in 8..255 {
+                    let is = down(vk);
+                    let first = is && !was[vk as usize];
+                    let repeats = is && !first && matches!(vk, 0x08 | 0x25..=0x28) && now >= again;
+                    was[vk as usize] = is;
+                    if !first && !repeats {
+                        continue;
+                    }
+                    again = if first { now + REPEAT_AFTER } else { now + REPEAT_EVERY / 2 };
+                    match KEYS.iter().find(|k| k.0 == vk) {
+                        Some((_, nav @ (Nav::Up | Nav::Down | Nav::Left | Nav::Right))) => typed.push(Typing::Move(*nav)),
+                        Some((_, Nav::Ok)) => typed.push(Typing::Enter),
+                        Some((0x08, _)) => typed.push(Typing::Erase),
+                        Some(_) => typed.push(Typing::Leave),
+                        None => {
+                            let text = written_by(vk, thread);
+                            if text.chars().any(|c| !c.is_control()) {
+                                typed.push(Typing::Text(text));
+                            }
+                        }
+                    }
+                }
+            } else {
+                typing = None;
+            }
+            let on_name = typing.is_some();
             let toggle = TOGGLE_KEY.load(Relaxed);
             let t = toggle != 0 && down(toggle) && holds_down(TOGGLE_HOLDS.load(Relaxed));
-            if t && !was_toggle {
+            if t && !was_toggle && !on_name {
                 navs.push(Nav::Toggle);
             }
             was_toggle = t;
@@ -1073,6 +1399,11 @@ pub fn start() {
                     continue;
                 }
                 let repeats = matches!(nav, Nav::Up | Nav::Down | Nav::Left | Nav::Right);
+                if on_name {
+                    // (and what is still held when the page goes is not a press on the next)
+                    held[i] = Some((now, now));
+                    continue;
+                }
                 match held[i] {
                     None => {
                         held[i] = Some((now, now));
@@ -1088,6 +1419,11 @@ pub fn start() {
             with_menu(|m| {
                 for nav in navs {
                     m.press(nav);
+                }
+                for k in typed {
+                    if m.open && m.page == Page::BalName {
+                        m.key(k);
+                    }
                 }
                 m.tick();
                 if now.duration_since(looked) >= Duration::from_millis(700) {
@@ -1130,6 +1466,40 @@ mod tests {
         let mut m = Menu::with(gauge(g), Ini { name: "menu.ini", lines: vec!["lang=ar".into()] });
         (m.open, m.page, m.state_dirty) = (open, page, false);
         m
+    }
+
+    #[test]
+    fn a_name_is_typed_with_letters_and_keys() {
+        let mut t = Typed { name: "وزنية 1".into(), fresh: true, ..Typed::default() };
+        // The name offered is saved as it is, or gives way to the first letter.
+        assert!(t.press() && t.name == "وزنية 1");
+        t.add("در");
+        t.add("فت");
+        assert_eq!(t.name, "درفت");
+        t.erase();
+        t.add(" \r");
+        assert_eq!(t.name, "درف ");
+        t.add(&"x".repeat(99));
+        assert_eq!(t.name.chars().count(), manual_gearbox::balance::NAME_MOST);
+        // Every letter can be reached and is one of the row's, in either language.
+        for latin in [false, true] {
+            t.latin = latin;
+            for row in 0..6 {
+                for col in 0..t.count(row) {
+                    for (x, y) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                        t.at = (col, row);
+                        t.go(x, y);
+                        assert!(t.at.1 < 6 && t.at.0 < t.count(t.at.1));
+                    }
+                }
+            }
+        }
+        t.at = (0, 1);
+        (t.name, t.fresh) = (String::new(), false);
+        assert!(!t.press() && t.name == "Q");
+        t.at = (0, 5);
+        assert!(!t.press() && !t.latin);
+        assert_eq!(t.state().lines().find(|l| l.starts_with("letters=")).unwrap().split('|').count(), 6);
     }
 
     #[test]

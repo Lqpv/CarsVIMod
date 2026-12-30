@@ -607,8 +607,7 @@ unsafe extern "system" fn key_state(vk: i32) -> i16 {
 }
 
 /// The gearbox's filter for one pad's reading (`source`: an XInput slot, or 100 + a PlayStation pad):
-/// only the pad used last counts. Returns the buttons the game gets and its LT and RT (launch control's and
-/// traction control's).
+/// only the pad used last counts. Returns the buttons the game gets and its LT and RT.
 fn filter(source: i32, bits: u32, lt: f32, rt: f32, lx: f32) -> Option<(u32, f32, f32)> {
     note_source(source, bits);
     let busy = bits != 0 || lt > 0.03 || rt > 0.03;
@@ -623,13 +622,6 @@ fn filter(source: i32, bits: u32, lt: f32, rt: f32, lx: f32) -> Option<(u32, f32
     let now = Instant::now();
     // The menu's buttons while it is open: neither the gearbox nor the game gets them.
     let hidden = menu::pad(bits, now);
-    // Traction control eases RT back while the driven wheels spin (never more than the driver's); the
-    // gearbox sees what the game gets.
-    // Launch control first: while it holds the revs the game gets no LT and an RT that keeps them.
-    let (lt, rt) = manual_gearbox::launch_triggers(lt, rt);
-    // LT held with it is a burnout: traction control steps aside then.
-    manual_gearbox::tc::BRAKE_HELD.store(lt > manual_gearbox::tc::BRAKE_AT, Relaxed);
-    let rt = rt * manual_gearbox::throttle_share();
     // The ride height's buttons while its entry is shown in the garage: the gearbox leaves them alone.
     let height = manual_gearbox::susp::pad(bits & !hidden) & !hidden;
     Some(((manual_gearbox::filter_pad(bits & !hidden & !height, lt, rt, now) & !hidden) | (bits & height) | manual_gearbox::susp::pad_tap(), lt, rt))

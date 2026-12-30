@@ -177,7 +177,7 @@ fn fmix(mut k: u64) -> u64 {
 }
 
 /// The archives' name hash: the low 64 bits of MurmurHash3 x64_128 (seed 0) of the lowercase name.
-fn name64(name: &str) -> u64 {
+pub(crate) fn name64(name: &str) -> u64 {
     const C1: u64 = 0x87c3_7b91_1142_53d5;
     const C2: u64 = 0x4cf5_ad43_2745_937f;
     let data = name.to_ascii_lowercase().into_bytes();

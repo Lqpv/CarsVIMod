@@ -362,6 +362,40 @@ pub unsafe fn redirect_call(site: usize, target: usize, before: Before) -> Resul
     unsafe { overwrite(site, &rel_jump(0xE8, site, t)?) }
 }
 
+/// Points the `call target` at `site` at `ours` instead, which is to call `target` itself if it wants it. Changes
+/// nothing unless the bytes there are that call.
+///
+/// # Safety
+/// `site` is mapped game code that no thread runs yet, and `ours` takes what `target` does.
+pub unsafe fn replace_call(site: usize, target: usize, ours: usize) -> Result<()> {
+    // SAFETY: the caller's mapped code.
+    let found = unsafe { code_at(site, 5) };
+    if !is_call_to(found, site, target) {
+        bail!("the code at {site:#x} is {found:02x?}, not a call to {target:#x}");
+    }
+    let mut a = Asm::default();
+    a.jmp_abs(ours as u64);
+    let t = place(site, &a.finish())?;
+    // SAFETY: the caller's promise.
+    unsafe { overwrite(site, &rel_jump(0xE8, site, t)?) }
+}
+
+/// [`redirect_call`] for a function's last act, a `jmp target` in place of a call and a return: the stack is as
+/// at the entry of `target`, so the trampoline is the same.
+///
+/// # Safety
+/// `site` is mapped game code that no thread runs yet.
+pub unsafe fn redirect_jump(site: usize, target: usize, before: Before) -> Result<()> {
+    // SAFETY: the caller's mapped code.
+    let found = unsafe { code_at(site, 5) };
+    if found != rel_jump(0xE9, site, target)? {
+        bail!("the code at {site:#x} is {found:02x?}, not a jump to {target:#x}");
+    }
+    let t = place(site, &trampoline(before as usize, &[], target))?;
+    // SAFETY: the caller's promise.
+    unsafe { overwrite(site, &rel_jump(0xE9, site, t)?) }
+}
+
 /// Makes the function at `entry`, which must begin with exactly `prologue` (whole instructions that do not
 /// depend on where they run, 5 bytes or more), jump to a trampoline running `before`, then `prologue`, then
 /// the rest of the function. If another mod has already put a jump there (its own hook), ours runs first and
@@ -554,6 +588,46 @@ mod tests {
     unsafe extern "C" fn see_floats(regs: *mut Regs) {
         let got: Vec<f32> = (0..4).map(|n| unsafe { saved_xmm_f32(regs, n) }).collect();
         *XMM.lock().unwrap() = got;
+    }
+
+    #[test]
+    fn a_redirected_last_jump_sees_the_arguments() {
+        unsafe extern "C" fn one_more(regs: *mut Regs) {
+            // SAFETY: the trampoline's registers.
+            unsafe { (*regs).rcx += 1 };
+        }
+        // target: lea rax, [rcx + rcx*2]; ret
+        let target = make_fn(&[0x48, 0x8D, 0x04, 0x49, 0xC3]);
+        // caller: jmp target (written once its place is known)
+        let caller = make_fn(&[0xCC; 8]);
+        // SAFETY: code made here, run by this thread alone.
+        unsafe {
+            overwrite(caller, &rel_jump(0xE9, caller, target).unwrap()).unwrap();
+            assert!(redirect_call(caller, target, one_more).is_err());
+            redirect_jump(caller, target, one_more).unwrap();
+            let f: extern "C" fn(u64) -> u64 = std::mem::transmute(caller);
+            assert_eq!(f(6), 21);
+        }
+    }
+
+    #[test]
+    fn a_replaced_call_goes_to_ours_alone() {
+        extern "C" fn tenfold(n: u64) -> u64 {
+            n * 10
+        }
+        // lea rax, [rcx + 1]; ret
+        let target = make_fn(&[0x48, 0x8D, 0x41, 0x01, 0xC3]);
+        // sub rsp, 0x28; call target; add rsp, 0x28; ret
+        let caller = make_fn(&[0x48, 0x83, 0xEC, 0x28, 0xE8, 0, 0, 0, 0, 0x48, 0x83, 0xC4, 0x28, 0xC3]);
+        let site = caller + 4;
+        unsafe {
+            overwrite(site, &rel_jump(0xE8, site, target).unwrap()).unwrap();
+            let f: extern "C" fn(u64) -> u64 = std::mem::transmute(caller);
+            assert_eq!(f(6), 7);
+            assert!(replace_call(site, target + 1, tenfold as *const () as usize).is_err());
+            replace_call(site, target, tenfold as *const () as usize).unwrap();
+            assert_eq!(f(6), 60);
+        }
     }
 
     #[test]

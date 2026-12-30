@@ -259,8 +259,6 @@ namespace Manual6
                 case "drive": return L("نوع الدفع", "Drive layout");
                 case "manual": return L("القير العادي", "Manual gearbox");
                 case "quickshift": return L("التبديل السريع", "Quick shift");
-                case "tc": return L("التحكم بالجر (TC)", "Traction control");
-                case "launch": return L("لانش كنترول", "Launch control");
                 case "slideaid": return L("مساعد التفحيط للخلف", "Reverse slide assist");
                 case "garagepage": return L("خيارات الكراج", "Garage options");
                 case "garage": return L("قائمة تعديل الكراج", "Garage tuning menu");
@@ -270,6 +268,38 @@ namespace Manual6
                 case "height": return L("ارتفاع السيارة", "Ride height");
                 case "wheelpos": return L("مكان الكفرات", "Wheel position");
                 case "tyresize": return L("حجم التاير", "Tire size");
+                case "balance": return L("الوزنية", "Balance");
+                case "balsetup": return L("الوزنية المستخدمة", "Balance in use");
+                case "balnew": return L("احفظها باسم", "Save with a name");
+                case "balsaves": return L("تعديل المحفوظة", "Edit the saved one");
+                case "balupdate": return L("احفظ التعديل عليها", "Save the changes to it");
+                case "balrename": return L("غيّر اسمها", "Rename it");
+                case "baldelete": return L("احذفها", "Delete it");
+                case "balkit": return L("وزنية الدرفت من اللعبة", "Game's Drift Setup");
+                case "balname": return Get("nameagain") == "1" ? L("غيّر الاسم", "Rename") : L("احفظ باسم", "Save with a name");
+                case "balweight": return L("الوزن", "Weight");
+                case "balsusp": return L("المساعدات والنوابض", "Springs and dampers");
+                case "baltyre": return L("الكفرات", "Tyres");
+                case "baldiff": return L("الدفرنش", "Differentials");
+                case "balcg": return L("ارتفاع الوزن", "Weight height");
+                case "balfore": return L("الوزن قدام / ورا", "Weight front / rear");
+                case "balside": return L("الوزن يمين / يسار", "Weight right / left");
+                case "ballean": return L("مسكة الميلان", "Lean grip");
+                case "balgripf": return L("مسكة القدامية", "Front grip");
+                case "balgripr": return L("مسكة الخلفية", "Rear grip");
+                case "balspringf": return L("نوابض قدام", "Front springs");
+                case "balspringr": return L("نوابض ورا", "Rear springs");
+                case "balbumpf": return L("مساعدات قدام: النزول", "Front dampers: bump");
+                case "balbumpr": return L("مساعدات ورا: النزول", "Rear dampers: bump");
+                case "balrebf": return L("مساعدات قدام: الرجعة", "Front dampers: rebound");
+                case "balrebr": return L("مساعدات ورا: الرجعة", "Rear dampers: rebound");
+                case "balrollf": return L("عمود التوازن قدام", "Front anti-roll bar");
+                case "balrollr": return L("عمود التوازن ورا", "Rear anti-roll bar");
+                case "baldifff": return L("قفل الدفرنش القدامي", "Front diff lock");
+                case "baldiffr": return L("قفل الدفرنش الخلفي", "Rear diff lock");
+                case "baldiffc": return L("قفل الوسط (الدبل)", "Centre diff lock");
+                case "balhelp": return L("مساعدة اللعبة بالقلب", "Game's roll help");
+                case "balcatch": return L("مسكة الدركسون وأنت رافع", "Steering catch");
                 case "gauge": return L("العداد ولوحة الأداء", "Gauge and performance");
                 case "menu": return L("إعدادات المنيو", "Menu settings");
                 case "menulang": return L("اللغة", "Language");
@@ -297,10 +327,12 @@ namespace Manual6
         string Section(string row)
         {
             if (CarRow(row) >= 0) return L("اختر موتر: يطلع قدامك وأنت راكبه", "PICK A CAR: IT COMES WITH YOU IN IT") + "   " + Get("carsat") + " / " + Get("carscount");
+            if (row == "slideaid" || row == "balhelp" || row == "balcatch") return L("أنظمة اللعبة", "GAME SYSTEMS");
+            if (row.StartsWith("bal") && row != "balance") return L("الميلان ", "LEAN ") + Get("balnow") + "°   " + L("قوة اللفة ", "CORNERING ") + Tenths(Get("balg")) + " G   " + L("أطول رفعة ", "LONGEST LIFT ") + Tenths(Get("balbest")) + L(" ث", " s");
             switch (row)
             {
                 case "cars": return L("السيارات", "CARS");
-                case "drive": case "manual": case "quickshift": case "tc": case "launch": case "slideaid": return L("القيادة", "DRIVING");
+                case "drive": case "manual": case "quickshift": case "balance": return L("القيادة", "DRIVING");
                 case "garagepage": case "garage": case "kits": case "free": case "anycar": case "height": case "wheelpos": case "tyresize": return L("الكراج", "GARAGE");
                 case "gauge": case "menu": case "menulang": return L("الإعدادات", "SETTINGS");
                 case "show": case "style": case "theme": case "size": case "opacity": case "units": return L("العداد", "GAUGE");
@@ -337,6 +369,7 @@ namespace Manual6
         string Hint(string row)
         {
             if (CarRow(row) >= 0 && Get("carsaid") != "") return CarSaid(Get("carsaid"), Get("cartitle"), Get("carabout"));
+            if (row.StartsWith("bal") && row != "balance" && Get("balcar") != "1") return L("اركب سيارة وحرّكها شوي وتشتغل. ما تشتغل على الدبابات.", "Get in a car and drive a little. Not for motorbikes.");
             if (CarRow(row) >= 0) return L("Enter أو A يطلّع الموتر. Backspace أو B يرجع.", "Enter or A brings the car. Backspace or B goes back.");
             switch (row)
             {
@@ -344,8 +377,6 @@ namespace Manual6
                 case "drive": return L("دفع السيارة: الأصلي أو رباعي أو خلفي أو أمامي.", "Which wheels drive the car: stock, all, rear or front.");
                 case "manual": return L("أنت تبدّل القير بنفسك: ○ يرفع، □ ينزل، L1 كلتش.", "You change gear yourself: B up, X down, LB clutch.");
                 case "quickshift": return L("القير يدخل على طول مع الضغطة وبأي سرعة.", "The gear goes in at once on the press, at any speed.");
-                case "tc": return L("يخفف البنزين إذا دارت الكفرات في مكانها.", "Eases the throttle while the driven wheels spin.");
-                case "launch": return L("وقّف، دوس بريك وبنزين مع بعض، وفك البريك وانطلق.", "Stand still, hold brake and gas together, let the brake go.");
                 case "slideaid": return L("شغّال: البنزين يبقى بنزين والكفرات تدور وأنت راجع عكس القير. طافي: طريقة اللعبة (بريك تلقائي).", "On: the gas stays the gas and the tyres keep spinning while you travel against the gear. Off: the game's own way (it brakes).");
                 case "garage":
                     switch (Get("garage"))
@@ -364,6 +395,42 @@ namespace Manual6
                 case "height": return L("شغّال: خانة Suspensions في قسم الكفرات بالكراج والارتفاع اللي ثبّته. طافي: تختفي الخانة والسيارة ترجع لارتفاعها الأصلي.", "On: the garage's Suspensions row and the heights you set. Off: the row is gone and cars are back at their own height.");
                 case "wheelpos": return L("شغّال: خانات Wheel Position و Camber و Wheel Spacing في قسم الكفرات بالكراج واللي ثبّته فيها. طافي: تختفي الخانات والكفرات ترجع لمكانها وميلانها الأصلي.", "On: the garage's Wheel Position, Camber and Wheel Spacing rows and what you set in them. Off: the rows are gone and wheels are back in their own place and tilt.");
                 case "tyresize": return L("شغّال: خانة Tire Size في قسم الكفرات بالكراج، تكبّر التاير وتصغّره والجنط على مقاسه. طافي: تختفي الخانة والتاير يرجع لحجمه الأصلي.", "On: the Tire Size row in the garage's Wheels tab, which makes the tires bigger or smaller round the same rims. Off: the row is gone and the tires are back at their own size.");
+                case "balance": return L("توزن السيارة على سواقتك عشان ترفع على كفرين جانبيين.", "Set the car's balance to your driving, for two side wheels.");
+                case "balsetup": return L("كل سيارة لها وزنياتها، ونوع الدفع محفوظ معها. ◄ ► يبدّل بينها، والأصلي مثل اللعبة.", "Each car has its own, with its drive layout. ◄ ► goes through them; stock is the game's.");
+                case "balnew": return L("يحفظ كل الوزنية ونوع الدفع لهالسيارة بالاسم اللي تكتبه.", "Keeps the whole balance and the drive layout for this car, with the name you type.");
+                case "balkit": return Get("balkitcan") == "0" ? L("للسيارات بس، ما تركب على هالمركبة.", "For cars only: it does not go on this vehicle.")
+                    : L("نفس Drift Setup اللي في الكراج، بس كفراتك تبقى مثل ما هي. إذا طفّيتها يرجع اللي كان على السيارة، وتنحفظ مع الوزنية.", "The garage's Drift Setup, but your tyres stay as they are. Off puts back what the car had. Saved with the balance.");
+                case "balsaves": return L("تحفظ التعديل على الوزنية المستخدمة، تغيّر اسمها، أو تحذفها.", "Save changes to the balance in use, rename it, or delete it.");
+                case "balupdate":
+                    if (Get("balchosen") == "") return L("اختر وزنية محفوظة أول من خانة الوزنية المستخدمة.", "Pick a saved balance first, in Balance in use.");
+                    return Get("balsetup") == "2" ? L("التعديل ياخذ مكان القديم في نفس الوزنية.", "Your changes take the place of what it had.") : L("ما فيه تعديل جديد عليها.", "Nothing changed since it was saved.");
+                case "balrename": return Get("balchosen") == "" ? L("اختر وزنية محفوظة أول من خانة الوزنية المستخدمة.", "Pick a saved balance first, in Balance in use.") : L("الاسم بس يتغيّر والوزنية مثل ما هي.", "Only its name changes.");
+                case "baldelete":
+                    if (Get("balchosen") == "") return L("اختر وزنية محفوظة أول من خانة الوزنية المستخدمة.", "Pick a saved balance first, in Balance in use.");
+                    return L("تنحذف والسيارة ترجع لوزنيتها الأصلية. ما ترجع بعد الحذف.", "It is gone for good, and the car is back at its own balance.");
+                case "balweight": return L("ارتفاع الوزن ومكانه: أهم شي للرفعة على الجنب.", "How high the weight sits and where: what matters most for lifting.");
+                case "balsusp": return L("النوابض والمساعدات وعمود التوازن، القدام لحاله والورا لحاله.", "Springs, dampers and anti-roll bars, front and rear apart.");
+                case "baltyre": return L("مسكة الكفرات في اللفة وهي مايلة.", "How the tyres hold in a corner and while leaning.");
+                case "baldiff": return L("قفل القدامي والخلفي والوسط.", "Locks for the front, the rear and the centre.");
+                case "balcg": return L("كل ما زاد رفعت السيارة أسهل، وانقلبت أسهل.", "Higher lifts more easily, and rolls over more easily.");
+                case "balfore": return L("قدام: المقدمة أثقل والمؤخرة تطلع أسهل. ورا: العكس.", "Forward: a heavier nose and a looser tail. Back: the other way.");
+                case "balside": return L("السيارة ترفع أسهل إذا لفيت لجهة الوزن الخفيفة. 0 = في النص.", "She lifts more easily on her lighter side. 0 = in the middle.");
+                case "ballean": return L("كم تمسك الكفرات والسيارة مايلة. 0 = اللعبة الأصلية، تزحلق إذا مالت.", "How well the tyres hold while leaning. 0 = the game's own: they slide.");
+                case "balgripf": return L("أكثر = المقدمة تلف أحد وترفع بدل ما تزحلق.", "More: the nose turns in harder, and lifts instead of sliding.");
+                case "balgripr": return L("أكثر = المؤخرة تثبت وترفع. أقل = تفحّط.", "More: the tail holds and lifts. Less: it slides out.");
+                case "balspringf": return L("أقسى = المقدمة تميل أقل. ارتفاع السيارة ما يتغير.", "Stiffer: the nose leans less. The ride height stays.");
+                case "balspringr": return L("أقسى = المؤخرة تميل أقل. ارتفاع السيارة ما يتغير.", "Stiffer: the tail leans less. The ride height stays.");
+                case "balbumpf": return L("قساوة المساعد وهو ينضغط. أقسى = المقدمة تنزل أبطأ.", "Stiffness while being pressed. Stiffer: the nose goes down slower.");
+                case "balbumpr": return L("قساوة المساعد وهو ينضغط. أقسى = المؤخرة تنزل أبطأ.", "Stiffness while being pressed. Stiffer: the tail goes down slower.");
+                case "balrebf": return L("قساوة المساعد وهو يفتح. أقسى = المقدمة ترجع أبطأ وما ترتد.", "Stiffness while opening. Stiffer: the nose comes back slower, no bounce.");
+                case "balrebr": return L("قساوة المساعد وهو يفتح. أقسى = المؤخرة ترجع أبطأ وما ترتد.", "Stiffness while opening. Stiffer: the tail comes back slower, no bounce.");
+                case "balrollf": return L("أكثر = المقدمة ما تميل والكفر الداخلي يرفع أسرع.", "More: the nose stays flat and its inner wheel lifts sooner.");
+                case "balrollr": return L("أكثر = المؤخرة ما تميل والكفر الداخلي يرفع أسرع.", "More: the tail stays flat and its inner wheel lifts sooner.");
+                case "baldifff": return L("الكفرين القدام يدورون سوا. الدركسون يثقل. للدفع الرباعي أو الأمامي.", "The front wheels turn together; heavier steering. For AWD or FWD.");
+                case "baldiffr": return L("الكفرين الخلف يدورون سوا: العزم ما يضيع على الكفر اللي بالهواء.", "The rear wheels turn together: no power lost to the one in the air.");
+                case "baldiffc": return L("القدام والورا يدورون سوا. للدفع الرباعي بس.", "Front and rear turn together. For AWD only.");
+                case "balcatch": return L("كم يرجّعك الدركسون إذا لفيت لجهة الميلان. 0 = اللعبة الأصلية، ضعيفة. 100 = واقعية.", "How well steering to the low side stands the car up. 0 = the game's own, weak. 100 = as a real car.");
+                case "balhelp": return L("شغّال: طبيعي، اللعبة تلف السيارة مع الدركسون إذا طارت أو انقلبت. طافي: ما تتدخل أبد.", "On: as in the game, which turns a car over with the steering when it flies or lies over. Off: it never steps in.");
                 case "garagepage": return L("كل التعديلات، والمجاني، وأي سيارة، وارتفاع السيارة ومكان الكفرات.", "All options, free garage, any vehicle, ride height and wheel position.");
                 case "gauge": return L("شكل العداد ولونه ومكانه، ولوحة الأداء.", "The gauge's style, colour and place, and the performance panel.");
                 case "menu": return L("حجم هالمنيو ومكانه على الشاشة.", "This menu's size and place on the screen.");
@@ -386,12 +453,17 @@ namespace Manual6
             return "";
         }
 
-        static bool IsToggle(string row)
+        static string Tenths(string v)
         {
-            return row == "manual" || row == "quickshift" || row == "slideaid" || row == "kits" || row == "free" || row == "anycar" || row == "height" || row == "wheelpos" || row == "tyresize" || row == "show" || row == "perfshow" || row == "perfpower" || row == "garagear";
+            int n; return int.TryParse(v, out n) ? n / 10 + "." + n % 10 : "0.0";
         }
 
-        static bool IsPage(string row) { return row == "gauge" || row == "menu" || row == "cars" || row == "garagepage"; }
+        static bool IsToggle(string row)
+        {
+            return row == "manual" || row == "quickshift" || row == "slideaid" || row == "kits" || row == "free" || row == "anycar" || row == "height" || row == "wheelpos" || row == "tyresize" || row == "show" || row == "perfshow" || row == "perfpower" || row == "garagear" || row == "baldifff" || row == "baldiffr" || row == "baldiffc" || row == "balhelp" || row == "balkit";
+        }
+
+        static bool IsPage(string row) { return row == "gauge" || row == "menu" || row == "cars" || row == "garagepage" || row == "balance" || row == "balsaves" || row == "balweight" || row == "balsusp" || row == "baltyre" || row == "baldiff"; }
 
         bool IsOn(string row, GaugeSettings set)
         {
@@ -410,6 +482,9 @@ namespace Manual6
             if (IsToggle(row))
             {
                 bool on = IsOn(row, set);
+                if (row.StartsWith("baldiff")) return on ? L("مقفول", "Locked") : L("مفتوح", "Open");
+                if (row == "balkit" && Get("balkitcan") == "0") return L("ما تقبلها", "Not for this car");
+                if (row == "balkit" && Get("balkitbusy") == "1") return on ? L("تتركّب…", "Going on…") : L("تنشال…", "Coming off…");
                 if (row == "kits") return on ? L("مفتوحة", "Unlocked") : L("مقفلة", "Locked");
                 return on ? L("شغّال", "On") : L("طافي", "Off");
             }
@@ -424,15 +499,6 @@ namespace Manual6
                     }
                     string car = Get("car");
                     return car != "" && car != "-" ? L("الأصلي", "Stock") + " · " + car : L("الأصلي", "Stock");
-                case "launch": return Get("launch") == "0" || Get("launch") == "" ? L("طافي", "Off") : Get("launch") + L("٪ من أعلى لفة", "% of top revs");
-                case "tc":
-                    switch (Get("tc"))
-                    {
-                        case "1": return L("خفيف", "Low");
-                        case "2": return L("متوسط", "Medium");
-                        case "3": return L("قوي", "High");
-                        default: return L("طافي", "Off");
-                    }
                 case "style":
                     switch (set.Style)
                     {
@@ -467,6 +533,17 @@ namespace Manual6
                     return L("تحت يمين", "Bottom right");
                 case "units": return set.Units == "mph" ? L("ميل/س", "mph") : L("كم/س", "km/h");
                 case "perfreset": return L("اضغط", "Press");
+                case "balsetup":
+                    if (Get("balsetup") == "2") return Get("balchosen") == "" ? L("ما انحفظت", "Not saved") : Get("balchosen") + L(" (معدّلة)", " (changed)");
+                    return Get("balsetup") == "1" ? Get("balchosen") : L("أصلي", "Stock");
+                case "balnew": return L("اكتب الاسم", "Type a name");
+                case "balupdate": case "balrename": return Get("balchosen") == "" ? "-" : Get("balchosen");
+                case "baldelete": return Get("balchosen") == "" ? "-" : Get("balsure") == "1" ? L("اضغط مرة ثانية للحذف", "Press again to delete") : Get("balchosen");
+                case "balcg": return (Get("balcg").StartsWith("-") || Get("balcg") == "0" ? "" : "+") + Get("balcg") + L(" سم", " cm");
+                case "balfore": return Shift(row, L("قدام", "front"), L("ورا", "rear"));
+                case "balside": return Shift(row, L("يمين", "right"), L("يسار", "left"));
+                case "balcatch": case "ballean": case "balgripf": case "balgripr": case "balspringf": case "balspringr": case "balbumpf": case "balbumpr":
+                case "balrebf": case "balrebr": case "balrollf": case "balrollr": return Get(row) + "%";
                 case "garage":
                     switch (Get("garage"))
                     {
@@ -493,6 +570,13 @@ namespace Manual6
                 case "menuy": return StepText(Steps("menudy"), true);
             }
             return "";
+        }
+
+        // Centimetres to one side or the other of the middle.
+        string Shift(string row, string more, string less)
+        {
+            int v; int.TryParse(Get(row), out v);
+            return v == 0 ? "0" : Math.Abs(v) + L(" سم ", " cm ") + (v > 0 ? more : less);
         }
 
         // A move in steps: an arrow its way and how many, or 0.
@@ -596,24 +680,6 @@ namespace Manual6
                     case "quickshift":
                         g.FillPolygon(b, new[] { new PointF(11.6f, 1.6f), new PointF(4, 11.2f), new PointF(9, 11.2f), new PointF(8, 18.4f), new PointF(16, 8.4f), new PointF(11, 8.4f) });
                         break;
-                    case "tc":
-                        g.DrawEllipse(pen, 4.4f, 1.8f, 11.2f, 11.2f);
-                        g.FillEllipse(b, 8.4f, 5.8f, 3.2f, 3.2f);
-                        g.DrawBezier(pen, 2.5f, 17, 4.5f, 14.6f, 6.5f, 19.2f, 8.6f, 16.6f);
-                        g.DrawBezier(pen, 11.4f, 17, 13.4f, 14.6f, 15.4f, 19.2f, 17.5f, 16.6f);
-                        break;
-                    case "launch":
-                        g.DrawLine(pen, 4.5f, 2.5f, 4.5f, 18);
-                        using (var p = new GraphicsPath())
-                        {
-                            p.AddBezier(4.5f, 3.5f, 8, 1.5f, 11, 6, 16, 3.6f);
-                            p.AddLine(16, 3.6f, 16, 10.6f);
-                            p.AddBezier(16, 10.6f, 11, 13, 8, 8.5f, 4.5f, 10.5f);
-                            p.CloseFigure();
-                            using (var soft = new SolidBrush(A(c.A / 3, c))) g.FillPath(soft, p);
-                            g.DrawPath(pen, p);
-                        }
-                        break;
                     case "slideaid":
                         g.DrawLine(pen, 5.5f, 17.5f, 5.5f, 8.5f);
                         g.DrawArc(pen, 5.5f, 4, 9, 9, 180, 180);
@@ -659,6 +725,91 @@ namespace Manual6
                         g.FillEllipse(b, 4.6f, 14, 3.2f, 3.2f); g.FillEllipse(b, 12.2f, 14, 3.2f, 3.2f);
                         g.FillRectangle(b, 8.6f, 6.6f, 2.8f, 2.8f);
                         if (on) { g.DrawLine(pen, 10, 2.6f, 10, 4.4f); g.DrawLine(pen, 6.4f, 4, 7.6f, 5.2f); g.DrawLine(pen, 13.6f, 4, 12.4f, 5.2f); }
+                        break;
+                    case "balkit":
+                        // A car's marks across a road, sliding.
+                        g.DrawBezier(pen, 2.4f, 17.6f, 3, 9, 8, 5.4f, 14.6f, 2.6f);
+                        g.DrawBezier(pen, 8, 17.6f, 8.6f, 12, 12, 9, 17.8f, 7);
+                        break;
+                    case "balnew": case "balupdate":
+                        // A disk.
+                        using (var p = Round(new RectangleF(3, 3, 14, 14), 2.4f)) g.DrawPath(pen, p);
+                        g.DrawRectangle(pen, 6.6f, 3, 6.4f, 4.4f);
+                        g.FillRectangle(b, 6, 11, 8, 6);
+                        break;
+                    case "balsaves":
+                        // Lines of a list.
+                        for (int i = 0; i < 3; i++) { g.FillEllipse(b, 2.4f, 3.4f + 5.4f * i, 2.8f, 2.8f); g.DrawLine(pen, 8, 4.8f + 5.4f * i, 17.6f, 4.8f + 5.4f * i); }
+                        break;
+                    case "balrename":
+                        // A pencil over a line.
+                        g.DrawLine(pen, 3, 17.4f, 17, 17.4f);
+                        g.DrawLines(pen, new[] { new PointF(4, 14), new PointF(5, 10.4f), new PointF(13, 2.4f), new PointF(15.8f, 5.2f), new PointF(7.8f, 13.2f), new PointF(4, 14) });
+                        break;
+                    case "baldelete":
+                        // A bin.
+                        g.DrawLine(pen, 3, 5, 17, 5);
+                        g.DrawLine(pen, 7.6f, 2.6f, 12.4f, 2.6f);
+                        g.DrawLines(pen, new[] { new PointF(4.8f, 5), new PointF(5.8f, 17.4f), new PointF(14.2f, 17.4f), new PointF(15.2f, 5) });
+                        g.DrawLine(pen, 8.4f, 8.4f, 8.4f, 14); g.DrawLine(pen, 11.6f, 8.4f, 11.6f, 14);
+                        break;
+                    case "balance":
+                    case "balsetup":
+                        // A car seen from behind, up on one side's wheels.
+                        g.DrawLine(pen, 2, 18, 18, 18);
+                        g.TranslateTransform(5.2f, 17);
+                        g.RotateTransform(-32);
+                        using (var p = Round(new RectangleF(0, -8, 12, 5.4f), 1.6f)) g.DrawPath(pen, p);
+                        g.FillRectangle(b, 0.4f, -2.8f, 2.6f, 3.4f);
+                        g.FillRectangle(b, 9, -2.8f, 2.6f, 3.4f);
+                        break;
+                    case "balcg": case "balweight": case "balfore": case "balside":
+                        // The mark of a weight's middle, an arrow up and down beside it.
+                        g.DrawEllipse(pen, 2.4f, 5, 10, 10);
+                        g.FillPie(b, 2.4f, 5, 10, 10, 180, 90);
+                        g.FillPie(b, 2.4f, 5, 10, 10, 0, 90);
+                        g.DrawLine(pen, 16, 4, 16, 16);
+                        g.DrawLines(pen, new[] { new PointF(14, 6), new PointF(16, 4), new PointF(18, 6) });
+                        g.DrawLines(pen, new[] { new PointF(14, 14), new PointF(16, 16), new PointF(18, 14) });
+                        break;
+                    case "balcatch": case "ballean": case "baltyre": case "balgripf": case "balgripr":
+                        // A tyre leaning on the road.
+                        g.DrawLine(pen, 2, 18, 18, 18);
+                        g.TranslateTransform(8, 17);
+                        g.RotateTransform(28);
+                        using (var p = Round(new RectangleF(-2.8f, -13, 5.6f, 13), 2)) g.DrawPath(pen, p);
+                        break;
+                    case "balsusp": case "balbumpf": case "balbumpr": case "balrebf": case "balrebr":
+                        // A damper.
+                        g.DrawLine(pen, 10, 1.8f, 10, 8);
+                        g.DrawLine(pen, 6.6f, 1.8f, 13.4f, 1.8f);
+                        g.DrawRectangle(pen, 6.8f, 8, 6.4f, 7.4f);
+                        g.DrawLine(pen, 10, 15.4f, 10, 18.2f);
+                        break;
+                    case "balspringf": case "balspringr":
+                        // A spring.
+                        g.DrawLines(pen, new[] { new PointF(5, 2), new PointF(15, 2), new PointF(5, 6), new PointF(15, 8.6f), new PointF(5, 11.4f), new PointF(15, 14), new PointF(5, 18), new PointF(15, 18) });
+                        break;
+                    case "baldiff": case "baldifff": case "baldiffr": case "baldiffc":
+                        // An axle with its differential in the middle, filled when locked.
+                        g.FillRectangle(b, 1.6f, 4, 3, 12);
+                        g.FillRectangle(b, 15.4f, 4, 3, 12);
+                        g.DrawLine(pen, 4.6f, 10, 6.4f, 10);
+                        g.DrawLine(pen, 13.6f, 10, 15.4f, 10);
+                        g.DrawEllipse(pen, 6.4f, 6.4f, 7.2f, 7.2f);
+                        if (on) g.FillEllipse(b, 7.8f, 7.8f, 4.4f, 4.4f);
+                        break;
+                    case "balhelp":
+                        // An arrow round the car's end.
+                        g.DrawArc(pen, 2.4f, 2.4f, 15.2f, 15.2f, 200, 250);
+                        g.DrawLines(pen, new[] { new PointF(1.4f, 4.2f), new PointF(2.9f, 8.0f), new PointF(6.8f, 6.8f) });
+                        g.FillRectangle(b, 6.6f, 8, 6.8f, 4);
+                        break;
+                    case "balrollf": case "balrollr":
+                        // A bar between two wheels.
+                        g.FillRectangle(b, 2, 4, 3, 12);
+                        g.FillRectangle(b, 15, 4, 3, 12);
+                        g.DrawLines(pen, new[] { new PointF(5, 13), new PointF(7.5f, 7.5f), new PointF(12.5f, 7.5f), new PointF(15, 13) });
                         break;
                     case "height":
                         // A car's side over the road, an arrow up and down beside it.
@@ -853,6 +1004,71 @@ namespace Manual6
             }
         }
 
+        // ---- A name typed -------------------------------------------------------------------------------------
+        const float NAME = 296;
+
+        string NameHint()
+        {
+            switch (Get("namesaid"))
+            {
+                case "empty": return L("اكتب اسم أول.", "Type a name first.");
+                case "taken": return L("هالاسم موجود عندك لهالسيارة. اكتب غيره.", "This car already has one with that name. Type another.");
+                case "full": return L("وصلت 30 وزنية لهالسيارة. احذف وحدة وجرّب.", "This car has 30 already. Delete one and try again.");
+                case "nocar": return L("السيارة تغيّرت. ارجع واركب السيارة وجرّب مرة ثانية.", "The car changed. Go back, get in the car and try again.");
+            }
+            return Get("nameagain") == "1" ? L("عدّل الاسم واحفظ.", "Change the name and save.") : L("الاسم الجاهز يختفي أول ما تكتب. تنحفظ لهالسيارة بس، ومعها نوع الدفع.", "The name offered goes as you type. Saved for this car only, with its drive layout.");
+        }
+
+        // The name in its box, and the letters under it: "letters=" has the rows ('|' between), left to right.
+        void DrawName(Graphics g, float y, Color accent, Color accent2, Color soft)
+        {
+            string name = Get("name") + (Get("namespace") == "1" ? " " : "");
+            bool fresh = Get("namefresh") == "1", rtl = false;
+            foreach (char c in name) if (c >= '\u0590' && c <= '\u08ff') { rtl = true; break; }
+            var box = new RectangleF(PAD, y + 4, W - 2 * PAD, 46);
+            using (var p = Round(box, 12))
+            {
+                using (var b = new SolidBrush(Color.FromArgb(60, 0, 0, 0))) g.FillPath(b, p);
+                using (var pen = new Pen(A(190, accent), 1.5f)) g.DrawPath(pen, p);
+            }
+            using (var f = Fnt(19, true))
+            using (var sf = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            {
+                sf.FormatFlags |= StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces;
+                if (rtl) sf.FormatFlags |= StringFormatFlags.DirectionRightToLeft;
+                float w = name == "" ? 0 : g.MeasureString(name, f, 2000, sf).Width, mid = box.X + box.Width / 2;
+                // A name offered stands marked, as text about to be written over.
+                if (fresh && w > 0) using (var b = new SolidBrush(A(90, accent))) g.FillRectangle(b, mid - w / 2 - 4, box.Y + 9, w + 8, box.Height - 18);
+                using (var b = new SolidBrush(Color.White)) g.DrawString(name, f, b, box, sf);
+                if (!fresh && Environment.TickCount / 500 % 2 == 0)
+                    using (var b = new SolidBrush(soft)) g.FillRectangle(b, rtl ? mid - w / 2 - 4 : mid + w / 2 + 2, box.Y + 11, 2, box.Height - 22);
+            }
+            int cx, cy;
+            int.TryParse(Get("letterx"), out cx);
+            int.TryParse(Get("lettery"), out cy);
+            string[] rows = Get("letters").Split('|');
+            float unit = (W - 2 * PAD) / 11f, top = y + 60;
+            for (int r = 0; r < rows.Length; r++)
+            {
+                string[] keys = rows[r].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                bool last = r == rows.Length - 1;
+                float wide = last ? 11f * unit / keys.Length : unit, left = last ? PAD : PAD + (11 - keys.Length) * unit / 2;
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    bool on = r == cy && i == cx;
+                    var key = new RectangleF(left + i * wide + 2, top + r * 39 + 2, wide - 4, 35);
+                    string word = keys[i];
+                    if (last) word = word == "other" ? (Get("latin") == "1" ? "عربي" : "ABC") : word == "space" ? L("مسافة", "Space") : word == "erase" ? L("مسح", "Erase") : L("حفظ", "Save");
+                    using (var p = Round(key, 8))
+                    {
+                        if (on) using (var b = new LinearGradientBrush(key, accent, accent2, 45f)) g.FillPath(b, p);
+                        else using (var b = new SolidBrush(Color.FromArgb(last ? 40 : 22, 255, 255, 255))) g.FillPath(b, p);
+                    }
+                    using (var f = Fnt(last ? 13.5f : 16, on || last)) Say(g, word, f, on ? (Bright(accent) ? Ink : Color.White) : A(220, Color.White), key, StringAlignment.Center);
+                }
+            }
+        }
+
         Bitmap Draw(GaugeSettings set, float dt)
         {
             rowRects.Clear();
@@ -863,6 +1079,8 @@ namespace Manual6
             float h = HEAD + HINT + FOOT + PAD;
             string lastSec = null;
             foreach (var r in rows) { string s = Section(r); if (s != lastSec) { h += SECTION; lastSec = s; } h += ROW; }
+            bool naming = page == "balname";
+            if (naming) h += NAME;
             // Its size and place: the menu's settings page (left by default, in the middle of the height); never
             // taller than the screen.
             float k = dpi * MenuSize() / 100f;
@@ -940,7 +1158,8 @@ namespace Manual6
                 float nameX = Ar ? PAD + 100 : logo.Right + 12, nameW = W - 2 * PAD - 6 - 44 - 12 - 100;
                 var name = new RectangleF(nameX, 19, nameW, 28);
                 using (var f = Fnt(21, true)) Say(g, "CarsVIMod", f, Color.White, name, Ar ? StringAlignment.Far : StringAlignment.Near);
-                string crumb = page == "cars" ? L("المنيو  ‹  سياراتي المركّبة", "Menu  ›  My installed cars") : page == "garage" ? L("المنيو  ‹  خيارات الكراج", "Menu  ›  Garage options") : page == "gauge" ? L("المنيو  ‹  العداد ولوحة الأداء", "Menu  ›  Gauge and performance") : page == "menu" ? L("المنيو  ‹  إعدادات المنيو", "Menu  ›  Menu settings") : L("المنيو الرئيسي", "Main menu");
+                string crumb = page == "cars" ? L("المنيو  ‹  سياراتي المركّبة", "Menu  ›  My installed cars") : page == "garage" ? L("المنيو  ‹  خيارات الكراج", "Menu  ›  Garage options") : page == "gauge" ? L("المنيو  ‹  العداد ولوحة الأداء", "Menu  ›  Gauge and performance") : page == "menu" ? L("المنيو  ‹  إعدادات المنيو", "Menu  ›  Menu settings") : page == "balance" ? L("المنيو  ‹  الوزنية", "Menu  ›  Balance")
+                    : page.StartsWith("bal") ? L("الوزنية  ‹  ", "Balance  ›  ") + Label(page) : L("المنيو الرئيسي", "Main menu");
                 crumb += "  ·  By Lqpv";
                 using (var f = Fnt(12, false)) Say(g, crumb, f, A(150, Color.White), new RectangleF(nameX, 45, nameW, 18), Ar ? StringAlignment.Far : StringAlignment.Near);
                 // The gearbox now, as a small tag.
@@ -1040,19 +1259,7 @@ namespace Manual6
                             using (var pen = new Pen(Color.FromArgb(120, 255, 255, 255), 1)) g.DrawEllipse(pen, sx, sy, 16, 16);
                             val = Ar ? new RectangleF(val.X + 24, val.Y, val.Width - 24, val.Height) : new RectangleF(val.X, val.Y, val.Width - 24, val.Height);
                         }
-                        else if (r == "tc")
-                        {
-                            // Its level as three bars.
-                            int level; int.TryParse(Get("tc"), out level);
-                            for (int n = 0; n < 3; n++)
-                            {
-                                float bh = 7 + n * 4, bx = Ar ? val.X + (2 - n) * 7 : val.Right - 19 + n * 7;
-                                using (var p = Round(new RectangleF(bx, row.Y + row.Height / 2 + 8 - bh, 5, bh), 1.5f))
-                                using (var b = new SolidBrush(n < level ? (on ? Color.White : soft) : Color.FromArgb(46, 255, 255, 255))) g.FillPath(b, p);
-                            }
-                            val = Ar ? new RectangleF(val.X + 28, val.Y, val.Width - 28, val.Height) : new RectangleF(val.X, val.Y, val.Width - 28, val.Height);
-                        }
-                        bool pressed = r == "perfreset" || r == "garage" || CarRow(r) >= 0;
+                        bool pressed = r == "perfreset" || r == "garage" || r == "balnew" || r == "balupdate" || r == "balrename" || r == "baldelete" || CarRow(r) >= 0;
                         string shown = on && !pressed ? "‹  " + v + "  ›" : v;
                         // A long value is written smaller rather than cut.
                         float size = 14.5f;
@@ -1064,8 +1271,10 @@ namespace Manual6
                     yy += ROW;
                 }
 
+                if (naming) { DrawName(g, yy, accent, accent2, soft); yy += NAME; }
+
                 // What the selected row does.
-                string hint = sel >= 0 && sel < rows.Length ? Hint(rows[sel]) : "";
+                string hint = naming ? NameHint() : sel >= 0 && sel < rows.Length ? Hint(rows[sel]) : "";
                 var hintBox = new RectangleF(PAD, yy + 8, W - 2 * PAD, HINT - 10);
                 using (var p = Round(hintBox, 10))
                 using (var b = new SolidBrush(Color.FromArgb(18, 255, 255, 255))) g.FillPath(b, p);
@@ -1083,6 +1292,12 @@ namespace Manual6
 
                 // Footer: the keys, then the pad's.
                 string openKey = MenuOpener.KeyName(Get("openkey")), openPad = MenuOpener.PadName(Get("openpad"));
+                if (naming)
+                {
+                    KeyLine(g, yy + 8, new[] { "A - Z", "Enter", "Esc" }, new[] { L("اكتب من الكيبورد", "type"), L("حفظ", "save"), L("إلغاء", "cancel") });
+                    KeyLine(g, yy + 34, new[] { "▲ ▼ ◄ ►", Ar ? "✕" : "A  ✕", Ar ? "○" : "B  ○" }, new[] { L("اختر الحرف", "pick a letter"), L("اكتبه", "write it"), L("إلغاء", "cancel") });
+                    return bmp;
+                }
                 if (openKey == "") KeyLine(g, yy + 8, new[] { "▲ ▼", "◄ ►", "Enter", "Esc" },
                     new[] { L("اختيار", "pick"), L("تغيير", "change"), L("دخول", "open"), L("رجوع", "back") });
                 else KeyLine(g, yy + 8, new[] { openKey, "▲ ▼", "◄ ►", "Enter", "Esc" },

@@ -44,8 +44,7 @@
 //! `VICTORY_MANUAL_HUD=<file>`: a line for the gear display (`CarsVIMod-Gauge.exe`)
 //! is kept in that file, rewritten when it changes (at most ten times a second):
 //! `<driving 0/1> <manual 0/1> <gear: R, N or 1..> <revs share> <rpm> <refused 0/1> <clutch 0/1>
-//! <drive layout> <layout switched 0/1> <km/h, -1 unknown> <top rpm> <throttle 0..1> <traction control:
-//! 0 off, 1 on, 2 holding back> <launch control: 0 off, 1 ready, 2 holding>`.
+//! <drive layout> <layout switched 0/1> <km/h, -1 unknown> <top rpm> <throttle 0..1>`.
 
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 use std::sync::{LazyLock, Mutex, PoisonError};
@@ -54,14 +53,14 @@ use std::time::{Duration, Instant};
 mod hook;
 pub(crate) mod drive;
 pub(crate) mod perf;
-pub(crate) mod tc;
-pub(crate) mod launch;
+mod wheels;
 pub(crate) mod keys;
 pub(crate) mod shop;
 pub(crate) mod kits;
 pub(crate) mod free;
 pub(crate) mod susp;
 mod tyres;
+pub(crate) mod balance;
 pub(crate) mod camber;
 pub(crate) mod livery;
 pub(crate) mod stickers;
@@ -280,26 +279,9 @@ pub(crate) fn base() -> u64 {
     BASE.load(Relaxed) as u64
 }
 
-/// The clutch in: the driver's (manual), or launch control's while it holds the revs.
+/// The clutch in: the driver's (manual).
 fn clutch_in() -> bool {
-    CLUTCH.load(Relaxed) || launch::HOLDING.load(Relaxed)
-}
-
-/// The triggers the game gets as launch control has them (the pad hooks, before traction control).
-pub fn launch_triggers(lt: f32, rt: f32) -> (f32, f32) {
-    let car = launch::Car {
-        driving: in_car() && !paused(),
-        speed: f32::from_bits(SHOWN_SPEED.load(Relaxed)),
-        gear: SHOWN_GEAR.load(Relaxed),
-        rpm: SHOWN_RPM.load(Relaxed) as f32,
-        top_rpm: SHOWN_TOP.load(Relaxed) as f32,
-    };
-    launch::step(lt, rt, car, ms())
-}
-
-/// The share of RT traction control lets through now (the pad hooks).
-pub fn throttle_share() -> f32 {
-    tc::scale(ms())
+    CLUTCH.load(Relaxed)
 }
 
 fn ms() -> u64 {
@@ -882,11 +864,13 @@ unsafe extern "C" fn update_entered(regs: *mut Regs, rsi: u64) {
     } else {
         0.0
     };
+    if from_drive {
+        // (it knows the player's car by the game's own word, not by the pad)
+        balance::step(rsi);
+    }
     if player && from_drive {
         // SAFETY: that caller keeps its drivetrain in rsi (0x145198890; 0x1451998f0 gives it back before its jump).
         unsafe { drive::update(rsi) };
-        // Traction control: the driven wheels' slip sets how much of RT the pad passes.
-        tc::update(rsi, now);
         #[cfg(feature = "garage-test")]
         garage::probe(ms());
         #[cfg(feature = "shop-diag")]
@@ -964,7 +948,7 @@ unsafe extern "C" fn update_entered(regs: *mut Regs, rsi: u64) {
         // the game's own drivetrain, engine and wheels as one: an engine strong enough for the gear keeps them
         // spinning and revs up with them, a weaker one is pulled down by the tyres. Nothing holds its revs up.
         // (The user, 2026-12-12: natural, each car by its engine, even where the torque falls.)
-        let speeds = tc::driven_speeds(rsi);
+        let speeds = wheels::driven_speeds(rsi);
         let back_slide = speeds.is_some_and(|(_, road)| road < -BACK_SLIDE);
         let count = f32::from_bits(SLIP_REVS.load(Relaxed));
         let start_hard = forward && against && back_slide;
@@ -987,7 +971,7 @@ unsafe extern "C" fn update_entered(regs: *mut Regs, rsi: u64) {
     #[cfg(feature = "shop-diag")]
     if from_drive && player && PLAYER.load(Relaxed) == gb {
         // Flags: 1 our clutch slips, 2 it may, 4 the wheels turn against the gear, 8 turned round, 0x10 manual,
-        // 0x20 the clutch is in, 0x40 traction control holds back, 0x80 the handbrake is on, 0x100 the clutch
+        // 0x20 the clutch is in, 0x80 the handbrake is on, 0x100 the clutch
         // slips in earnest (sliding backwards).
         let flags = u32::from(SLIP_GB.load(Relaxed) == gb)
             | u32::from(MAY_SLIP_GB.load(Relaxed) == gb) << 1
@@ -995,7 +979,6 @@ unsafe extern "C" fn update_entered(regs: *mut Regs, rsi: u64) {
             | u32::from(turned) << 3
             | u32::from(MANUAL.load(Relaxed)) << 4
             | u32::from(clutch_in()) << 5
-            | u32::from(tc::ACTIVE.load(Relaxed)) << 6
             | u32::from(handbrake) << 7
             | u32::from(SLIP_HARD.load(Relaxed)) << 8;
         torque_diag::gearbox(&b, own_state, throttle, drive, revs_now, idle, redline, triggers, flags);
@@ -1167,7 +1150,7 @@ unsafe extern "C" fn update_returned(_rax: u64, slot: *mut u64) {
                 }
             }
         }
-        // The clutch: the driver's (manual), or launch control's while it holds the revs.
+        // The clutch: the driver's (manual).
         if clutch_in() && PLAYER.load(Relaxed) == gb {
             // Let out again, the clutch slips from the engine's revs then.
             SLIP_REVS.store(0, Relaxed);
@@ -1178,15 +1161,6 @@ unsafe extern "C" fn update_returned(_rax: u64, slot: *mut u64) {
                     *saved = Some((gb, own));
                 }
                 wr(gb, DRIVE_STATE, DRIVE_NONE);
-            }
-            // Launch control: the engine's revs capped at its mark (rad/s at +0x34).
-            let engine = ENGINE.load(Relaxed);
-            if launch::HOLDING.load(Relaxed) && engine != 0 {
-                let cap = launch::mark(SHOWN_TOP.load(Relaxed) as f32) / 9.549_297;
-                let revs: f32 = rd(engine, ENGINE_REVS);
-                if cap > 0.0 && revs.is_finite() && revs > cap {
-                    wr(engine, ENGINE_REVS, cap);
-                }
             }
         }
     }
@@ -1238,7 +1212,7 @@ fn hud_line() -> String {
     };
     let refused = ms().saturating_sub(REFUSED_AT.load(Relaxed)) < 600 && REFUSED_AT.load(Relaxed) != 0;
     format!(
-        "{} {} {} {:.3} {} {} {} {} {} {:.0} {} {:.2} {} {}",
+        "{} {} {} {:.3} {} {} {} {} {} {:.0} {} {:.2}",
         // Paused, or in a garage's tuning menu: hidden (the display fades it out as on foot).
         u8::from(in_car() && !paused() && !shop::menu_up()),
         u8::from(MANUAL.load(Relaxed)),
@@ -1252,9 +1226,6 @@ fn hud_line() -> String {
         f32::from_bits(SHOWN_SPEED.load(Relaxed)),
         SHOWN_TOP.load(Relaxed),
         f32::from_bits(SHOWN_THROTTLE.load(Relaxed)),
-        tc::lamp(ms()),
-        // Launch control: 0 off, 1 ready, 2 holding the revs.
-        if launch::HOLDING.load(Relaxed) { 2 } else { u8::from(launch::PERCENT.load(Relaxed) > 0) }
     )
 }
 
@@ -1498,7 +1469,7 @@ pub fn set_slide_aid(on: bool) {
 }
 
 fn rt_throttle() -> bool {
-    *RT_THROTTLE && SLIDE_AID.load(Relaxed)
+    *RT_THROTTLE && balance::slide().unwrap_or_else(|| SLIDE_AID.load(Relaxed))
 }
 /// `VICTORY_RT_LOG=1`: the player's controls in the log, five times a second.
 static RT_LOG: LazyLock<bool> = LazyLock::new(|| true);

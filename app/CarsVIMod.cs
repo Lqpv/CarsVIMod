@@ -47,17 +47,21 @@ namespace ManualVI
     static class Strings
     {
         // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.7.1", UpdatesDate = "2026-12-29";
+        public const string UpdatesVersion = "1.8.0", UpdatesDate = "2026-12-30";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "تنبيهات الحماية", "التركيب والعداد صاروا بدون PowerShell، وملف المود صار مكتوب فيه اسم المطور ورقم الإصدار." },
-                new[] { "عداد أخف", "العداد والمنيو صار لهم برنامج صغير يفتح أسرع وياخذ رام أقل، ويقفل مع اللعبة." },
-                new[] { "فحص الملفات", "روابط فحص الفيروسات وطريقة التأكد من ملفك في صفحة المود على GitHub." } } },
+                new[] { "الوزنية", "قسم جديد في المنيو: الوزن والكفرات والدفرنش والمساعدات والنوابض، توزن سيارتك على سواقتك." },
+                new[] { "احفظها باسم", "كل سيارة لها وزنياتها بأسماء من عندك، ونوع الدفع ينحفظ معها." },
+                new[] { "وزنية الدرفت من المنيو", "تشغّلها وتطفّيها وأنت في سيارتك، وكفراتك تبقى مثل ما هي." },
+                new[] { "أنظمة اللعبة", "مساعد التفحيط للخلف ومساعدة القلب ومسكة الدركسون، تحت بعض في صفحة الوزنية." },
+                new[] { "انشال من المنيو", "لانش كنترول والتحكم بالجر (TC)." } } },
             { "en", new[] {
-                new[] { "Protection warnings", "Installing and the gauge no longer use PowerShell, and the mod's file now carries its maker's name and version." },
-                new[] { "Lighter gauge", "The gauge and the menu are a small program that opens faster, takes less memory and closes with the game." },
-                new[] { "File scans", "The virus scan links and how to check your own file are on the mod's GitHub page." } } },
+                new[] { "Balance", "New in the menu: weight, tyres, differentials, springs and dampers, set to the way you drive." },
+                new[] { "Save with a name", "Each car has its own balances, named by you, with the drive layout in them." },
+                new[] { "Drift Setup from the menu", "On and off while you sit in the car, and your tyres stay as they are." },
+                new[] { "Game systems", "Reverse slide assist, the game's roll help and the steering catch, together on the Balance page." },
+                new[] { "Gone from the menu", "Launch control and traction control (TC)." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -67,9 +71,8 @@ namespace ManualVI
                 new[] { "عداد القير", "القير والسرعة الحقيقية والـ rpm والبنزين ونوع الدفع وأنت سايق." },
                 new[] { "تخصيص العداد", "5 أشكال و6 ألوان، وتغيّر حجمه ووضوحه ومكانه ووحدة السرعة." },
                 new[] { "منيو داخل اللعبة", "تختار زر فتحه من اليد أو الكيبورد: كل إعدادات المود، عربي أو إنجليزي." },
-                new[] { "التحكم بالجر (TC)", "يخفف البنزين إذا زحلقت العجلات: خفيف، متوسط، قوي." },
-                new[] { "لانش كنترول", "LT و RT وأنت واقف يثبّت اللفات، وفك LT تنطلق." },
                 new[] { "تبديل نوع الدفع", "رباعي أو خلفي أو أمامي للسيارة اللي أنت فيها." },
+                new[] { "الوزنية", "توزن كل سيارة على سواقتك وتحفظها باسم: وزن، كفرات، دفرنش، مساعدات." },
                 new[] { "لوحة الأداء", "وقت 0-100 وأعلى سرعة وقوة G جنب العداد." },
                 new[] { "الحصان والعزم", "حصان المكينة وعزمها الحين وأعلى قيمة جنب العداد." },
                 new[] { "قائمة الكراج بأي مكان", "تفتح قائمة تعديل السيارة وأنت في أي مكان، بدون ما تروح الكراج." },
@@ -84,9 +87,8 @@ namespace ManualVI
                 new[] { "Gear gauge", "Gear, real speed, rpm, throttle and drive layout while you drive." },
                 new[] { "Gauge styles", "5 styles and 6 colours; size, opacity, place and speed unit." },
                 new[] { "In-game menu", "You pick the buttons or key that open it: every setting, in Arabic or English." },
-                new[] { "Traction control", "Eases the throttle when the driven wheels spin: low, medium, high." },
-                new[] { "Launch control", "LT and RT standing hold the revs; let LT go to launch." },
                 new[] { "Drive layout", "All-wheel, rear-wheel or front-wheel drive for the car you drive." },
+                new[] { "Balance", "Set each car up for your driving and save it by name: weight, tyres, diffs, dampers." },
                 new[] { "Performance panel", "0-100 time, top speed and G force by the gauge." },
                 new[] { "Power and torque", "The engine's horsepower and torque now, and their peaks, by the gauge." },
                 new[] { "Garage menu anywhere", "Opens the game's tuning menu wherever you are, no drive to the garage." },
@@ -248,7 +250,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.7.1";
+        public const string AppVersion = "1.8.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -1434,10 +1436,29 @@ namespace ManualVI
         // What the mod does, and under it the buttons, on one page.
         // The mod's menu as it shows in the game, answering the mouse: a row under the pointer is the chosen one, a
         // click does what the row does in the game (on a copy of the settings: nothing in the game changes).
-        static readonly string[] MenuRows = { "cars", "drive", "manual", "quickshift", "tc", "launch", "slideaid", "garage", "garagepage", "gauge", "menu", "menulang" };
-        static readonly string[] MenuGarage = { "kits", "free", "anycar", "height", "wheelpos", "tyresize" };
+        static readonly string[] MenuRows = { "cars", "drive", "manual", "quickshift", "balance", "garage", "garagepage", "gauge", "menu", "menulang" };
+        static readonly string[] MenuGarage = { "kits", "free", "anycar", "height", "wheelpos", "tyresize", "garagear" };
         static readonly string[] MenuGauge = { "show", "style", "theme", "size", "opacity", "units", "perfshow", "perfpower", "perfreset", "place", "gaugex", "gaugey" };
-        static readonly string[] MenuOwn = { "menusize", "menuplace", "menux", "menuy", "garagear" };
+        static readonly string[] MenuOwn = { "menusize", "menuplace", "menux", "menuy" };
+        static readonly string[] MenuBalance = { "balsetup", "balnew", "balsaves", "balkit", "balweight", "baltyre", "baldiff", "balsusp", "slideaid", "balhelp", "balcatch" };
+        static readonly string[] MenuBalSaves = { "balupdate", "balrename", "baldelete" };
+        static readonly string[] MenuBalWeight = { "balcg", "balfore", "balside" };
+        static readonly string[] MenuBalSusp = { "balspringf", "balspringr", "balbumpf", "balbumpr", "balrebf", "balrebr", "balrollf", "balrollr" };
+        static readonly string[] MenuBalTyre = { "balgripf", "balgripr", "ballean" };
+        static readonly string[] MenuBalDiff = { "baldifff", "baldiffr", "baldiffc" };
+        // The balance's figures: as the game has them, the least, the most, a step (balance.rs). What a balance keeps: these, the drive layout,
+        // the drift setup and the backward slide's helpers.
+        static readonly Dictionary<string, int[]> BalFigures = new Dictionary<string, int[]>
+        {
+            { "balcg", new[] { 0, -40, 100, 5 } }, { "balfore", new[] { 0, -60, 60, 5 } }, { "balside", new[] { 0, -40, 40, 5 } }, { "ballean", new[] { 0, 0, 100, 10 } },
+            { "balgripf", new[] { 100, 50, 200, 5 } }, { "balgripr", new[] { 100, 50, 200, 5 } }, { "balspringf", new[] { 100, 40, 250, 10 } }, { "balspringr", new[] { 100, 40, 250, 10 } },
+            { "balbumpf", new[] { 100, 20, 400, 10 } }, { "balbumpr", new[] { 100, 20, 400, 10 } }, { "balrebf", new[] { 100, 20, 400, 10 } }, { "balrebr", new[] { 100, 20, 400, 10 } },
+            { "balrollf", new[] { 100, 0, 400, 10 } }, { "balrollr", new[] { 100, 0, 400, 10 } }, { "baldifff", new[] { 0, 0, 1, 1 } }, { "baldiffr", new[] { 0, 0, 1, 1 } },
+            { "baldiffc", new[] { 0, 0, 1, 1 } }, { "balhelp", new[] { 1, 0, 1, 1 } }, { "balcatch", new[] { 0, 0, 100, 10 } },
+        };
+        static readonly string[] BalOthers = { "drive", "balkit", "slide" };
+        // The preview's own balances: the one saved here (none at first) and the changes not saved.
+        Dictionary<string, string> balSaved, balDraft;
         static readonly string[] MenuCars = { "car0", "car1", "car2" };
         int menuSel;
         bool menuOwnTheme;
@@ -1447,15 +1468,97 @@ namespace ManualVI
         readonly List<RectangleF> menuRects = new List<RectangleF>();
         Bitmap menuShot; string menuKey = "";
 
-        string[] MenuNow() { return menuPage == "cars" ? MenuCars : menuPage == "garage" ? MenuGarage : menuPage == "gauge" ? MenuGauge : menuPage == "menu" ? MenuOwn : MenuRows; }
+        string[] MenuNow() { return menuPage == "cars" ? MenuCars : menuPage == "garage" ? MenuGarage : menuPage == "gauge" ? MenuGauge : menuPage == "menu" ? MenuOwn
+            : menuPage == "balance" ? MenuBalance : menuPage == "balsaves" ? MenuBalSaves : menuPage == "balweight" ? MenuBalWeight : menuPage == "balsusp" ? MenuBalSusp
+            : menuPage == "baltyre" ? MenuBalTyre : menuPage == "baldiff" ? MenuBalDiff : MenuRows; }
+
+        static Dictionary<string, string> BalStock()
+        {
+            var d = new Dictionary<string, string> { { "drive", "0" }, { "balkit", "0" }, { "slide", "1" } };
+            foreach (var f in BalFigures) d[f.Key] = f.Value[0].ToString();
+            return d;
+        }
+
+        Dictionary<string, string> BalNow()
+        {
+            var d = new Dictionary<string, string>();
+            foreach (string k in BalFigures.Keys.Concat(BalOthers)) d[k] = menuState[k];
+            return d;
+        }
+
+        static bool SameBal(Dictionary<string, string> a, Dictionary<string, string> b) { return a != null && b != null && a.All(k => b[k.Key] == k.Value); }
+
+        // Which balance is in use, for the drawing: 0 the car's own, 1 the saved one, 2 changes not saved.
+        void BalMark()
+        {
+            var now = BalNow();
+            bool stock = SameBal(now, BalStock()), saved = SameBal(now, balSaved);
+            menuState["balsetup"] = stock ? "0" : saved ? "1" : "2";
+            menuState["balchosen"] = balSaved == null || stock && !saved ? "" : LV("وزنيتي", "My balance");
+        }
+
+        void BalPut(Dictionary<string, string> b)
+        {
+            foreach (var kv in b) menuState[kv.Key] = kv.Value;
+            BalMark();
+        }
+
+        // After a change, as in the game: what is not saved is kept apart.
+        void BalChanged()
+        {
+            BalMark();
+            balDraft = menuState["balsetup"] == "2" ? BalNow() : null;
+        }
+
+        // A click on one of the balance's rows. Whether it was one.
+        bool BalClick(string row)
+        {
+            int[] f;
+            if (row == "balance" || row == "balsaves" || row == "balweight" || row == "balsusp" || row == "baltyre" || row == "baldiff") { menuPage = row; menuSel = 0; return true; }
+            if (row != "baldelete") menuState["balsure"] = "0";
+            if (BalFigures.TryGetValue(row, out f))
+            {
+                int next = int.Parse(menuState[row]) + f[3];
+                menuState[row] = (next > f[2] ? f[1] : next).ToString();
+                BalChanged();
+                return true;
+            }
+            switch (row)
+            {
+                case "balkit": menuState["balkit"] = menuState["balkit"] == "1" ? "0" : "1"; BalChanged(); return true;
+                case "balnew": case "balupdate":
+                    if (row == "balupdate" && (balSaved == null || menuState["balsetup"] != "2")) return true;
+                    balSaved = BalNow(); balDraft = null; BalMark();
+                    return true;
+                case "balrename": return true;
+                case "baldelete":
+                    if (menuState["balchosen"] == "") return true;
+                    if (menuState["balsure"] != "1") { menuState["balsure"] = "1"; return true; }
+                    menuState["balsure"] = "0"; balSaved = balDraft = null; BalPut(BalStock());
+                    return true;
+                case "balsetup":
+                {
+                    var all = new[] { BalStock(), balSaved, balDraft }.Where(b => b != null).ToList();
+                    BalPut(all[(Math.Max(0, all.FindIndex(b => SameBal(b, BalNow()))) + 1) % all.Count]);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // The page a page was opened from.
+        string MenuBack() { return menuPage.StartsWith("bal") && menuPage != "balance" ? "balance" : "main"; }
 
         Bitmap MenuPicture()
         {
             if (menuState == null)
             {
                 menuState = new Dictionary<string, string>();
-                foreach (string kv in "drive=0,car=AWD,manual=1,quickshift=1,tc=0,launch=0,slide=1,kits=1,free=1,anycar=1,height=1,wheelpos=1,tyresize=1,place=br,menuplace=right,menusize=100,menudx=0,menudy=0,garage=1,garagear=1,carscount=3,carsready=1".Split(','))
+                foreach (string kv in "drive=0,car=AWD,manual=1,quickshift=1,slide=1,kits=1,free=1,anycar=1,height=1,wheelpos=1,tyresize=1,place=br,menuplace=right,menusize=100,menudx=0,menudy=0,garage=1,garagear=1,carscount=3,carsready=1".Split(','))
                     menuState[kv.Split('=')[0]] = kv.Split('=')[1];
+                foreach (string kv in "balkitcan=1,balkitbusy=0,balcar=1,balnow=0,balbest=0,balg=0,balsure=0".Split(','))
+                    menuState[kv.Split('=')[0]] = kv.Split('=')[1];
+                BalPut(BalStock());
             }
             if (menuLang == null) menuLang = lang;
             // the colour chosen on the gauge's page, until one is tried here
@@ -1487,15 +1590,14 @@ namespace ManualVI
             menuSel = i;
             Func<string, string> get = k => menuState.ContainsKey(k) ? menuState[k] : "";
             if (menuPage == "cars") { menuPage = "main"; menuSel = 0; return; }
+            if (BalClick(row)) return;
             switch (row)
             {
                 case "cars": menuPage = "cars"; menuSel = 0; break;
                 case "garagepage": menuPage = "garage"; menuSel = 0; break;
                 case "gauge": menuPage = "gauge"; menuSel = 0; break;
                 case "menu": menuPage = "menu"; menuSel = 0; break;
-                case "drive": menuState["drive"] = Next(new[] { "0", "1", "2", "3" }, get("drive")); break;
-                case "tc": menuState["tc"] = Next(new[] { "0", "1", "2", "3" }, get("tc")); break;
-                case "launch": menuState["launch"] = Next(new[] { "0", "40", "50", "60", "70" }, get("launch")); break;
+                case "drive": menuState["drive"] = Next(new[] { "0", "1", "2", "3" }, get("drive")); BalChanged(); break;
                 case "menulang": menuLang = menuLang == "ar" ? "en" : "ar"; break;
                 case "style": menuSet.Style = Next(Manual6.GaugeSettings.Styles, menuSet.Style); break;
                 case "theme": menuOwnTheme = true; menuSet.Theme = Next(Manual6.GaugeSettings.Themes, menuSet.Theme); break;
@@ -1508,6 +1610,7 @@ namespace ManualVI
                 {
                     string k = row == "slideaid" ? "slide" : row;
                     menuState[k] = get(k) == "1" ? "0" : "1";
+                    if (row == "slideaid") BalChanged();
                     break;
                 }
             }
@@ -1589,8 +1692,8 @@ namespace ManualVI
                 var br = M(298, 80, 150, 34);
                 Fill(g, br, 12, Hov("menuback") ? Theme.PanelHot : Theme.Field);
                 Border(g, br, 12, Theme.FieldLine);
-                Txt(g, LV("رجوع للمنيو الرئيسي", "Back to the main menu"), F(12.5f, true), Color.White, br, 1);
-                AddHot("menuback", br, () => { menuPage = "main"; menuSel = 0; });
+                Txt(g, MenuBack() == "main" ? LV("رجوع للمنيو الرئيسي", "Back to the main menu") : LV("رجوع للوزنية", "Back to Balance"), F(12.5f, true), Color.White, br, 1);
+                AddHot("menuback", br, () => { string from = menuPage; menuPage = MenuBack(); menuSel = Math.Max(0, Array.IndexOf(MenuNow(), from == "garage" ? "garagepage" : from)); });
             }
 
             var pic = MenuPicture();

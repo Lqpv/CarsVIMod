@@ -38,17 +38,17 @@
 
 ### تنبيه الحماية أو "فيروس"
 
-**فحص ملفات الإصدار 1.7.1** في VirusTotal بحوالي 70 برنامج حماية (29 ديسمبر 2026). الرقم يعني كم برنامج اشتبه في الملف، واضغط عليه
+**فحص ملفات الإصدار 1.8.0** في VirusTotal بحوالي 70 برنامج حماية (30 ديسمبر 2026). الرقم يعني كم برنامج اشتبه في الملف، واضغط عليه
 تشوف التقرير كامل:
 
 | الملف | النتيجة | sha256 |
 |---|---|---|
-| `CarsVIMod-v1.7.1.zip` | [**0 / 68**](https://www.virustotal.com/gui/file/1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be) | `1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be` |
-| `CarsVIMod.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da) | `a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da` |
-| `CarsVIMod.dll` | [**0 / 70**](https://www.virustotal.com/gui/file/2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235) | `2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235` |
-| `CarsVIMod-Gauge.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df) | `88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df` |
+| `CarsVIMod-v1.8.0.zip` | [**0 / 67**](https://www.virustotal.com/gui/file/4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c) | `4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c` |
+| `CarsVIMod.exe` | [**افتح التقرير**](https://www.virustotal.com/gui/file/1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4) | `1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4` |
+| `CarsVIMod.dll` | [**0 / 67**](https://www.virustotal.com/gui/file/9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25) | `9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25` |
+| `CarsVIMod-Gauge.exe` | [**2 / 69**](https://www.virustotal.com/gui/file/904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e) | `904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e` |
 
-الاشتباه في البرنامج من CrowdStrike وفي العداد من SecureAge، كل واحد برنامج حماية واحد، والباقي ما لقى فيهم شي. النتيجة ممكن تتغير مع الوقت.
+الاشتباه في العداد من CrowdStrike و SecureAge بس، والباقي ما لقى فيه شي. النتيجة ممكن تتغير مع الوقت.
 
 - **نافذة زرقاء "Windows protected your PC"**: معناها إن ويندوز ما يعرف الملف لأنه جديد ومو موقّع بشهادة مدفوعة، مو إنه لقى
   فيه فيروس. إذا نزّلته من هنا اضغط **More info** وبعدها **Run anyway**.
@@ -133,7 +133,7 @@
 R1 + → أو Home، وتختار أزرار ثانية من صفحة المميزات في البرنامج. كل خيارات المود فيه:
 
 - **السيارات**: سياراتي المركّبة.
-- **القيادة**: نوع الدفع، القير العادي، التبديل السريع، التحكم بالجر (TC)، لانش كنترول، مساعد التفحيط للخلف.
+- **القيادة**: نوع الدفع، القير العادي، التبديل السريع، **الوزنية** (ومعها مساعد التفحيط للخلف).
 - **الكراج**: قائمة تعديل الكراج (تفتح الكراج وين ما كنت)، وتحتها **خيارات الكراج**: كل تعديلات الكراج، تعديلات الكراج
   مجانية، أي سيارة تدخل الكراج، ارتفاع السيارة، مكان الكفرات، حجم التاير.
 - **الإعدادات**: العداد ولوحة الأداء، إعدادات المنيو، اللغة.
@@ -148,10 +148,6 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **المنيو داخل اللعبة** (R1 + → أو Home): كل خيار له أيقونة وتحت الخيارات سطر يشرح الخيار اللي أنت عليه. فيه نوع الدفع، وتشغيل
   القير العادي وإطفاؤه، وزر "العداد ولوحة الأداء" يفتح صفحة العداد ومعها إعدادات لوحة الأداء، وزر "إعدادات المنيو" فيه
   مكان المنيو (يسار، بالنص، يمين) وحجمه، واللغة (عربي أو إنجليزي) آخر خيار في الصفحة الرئيسية (✕ أو Enter يدخل، ○ أو Esc يرجع). وهو مفتوح، أزراره ما توصل للعبة (ما يطلع الجوال).
-- **التحكم بالجر (TC)** (من المنيو: خفيف، متوسط، قوي): إذا العجلات اللي تدفع زحلقت، يخفف ضغطة RT لين تمسك. لمبة
-  TC في العداد تومض وهو يخفف. LT مع RT (برن اوت) يوقفه لين تفك LT. يشتغل بالكنترولر بس.
-- **لانش كنترول** (من المنيو: 40٪ إلى 80٪ من أعلى لفة): وأنت واقف اضغط LT و RT كامل، يفك الكلتش ويثبّت اللفات
-  (لمبة LAUNCH خضراء)، وفك LT تنطلق. وهو شغّال، LT و RT وأنت واقف لانش مو برن اوت.
 - **التبديل السريع** (من المنيو، مع القير العادي): القير يدخل أول ما تضغط زر التبديل، بدون كلتش وبدون قطع بنزين،
   وتقدر تنزّل لأي قير على أي سرعة، حتى من الرابع للأول وأنت مسرع (المكينة توقف عند حدها والتواير اللي تدفع تنسحب
   لتحت). وهو طافي، التبديل على طريقة اللعبة، والتنزيل اللي يطلّع اللفات فوق الحد ينرفض.
@@ -209,10 +205,20 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - **تبديل نوع الدفع** (من المنيو): دفع رباعي (AWD) أو خلفي (RWD) أو أمامي (FWD) للسيارة اللي أنت فيها. نوع الدفع
   يطلع في العداد تحت الـ rpm: رمادي إذا هو الأصلي، وأزرق إذا أنت غيّرته. يرجع للأصلي إذا اخترت الأصلي أو ركبت
   سيارة ثانية. وأنت مغيّره، ممكن السيارات اللي من نفس موديلك في الشارع تمشي بنفس الدفع.
+- **الوزنية** (من المنيو): توزن سيارتك على سواقتك وأنت راكبها، والتعديل يمشي على طول. كل سيارة تبدأ بوزنية اللعبة الأصلية
+  لين تعدّلها أنت.
+  - **الوزن**: ارتفاعه، وقدام أو ورا، ويمين أو يسار. **الكفرات**: مسكة القدامية والخلفية ومسكة الميلان. **الدفرنش**: قفل
+    القدامي والخلفي والوسط. **المساعدات والنوابض**: النوابض، والمساعدات في النزول والرجعة، وعمود التوازن، القدام لحاله
+    والورا لحاله.
+  - **وزنية الدرفت من اللعبة**: تتركّب وتنشال من المنيو بدون ما تروح الكراج، وكفراتك تبقى مثل ما هي. للسيارات بس.
+  - **أنظمة اللعبة**: مساعد التفحيط للخلف، ومساعدة اللعبة بالقلب (اللي تلف السيارة مع الدركسون إذا طارت أو انقلبت)، ومسكة
+    الدركسون وأنت رافع على كفرين.
+  - **احفظها باسم**: تحفظ لكل سيارة أكثر من وزنية بأسماء من عندك (باليد أو الكيبورد)، ومعها نوع الدفع ووزنية الدرفت
+    وأنظمة اللعبة، وتبدّل بينها من أول خانة. ومن "تعديل المحفوظة" تحفظ التعديل عليها أو تغيّر اسمها أو تحذفها.
 - **بدون فرامل إجبارية**: إذا السيارة تنزلق لورا وأنت دايس بنزين، ما تفرمل لحالها ولا تولّع لمبات الفرامل.
 - **العزم بعد لفة السيارة**: يظل عزم دوران المحرك متاحاً حتى بعد حدوث دوران غير منضبط للعجلات (انزلاق)؛ إذ ينزلق القابض (الكلاتش) بدلاً من أن تقطع اللعبة نقل الحركة، ولا ينخفض ​​دوران المحرك إلى مستوى الخمول (Idle)، بل يبقى عند المستوى الذي يحدده وضع دواسة الوقود إلى حين استعادة العجلات لتماسكها. وهكذا، فإن عزم الدوران الذي كانت اللعبة تهدره في السابق، يصل الآن إلى العجلات..
 - **فك الكلتش والسيارة راجعة لورا**: إذا فكيت الكلتش أو الجلنط والسيارة لسا راجعة لورا وأنت دايس بنزين، الكلتش يعض مثل الحقيقي: المكينة تعطي التواير عزمها ومعه دفعة الكلتش، وبعدها كل سيارة على قوة مكينتها والقير اللي هي فيه، يا تفحط التواير يا يطيح العزم.
-- **مساعد التفحيط للخلف: شغّال أو طافي** (من المنيو): خيار واحد يطفّي كل اللي يخص تراجع السيارة عكس اتجاهها: بدون
+- **مساعد التفحيط للخلف: شغّال أو طافي** (من المنيو، صفحة الوزنية، وينحفظ معها): خيار واحد يطفّي كل اللي يخص تراجع السيارة عكس اتجاهها: بدون
   الفرامل الإجبارية، وبقاء عزم المكينة بعد اللفة، وعضّة الكلتش والسيارة راجعة لورا. وهو طافي ترجع طريقة اللعبة
   الأصلية: السيارة تفرمل لحالها لين توقف.
 - **التبديل وقت التفحيط**: التبديل ما عاد يعلق وقت ما الكلتش ينزلق (كان ياخذ من ثانية إلى ثلاث ثواني).
@@ -289,18 +295,17 @@ Each time the app opens it checks for a newer mod or app and updates on a press.
 
 ### A protection or "virus" warning
 
-**The files of version 1.7.1, scanned** on VirusTotal by about 70 antivirus engines (29 December 2026). The number is how many
+**The files of version 1.8.0, scanned** on VirusTotal by about 70 antivirus engines (30 December 2026). The number is how many
 engines suspected the file; press it for the full report:
 
 | File | Result | sha256 |
 |---|---|---|
-| `CarsVIMod-v1.7.1.zip` | [**0 / 68**](https://www.virustotal.com/gui/file/1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be) | `1e3c632c8e66744bea79b8cd76b46c40f64b7b66076a191bce848a02c55eb2be` |
-| `CarsVIMod.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da) | `a4d573a5df1a4f507c70c591253f5343791fbc0e25132b069ee8a438a4b6a5da` |
-| `CarsVIMod.dll` | [**0 / 70**](https://www.virustotal.com/gui/file/2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235) | `2f26aaf4821d4900e88cbaf11e1023c9ee84c43b3cb723a22352966153ee5235` |
-| `CarsVIMod-Gauge.exe` | [**1 / 70**](https://www.virustotal.com/gui/file/88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df) | `88c33abcd6c93ab77f49f3aa6536ed18163da4545f160b8c8d3341802a0880df` |
+| `CarsVIMod-v1.8.0.zip` | [**0 / 67**](https://www.virustotal.com/gui/file/4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c) | `4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c` |
+| `CarsVIMod.exe` | [**Open the report**](https://www.virustotal.com/gui/file/1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4) | `1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4` |
+| `CarsVIMod.dll` | [**0 / 67**](https://www.virustotal.com/gui/file/9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25) | `9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25` |
+| `CarsVIMod-Gauge.exe` | [**2 / 69**](https://www.virustotal.com/gui/file/904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e) | `904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e` |
 
-The app is suspected by CrowdStrike and the gauge by SecureAge, one engine each; the others found nothing. Results can
-change with time.
+The gauge is suspected by CrowdStrike and SecureAge only; the others found nothing in it. Results can change with time.
 
 - **The blue "Windows protected your PC" window** means Windows does not know the file, because it is new and not signed
   with a paid certificate; it does not mean a virus was found. If you downloaded it from here, press **More info** then
@@ -401,11 +406,18 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
   performance panel's settings, "Menu settings": the menu's place (left, centre, right) and size, and the language
   (Arabic or English) as the last row of the main page (A / ✕ or Enter opens, B / ○ or Escape goes back). While it is open its buttons do not reach the game
   (no phone).
-- **Traction control** (in the menu: low, medium, high): when the driven wheels spin, RT is eased back until they
-  grip. The gauge's TC lamp flashes while it does. LT with RT (a burnout) stands it aside until LT is let go. Pad only.
-- **Launch control** (in the menu: 40% to 80% of the top revs): standing, press LT and RT fully; the clutch goes in and
-  the revs are held (a green LAUNCH lamp); let LT go to launch. While it is on, LT and RT standing launch instead of a
-  burnout.
+- **Balance** (in the menu): sets the car up for the way you drive while you sit in it, and each change acts at once.
+  Every car starts as the game has it until you change it.
+  - **Weight**: its height, front or rear, right or left. **Tyres**: front and rear grip, and grip while leaning.
+    **Differentials**: front, rear and centre locks. **Springs and dampers**: springs, dampers going down and coming
+    back, and anti-roll bars, front and rear apart.
+  - **Game's Drift Setup**: goes on and comes off from the menu without a garage, and your tyres stay as they are. For
+    cars only.
+  - **Game systems**: the reverse slide assist, the game's roll help (which turns a car with the steering when it flies
+    or lies over), and the steering catch on two wheels.
+  - **Save with a name**: several balances for each car, named by you (pad or keyboard), with the drive layout, the Drift
+    Setup and the game systems in them; the first row goes through them. "Edit the saved one" saves changes to it,
+    renames it or deletes it.
 - **Quick shift** (in the menu, with the manual gearbox): the gear is in the moment the shift button is pressed, with no
   clutch work and no throttle cut, and any gear goes in at any speed, even first from fourth at full speed (the
   engine stops at its limiter and drags the driven wheels down). While it is off the game shifts its own way, and a
@@ -496,7 +508,7 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
 - A clutch let out while the car still slides backwards (after a spin, the clutch or the handbrake let go, throttle held)
   bites as a real one does: the wheels get the engine's torque and what the engine gives up coming down, and from
   there each car spins its tyres or bogs by its own engine and gear.
-- "Reverse slide assist" in the menu turns the three above off together (no forced brake, torque kept after a
+- "Reverse slide assist" on the menu's Balance page (and saved with the balance) turns the three above off together (no forced brake, torque kept after a
   spin, the clutch biting while the car slides backwards): off, the game drives its own way and brakes the car to a
   stop first.
 - A gear change no longer hangs while the clutch slips (it used to take one to three seconds in a drift).
