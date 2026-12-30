@@ -4,8 +4,7 @@
 // mods\CarsVIMod\cars). The work is done by Engine.cs, in a second copy of this program (Czft.exe --engine ...): no
 // Blender, no Python, nothing else to install.
 //
-// Updates itself from the GitHub releases (https://github.com/Lqpv/Czft/releases): downloads the release zip,
-// checks it against the SHA-256 GitHub gives for it, and puts its files over these ones (data\ is kept).
+// Nothing here looks for updates or downloads a program (see CarsVIMod.cs).
 //
 // One borderless window, painted by hand. Built with the C# compiler that comes with Windows (.NET Framework 4.x):
 // see build.cmd. Copyright (c) 2026 Lqpv, see LICENSE.
@@ -32,12 +31,6 @@ using System.Windows.Forms;
 
 namespace Czft
 {
-    class Release
-    {
-        public string Tag, ZipUrl, ZipName, ZipSha256;
-        public System.Version Version;
-    }
-
     class Hot
     {
         public string Id;
@@ -194,7 +187,6 @@ namespace Czft
         }
         string lastFile;
 
-        Release latest;
         bool busy;
         int percent = -1;
         float scale = 1, spin;
@@ -794,15 +786,11 @@ namespace Czft
             Txt(g, status, F(14, false), A(235, 255, 255, 255), new RectangleF(card.X + 20, card.Bottom - 40, card.Width - 40, 28), 1);
         }
 
-        // The pill in the top bar: where things stand, and an action when there is one (the update).
+        // The pill in the top bar: where things stand.
         void Pill(out Color dot, out string text, out Action act)
         {
             act = null;
             if (busy) { dot = Color.FromArgb(120, 200, 255); text = Two.T("يشتغل", "Working"); }
-            else if (latest != null && latest.Version > ParseVersion(AppVersion) && latest.ZipUrl != null)
-            {
-                dot = Color.FromArgb(255, 190, 70); text = Two.T("حدّث إلى ", "Update to ") + latest.Tag; act = UpdateApp;
-            }
             else if (Missing() != null) { dot = Color.FromArgb(240, 90, 90); text = Two.T("ناقص إعداد", "Setup missing"); act = () => { if (Go != null) Go("settings"); }; }
             else { dot = Color.FromArgb(90, 220, 120); text = Two.T("جاهز", "Ready"); }
         }
@@ -1830,131 +1818,6 @@ namespace Czft
             p.BeginErrorReadLine();
         }
 
-        // ---- GitHub -------------------------------------------------------------------------------------------
-        static System.Version ParseVersion(string text)
-        {
-            System.Version v;
-            if (text != null && System.Version.TryParse(text.TrimStart('v', 'V'), out v)) return v;
-            return new System.Version(0, 0, 0);
-        }
-
-        static WebClient Client()
-        {
-            var c = new WebClient();
-            c.Headers[HttpRequestHeader.UserAgent] = "Czft-App/" + AppVersion;
-            c.Encoding = Encoding.UTF8;
-            return c;
-        }
-
-        static string Sha(object digest)
-        {
-            string d = digest as string;
-            if (d != null && d.StartsWith("sha256:") && d.Length == 71) return d.Substring(7).ToLowerInvariant();
-            return "";
-        }
-
-        static bool IsZip(string name) { return name.StartsWith("Czft-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase); }
-
-        // The API first; when it refuses (its limit is 60 asks an hour from one address) the release page,
-        // which is not limited and lists the same files and SHA-256s.
-        static Release GetLatest()
-        {
-            try { return GetLatestApi(); }
-            catch (WebException apiError)
-            {
-                try { return GetLatestPage(); }
-                catch (Exception) { throw apiError; }
-            }
-        }
-
-        static Release GetLatestApi()
-        {
-            string text;
-            using (var c = Client())
-            {
-                c.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                text = c.DownloadString("https://api.github.com/repos/" + Repo + "/releases/latest");
-            }
-            var r = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(text);
-            var rel = new Release { Tag = (string)r["tag_name"] };
-            rel.Version = ParseVersion(rel.Tag);
-            foreach (var o in (object[])r["assets"])
-            {
-                var a = (Dictionary<string, object>)o;
-                string name = (string)a["name"];
-                object digest;
-                a.TryGetValue("digest", out digest);
-                if (IsZip(name)) { rel.ZipName = name; rel.ZipUrl = (string)a["browser_download_url"]; rel.ZipSha256 = Sha(digest); }
-            }
-            return rel;
-        }
-
-        static Release GetLatestPage()
-        {
-            var q = (HttpWebRequest)WebRequest.Create("https://github.com/" + Repo + "/releases/latest");
-            q.UserAgent = "Czft-App/" + AppVersion;
-            q.AllowAutoRedirect = false;
-            string where;
-            using (var r = (HttpWebResponse)q.GetResponse()) where = r.Headers["Location"] ?? "";
-            int at = where.IndexOf("/releases/tag/", StringComparison.Ordinal);
-            if (at < 0) throw new WebException("no latest release");
-            string tag = Uri.UnescapeDataString(where.Substring(at + 14));
-            string html;
-            using (var c = Client()) html = c.DownloadString("https://github.com/" + Repo + "/releases/expanded_assets/" + Uri.EscapeDataString(tag));
-            var rel = new Release { Tag = tag, Version = ParseVersion(tag) };
-            var links = System.Text.RegularExpressions.Regex.Matches(html, "href=\"(/" + System.Text.RegularExpressions.Regex.Escape(Repo) + "/releases/download/[^\"]+)\"");
-            for (int i = 0; i < links.Count; i++)
-            {
-                string href = links[i].Groups[1].Value;
-                string name = Uri.UnescapeDataString(href.Substring(href.LastIndexOf('/') + 1));
-                int from = links[i].Index, to = i + 1 < links.Count ? links[i + 1].Index : html.Length;
-                var d = System.Text.RegularExpressions.Regex.Match(html.Substring(from, to - from), "sha256:[0-9a-f]{64}");
-                if (IsZip(name)) { rel.ZipName = name; rel.ZipUrl = "https://github.com" + href; rel.ZipSha256 = Sha(d.Success ? d.Value : null); }
-            }
-            return rel;
-        }
-
-        static string FileSha256(string path)
-        {
-            using (var s = File.OpenRead(path))
-            using (var h = SHA256.Create())
-                return string.Concat(h.ComputeHash(s).Select(b => b.ToString("x2")));
-        }
-
-        // At start, quietly: the pill turns orange when a newer release is out.
-        void CheckForUpdates(bool loud)
-        {
-            // (the program's one updater is on its main page)
-            if (loud) Say(Two.T("التحديث من الصفحة الرئيسية للبرنامج", "Updates are on the app's main page"));
-            if (loud || !loud) return;
-#pragma warning disable 162
-            Task.Factory.StartNew(() =>
-            {
-                Release rel = null;
-                try { rel = GetLatest(); } catch { }
-                BeginInvoke(new Action(() =>
-                {
-                    if (rel == null || rel.ZipUrl == null) return;
-                    latest = rel;
-                    if (rel.Version > ParseVersion(AppVersion) && !busy && model == null)
-                        Say(Two.T("في نسخة جديدة ", "A new version is out: ") + rel.Tag + Two.T(": اضغط «حدّث» فوق", ". Press \"Update\" above"));
-                    Invalidate();
-                }));
-            });
-        }
-
-        // ---- The app itself -----------------------------------------------------------------------------------
-        static string ExePath { get { return Application.ExecutablePath; } }
-
-        static void CleanOldExe()
-        {
-            string old = ExePath + ".old";
-            for (int i = 0; i < 10 && File.Exists(old); i++)
-            {
-                try { File.Delete(old); } catch { System.Threading.Thread.Sleep(300); }
-            }
-        }
-
         // The engine was Python files in engine\ up to 1.0.0; an update leaves them behind, and nothing uses them now.
         static void CleanOldEngine()
         {
@@ -1970,55 +1833,5 @@ namespace Czft
             catch { }
         }
 
-        // Downloads the release zip (checked against its SHA-256), puts its files over these ones (data\ is not in it)
-        // and starts the new Czft.exe: the running exe is renamed out of the way first, which Windows allows.
-        void UpdateApp()
-        {
-            if (busy || latest == null || latest.ZipUrl == null) return;
-            var rel = latest;
-            if (Ask(Two.T("تحدّث Czft من v", "Update Czft from v") + AppVersion + Two.T(" إلى ", " to ") + rel.Tag + Two.T("؟\r\n\r\nإعداداتك وملفاتك في data تبقى مثل ما هي.", "?\r\n\r\nYour settings and files in data stay as they are."), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            SetBusy(true);
-            Say(Two.T("أنزّل ", "Downloading ") + rel.Tag + "...");
-            Task.Factory.StartNew(() =>
-            {
-                string root = Path.Combine(DataDir, "update");
-                string zip = Path.Combine(root, rel.ZipName);
-                string old = ExePath + ".old";
-                bool moved = false;
-                try
-                {
-                    if (Directory.Exists(root)) Directory.Delete(root, true);
-                    Directory.CreateDirectory(root);
-                    using (var c = Client()) c.DownloadFile(rel.ZipUrl, zip);
-                    if (rel.ZipSha256 != "" && FileSha256(zip) != rel.ZipSha256) throw new Exception(Two.T("الملف اللي نزل ما يطابق بصمته في GitHub (SHA-256)", "The downloaded file does not match its checksum on GitHub (SHA-256)"));
-                    string files = Path.Combine(root, "files");
-                    ZipFile.ExtractToDirectory(zip, files);
-                    string exe = Directory.GetFiles(files, "Czft.exe", SearchOption.AllDirectories).OrderBy(f => f.Length).FirstOrDefault();
-                    if (exe == null || !File.Exists(Path.Combine(Path.GetDirectoryName(exe), "CarsVIMod.dll"))) throw new Exception(Two.T("ملف التحديث ناقص", "The update file is incomplete"));
-                    string from = Path.GetDirectoryName(exe);
-                    Say(Two.T("أركّب ", "Installing ") + rel.Tag + "...");
-                    if (File.Exists(old)) File.Delete(old);
-                    File.Move(ExePath, old);
-                    moved = true;
-                    foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-                    {
-                        string rest = f.Substring(from.Length).TrimStart('\\');
-                        if (rest.StartsWith("data\\", StringComparison.OrdinalIgnoreCase)) continue;
-                        string to = Path.Combine(AppDir, rest);
-                        Directory.CreateDirectory(Path.GetDirectoryName(to));
-                        File.Copy(f, to, true);
-                    }
-                    try { Directory.Delete(root, true); } catch { }
-                    Process.Start(new ProcessStartInfo(ExePath, "--updated") { UseShellExecute = false });
-                    BeginInvoke(new Action(Close));
-                }
-                catch (Exception e)
-                {
-                    try { if (moved && !File.Exists(ExePath) && File.Exists(old)) File.Move(old, ExePath); } catch { }
-                    Say(Two.T("ما تم التحديث: ", "The update failed: ") + e.Message);
-                    SetBusy(false);
-                }
-            });
-        }
     }
 }

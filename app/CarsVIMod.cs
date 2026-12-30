@@ -1,7 +1,6 @@
-﻿// ManualVI.exe: the mod's features and controls, and the mod itself from the GitHub releases
-// (https://github.com/Lqpv/ManualVI/releases): downloads the latest release zip, checks it against the SHA-256
-// GitHub gives for it, and installs it into the mods folder of the game's runner (larp or any of its forks) with the mod's files copied by ModFiles (Shell.cs). Updates itself
-// the same way (the release's ManualVI.exe).
+﻿// CarsVIMod.exe: the mod's features and controls, and the mod itself, which is inside the program (ModFiles, Shell.cs)
+// and goes from there into the mods folder of the game's runner (larp or any of its forks). This is the last version:
+// nothing here looks for updates or downloads a program. Only the showroom's cars and rims come from the net.
 //
 // One borderless window, painted by hand (Home, Features, Controls). Built with the C# compiler that comes with
 // Windows (.NET Framework 4.x): see build.cmd. Copyright (c) 2026 Lqpv, see LICENSE.
@@ -34,30 +33,22 @@ using System.Windows.Forms;
 
 namespace ManualVI
 {
-    class Release
-    {
-        public string Tag;
-        public System.Version Version;
-        public string ZipUrl, ZipName, ZipSha256;
-        public string ExeUrl, ExeSha256;
-        // The files that came with the program itself (no download): the folder with package\ and scripts\.
-        public string Local;
-    }
-
     static class Strings
     {
-        // The updates page: the newest version's changes (the page shows this one; older ones are on GitHub).
-        public const string UpdatesVersion = "1.8.1", UpdatesDate = "2026-12-30";
+        // The updates page: the word of the last version.
+        public const string UpdatesVersion = "1.9.0", UpdatesDate = "2026-12-30";
         public static readonly Dictionary<string, string[][]> Updates = new Dictionary<string, string[][]>
         {
             { "ar", new[] {
-                new[] { "الوزنية والمنيو يشتغلون مع المودات الثانية", "كانت الوزنية وقائمة الكراج توقف إذا فيه مود ثاني سبقنا على نفس المكان في اللعبة." },
-                new[] { "كراش أقل", "اللعبة ما عاد تكرش من سيارة بدون محرك في الشارع." },
-                new[] { "سيارتك بس", "في الزحمة كان المود ممكن يحسب سيارة ثانية سيارتك ويغيّر دفعها، والحين يعرف سيارتك من اللعبة نفسها." } } },
+                new[] { "المود كامل والكمال لله", "هذا آخر تحديث للمود. وصل للشكل اللي كنت أبيه له، وما ينقصه شي: سياراتك الخاصة، الكراج، التلبيسات، الجنوط، القير العادي، الوزنية والعداد، كلها فيه." },
+                new[] { "حذفت نظام التحديثات", "شلته من هذي النسخة عشان أضمن لكم إنه ما يوصلكم أي ملف ضار عن طريقه. البرنامج ما يتحدّث ولا ينزّل أي برنامج من النت، والمود كله موجود داخله." },
+                new[] { "تنبيه حماية مايكروسوفت", "حماية مايكروسوفت تعتبر البرنامج والمود فيروس، وهو نظيف. السبب إنه يشتغل داخل اللعبة ويعدّل عليها، فتشتبه فيه بالتخمين. والكود كله موجود في GitHub لمن يبي يتأكد." },
+                new[] { "المعرض مستمر", "السيارات ما وقفت: المعرض لازال شغال، وبتنزل فيه سيارات من تصميمي، وتركّبها من الورشة بضغطة مثل قبل." } } },
             { "en", new[] {
-                new[] { "Balance and menu beside other mods", "Balance and the garage menu stopped when another mod had reached the same place in the game first." },
-                new[] { "Fewer crashes", "The game no longer crashes over a street car that has no engine." },
-                new[] { "Your car only", "In traffic the mod could take another car for yours and change its drive layout; it now asks the game which car is yours." } } },
+                new[] { "This mod is complete", "This is the mod's last update. It is what I wanted it to be, and nothing is missing: your own cars, the garage, liveries, rims, the manual gearbox, the balance and the gauge are all in it." },
+                new[] { "The update system is gone", "I took it out of this version so that no harmful file can ever reach you through it. The app does not update itself or download any program: the whole mod is inside it." },
+                new[] { "Microsoft's protection warning", "Microsoft's protection takes the app and the mod for a virus, and they are clean. They work inside the game and change it, so it suspects them by guessing. All the code is on GitHub for anyone to check." },
+                new[] { "The showroom goes on", "The cars have not stopped: the showroom is still open, and cars of my design will keep coming to it. You install them from the workshop with one press, as before." } } },
         };
 
         public static readonly Dictionary<string, string[][]> Features = new Dictionary<string, string[][]>
@@ -108,7 +99,7 @@ namespace ManualVI
                 new[] { "صدمات وأبواب صح", "البدي ينعفس مثل سيارات اللعبة، والأبواب تفتح من مكانها." },
                 new[] { "تركيب بضغطة", "«حوّل وركّب» يحط الموتر في اللعبة، بدون ما يلمس ملفاتها." },
                 new[] { "سياراتي المركّبة", "صفحة تشوف فيها كل موتر ركّبته وتحذفه بضغطة." },
-                new[] { "يشتغل مع أي لانشر", "يتعرف على لانشرك من نفسه ويحدّث نفسه." },
+                new[] { "يشتغل مع أي لانشر", "يتعرف على لانشرك من نفسه." },
             } },
             { "en", new[] {
                 new[] { "Any model becomes a game car", "Drop a model (glb, obj or a GTA V car) and it takes the place of one of the game's cars." },
@@ -119,7 +110,7 @@ namespace ManualVI
                 new[] { "Crashes and doors done right", "The body dents like the game's cars, and doors open about their own edge." },
                 new[] { "One-press install", "\"Convert and install\" puts the car in the game without touching its files." },
                 new[] { "My installed cars", "A page listing every car you installed, removed with one press." },
-                new[] { "Works with any runner", "Finds your runner by itself and updates itself." },
+                new[] { "Works with any runner", "Finds your runner by itself." },
             } },
         };
 
@@ -143,25 +134,22 @@ namespace ManualVI
                 { "Quick", "وصول سريع" },
                 { "FolderCap", "المجلد" }, { "FolderTitle", "تغيير المجلد" },
                 { "LogCap", "عندك مشكلة؟" }, { "LogTitle", "سوّ تقرير" }, { "LogSub", "ملف ترسله للمساعدة" },
-                { "CheckCap", "التحديث" }, { "CheckTitle", "تحقق الحين" }, { "CheckSub", "آخر نسخة: {0}" },
-                { "BtnPick", "اختر المجلد" }, { "BtnCheck", "تحقق من التحديث" }, { "BtnApp", "حدّث البرنامج" },
-                { "BtnInstall", "ثبّت المود" }, { "BtnUpdate", "حدّث المود" }, { "BtnReinstall", "أعد التثبيت" }, { "BtnBusy", "جاري..." },
+                { "BtnPick", "اختر المجلد" }, 
+                { "BtnInstall", "ثبّت المود" }, { "BtnUpdate", "ثبّت النسخة الأخيرة" }, { "BtnReinstall", "أعد التثبيت" }, { "BtnBusy", "جاري..." },
                 { "Remove", "احذف المود ›" },
-                { "LblApp", "البرنامج" }, { "LblLatest", "آخر نسخة" },
-                { "ModLine", "المود {0}" }, { "UpToDate", "محدّث" }, { "UpdateAvail", "فيه تحديث" },
-                { "PillReady", "جاهز" }, { "PillUpdate", "فيه تحديث" }, { "PillNotInstalled", "المود مو مثبّت" },
-                { "PillNoLarp", "ما لقيت المجلد" }, { "PillOffline", "ما فيه اتصال" }, { "PillBusy", "جاري العمل" },
+                { "LblApp", "البرنامج" }, 
+                { "ModLine", "المود {0}" }, 
+                { "PillReady", "جاهز" }, { "PillNotInstalled", "المود مو مثبّت" },
+                { "PillNoLarp", "ما لقيت المجلد" }, { "PillBusy", "جاري العمل" },
                 { "Keyboard", "كيبورد" },
                 { "Ctrl0", "تشغيل وإطفاء القير العادي" }, { "Ctrl1", "قير لفوق / قير لتحت" }, { "Ctrl2", "الكلتش" }, { "Ctrl3", "المنيو (نوع الدفع والعداد)" },
                 { "CtrlNote", "عداد القير يطلع تحت يمين الشاشة وأنت سايق، واللعبة لازم تكون Borderless أو Windowed." },
                 { "ConfirmRemove", "تبي تحذف المود؟" },
                 { "NotInstalled", "مو مثبّت" },
-                { "Checking", "جاري التحقق من GitHub..." },
-                { "CheckFailed", "ما قدرت أوصل لـ GitHub: {0}" },
-                { "Downloading", "جاري تنزيل {0}..." },
+                
+                
                 { "Installing", "جاري التثبيت..." },
-                { "BadHash", "الملف اللي نزل ما يطابق اللي في GitHub. ما تم شي." },
-                { "BadZip", "الملف اللي نزل ما فيه المود. ما تم شي." },
+                
                 { "NoFolder", "اختر مجلد اللانشر اللي تشغّل منه اللعبة (أي لانشر: المجلد اللي فيه برنامجه أو فيه bin ومجلد mods)." },
                 { "GameRunning", "اللعبة شغالة. سكّرها كامل وبعدين جرّب." },
                 { "Installed", "تم تثبيت المود {0}. شغّل اللعبة واستمتع." },
@@ -172,11 +160,9 @@ namespace ManualVI
                 { "NotFound", "ما لقيت مجلد اللانشر. اختره من «تغيير المجلد»." },
                 { "FolderSet", "تم اختيار المجلد." },
                 { "AppUpdated", "تم تحديث البرنامج إلى {0}." },
-                { "NoRelease", "ما لقيت إصدار فيه المود في GitHub." },
                 { "Ready", "جاهز." },
-                { "ReadyApp", "فيه نسخة جديدة من البرنامج {0}. اضغط «حدّث البرنامج»." },
                 { "ReadyInstall", "المود مو مثبّت. سكّر اللعبة واضغط «ثبّت المود»." },
-                { "ReadyUpdate", "فيه نسخة جديدة من المود {0}. سكّر اللعبة واضغط «حدّث المود»." },
+                { "ReadyUpdate", "المود اللي في اللعبة أقدم من هذي النسخة {0}. سكّر اللعبة واضغط «ثبّت النسخة الأخيرة»." },
                 { "ReadyLatest", "عندك آخر نسخة من المود. شغّل اللعبة واستمتع." },
             } },
             { "en", new Dictionary<string, string> {
@@ -197,25 +183,22 @@ namespace ManualVI
                 { "Quick", "Quick access" },
                 { "FolderCap", "Folder" }, { "FolderTitle", "Change" },
                 { "LogCap", "A problem?" }, { "LogTitle", "Report" }, { "LogSub", "a file to send" },
-                { "CheckCap", "Updates" }, { "CheckTitle", "Check now" }, { "CheckSub", "Latest: {0}" },
-                { "BtnPick", "Pick the folder" }, { "BtnCheck", "Check for updates" }, { "BtnApp", "Update the app" },
-                { "BtnInstall", "Install the mod" }, { "BtnUpdate", "Update the mod" }, { "BtnReinstall", "Reinstall" }, { "BtnBusy", "Working..." },
+                { "BtnPick", "Pick the folder" }, 
+                { "BtnInstall", "Install the mod" }, { "BtnUpdate", "Install this version" }, { "BtnReinstall", "Reinstall" }, { "BtnBusy", "Working..." },
                 { "Remove", "Uninstall ›" },
-                { "LblApp", "App" }, { "LblLatest", "Latest" },
-                { "ModLine", "Mod {0}" }, { "UpToDate", "Latest" }, { "UpdateAvail", "Update" },
-                { "PillReady", "Ready" }, { "PillUpdate", "Update available" }, { "PillNotInstalled", "Not installed" },
-                { "PillNoLarp", "No folder" }, { "PillOffline", "Offline" }, { "PillBusy", "Working" },
+                { "LblApp", "App" }, 
+                { "ModLine", "Mod {0}" }, 
+                { "PillReady", "Ready" }, { "PillNotInstalled", "Not installed" },
+                { "PillNoLarp", "No folder" }, { "PillBusy", "Working" },
                 { "Keyboard", "Keyboard" },
                 { "Ctrl0", "Manual on / off" }, { "Ctrl1", "Gear up / gear down" }, { "Ctrl2", "Clutch" }, { "Ctrl3", "Menu (drive layout, gauge)" },
                 { "CtrlNote", "The gear display shows at the bottom right while driving; the game must be borderless or windowed." },
                 { "ConfirmRemove", "Remove the mod?" },
                 { "NotInstalled", "not installed" },
-                { "Checking", "Checking GitHub..." },
-                { "CheckFailed", "Could not reach GitHub: {0}" },
-                { "Downloading", "Downloading {0}..." },
+                
+                
                 { "Installing", "Installing..." },
-                { "BadHash", "The download does not match the one on GitHub. Nothing was changed." },
-                { "BadZip", "The download does not contain the mod. Nothing was changed." },
+                
                 { "NoFolder", "Pick the folder of the runner you start the game with (any runner: the folder with its program, or with bin and a mods folder)." },
                 { "GameRunning", "The game is running. Close it completely, then try again." },
                 { "Installed", "Mod {0} installed. Start the game and enjoy." },
@@ -226,11 +209,9 @@ namespace ManualVI
                 { "NotFound", "No runner folder found. Pick it with \"Change\"." },
                 { "FolderSet", "Folder set." },
                 { "AppUpdated", "App updated to {0}." },
-                { "NoRelease", "No release with the mod found on GitHub." },
                 { "Ready", "Ready." },
-                { "ReadyApp", "A new version of the app is out ({0}). Press \"Update the app\"." },
                 { "ReadyInstall", "The mod is not installed. Close the game and press \"Install the mod\"." },
-                { "ReadyUpdate", "A new version of the mod is out ({0}). Close the game and press \"Update the mod\"." },
+                { "ReadyUpdate", "The mod in the game is older than this version ({0}). Close the game and press \"Install this version\"." },
                 { "ReadyLatest", "You have the latest mod. Start the game and enjoy." },
             } },
         };
@@ -246,7 +227,7 @@ namespace ManualVI
 
     partial class App : Form
     {
-        public const string AppVersion = "1.8.1";
+        public const string AppVersion = "1.9.0";
         const string Repo = "Lqpv/CarsVIMod";
         // The window: the pages' own frame (960 wide, as they are laid out) and beside it the column of sections.
         const float PW = 960, SideW = 96, W = SideW + 1011, H = 600, Col = 51;
@@ -261,8 +242,7 @@ namespace ManualVI
         static readonly string SettingsFile = Path.Combine(DataDir, "settings.txt");
 
         string larpDir = "", lang = "ar", page = "home", hover, status = "";
-        Release latest;
-        bool busy, offline;
+        bool busy;
         float scale = 1, spin;
         readonly List<Hot> hots = new List<Hot>();
         readonly Timer anim = new Timer { Interval = 30 };
@@ -354,8 +334,8 @@ namespace ManualVI
                 BeginInvoke(new Action(() => EditSticker(folder, index, existing, file)));
             };
 
-            status = updated ? string.Format(T("AppUpdated"), AppVersion) : larpDir == "" ? T("NotFound") : T("Checking");
-            Shown += delegate { CheckForUpdates(); };
+            status = updated ? string.Format(T("AppUpdated"), AppVersion) : larpDir == "" ? T("NotFound") : T("Ready");
+            Shown += delegate { if (!updated) SayState(); };
         }
 
         protected override CreateParams CreateParams
@@ -807,7 +787,7 @@ namespace ManualVI
             {
                 case "home": { string inst = InstalledVersion(); return inst == null ? LV("اختر مجلد اللانشر", "pick the runner folder") : inst == "" ? LV("المود غير مثبّت", "mod not installed") : "v" + inst; }
                 case "features": return LV("وش يسوي المود", "what the mod does");
-                case "updates": return LV("وش الجديد في كل إصدار", "what is new in each version");
+                case "updates": return LV("رسالة النسخة الأخيرة", "a word on the last version");
                 case "settings": return LV("المجلدات وطريقة التركيب", "folders and how cars are installed");
                 case "guide": return LV("شرح لمصممين السيارات", "for people who draw cars");
                 case "gauge": return LV("مكانه وحجمه وشكله", "place, size and look");
@@ -1321,7 +1301,7 @@ namespace ManualVI
             Txt(g, T("Quick"), F(13, false), A(170, 255, 255, 255), M(48, 398, 300, 22));
             Card(g, "card0", 48, 0, T("FolderCap"), T("FolderTitle"), larpDir == "" ? "-" : larpDir, true, Browse);
             Card(g, "card1", 253, 1, T("LogCap"), T("LogTitle"), T("LogSub"), false, MakeReport);
-            Card(g, "card2", 458, 2, T("CheckCap"), T("CheckTitle"), string.Format(T("CheckSub"), latest == null ? "-" : latest.Tag), false, CheckForUpdates);
+            Card(g, "card2", 458, 2, LV("رسالة", "A word"), LV("النسخة الأخيرة", "Last version"), LV("اقراها من هنا", "read it here"), false, () => { page = "updates"; Invalidate(); });
 
             DrawPlayPanel(g);
         }
@@ -1353,8 +1333,8 @@ namespace ManualVI
                 }
                 else
                 {
-                    g.DrawArc(pen, cx - 13, cy - 13, 26, 26, -60, 300);
-                    g.DrawLines(pen, new[] { new PointF(cx + 5, cy - 16), new PointF(cx + 9, cy - 10), new PointF(cx + 2, cy - 8) });
+                    g.DrawEllipse(pen, cx - 14, cy - 14, 28, 28);
+                    g.DrawLines(pen, new[] { new PointF(cx - 6, cy + 0.5f), new PointF(cx - 1.5f, cy + 5), new PointF(cx + 6.5f, cy - 5) });
                 }
             }
             float tx = x + 82;
@@ -1391,10 +1371,10 @@ namespace ManualVI
             }
 
             string inst = InstalledVersion();
-            bool update = inst != null && inst != "" && latest != null && ParseVersion(inst) < latest.Version;
+            bool update = inst != null && inst != "" && ParseVersion(inst) < ParseVersion(AppVersion);
             Color c = inst == null || inst == "" ? A(170, 255, 255, 255) : update ? Color.FromArgb(255, 190, 70) : Color.FromArgb(90, 220, 120);
             string line = inst == null ? T("PillNoLarp") : inst == "" ? T("NotInstalled")
-                : string.Format(T("ModLine"), "v" + inst) + (latest == null ? "" : "  ·  " + (update ? T("UpdateAvail") : T("UpToDate")));
+                : string.Format(T("ModLine"), "v" + inst);
             var dr = M(682, 417, 8, 8);
             using (var b = new SolidBrush(c)) g.FillEllipse(b, dr);
             Txt(g, line, F(13, false), c, M(698, 410, 150, 22));
@@ -1409,8 +1389,8 @@ namespace ManualVI
             using (var pen = new Pen(A(34, 255, 255, 255), 1f)) g.DrawLine(pen, rule.X, 442, rule.Right, 442);
             Txt(g, T("LblApp"), F(12, false), A(150, 255, 255, 255), M(680, 454, 120, 18));
             Txt(g, AppVersion, F(18, true), Color.White, M(680, 474, 120, 30), 0, false, true);
-            Txt(g, T("LblLatest"), F(12, false), A(150, 255, 255, 255), M(800, 454, 120, 18));
-            Txt(g, latest == null ? "-" : latest.Tag, F(18, true), Color.White, M(800, 474, 120, 30), 0, false, true);
+            Txt(g, LV("المود", "Mod"), F(12, false), A(150, 255, 255, 255), M(800, 454, 120, 18));
+            Txt(g, string.IsNullOrEmpty(inst) ? "-" : inst, F(18, true), Color.White, M(800, 474, 120, 30), 0, false, true);
         }
 
         // A grid of cards, each a name and a line or two about it.
@@ -1712,16 +1692,25 @@ namespace ManualVI
             if (over >= 0 && over != menuSel) { menuSel = over; Invalidate(); }
         }
 
-        // What changed in each version, the newest first.
+        // The author's word on the last version.
         void DrawUpdates(Graphics g)
         {
-            Txt(g, T("Tab7"), HF(28), Color.White, M(48, 78, 400, 40));
-            var log = Strings.Updates[lang];
-            var tag = M(48, 126, 150, 30);
-            SunFill(g, tag, 15);
+            Txt(g, LV("رسالة النسخة الأخيرة", "The last version"), HF(28), Color.White, M(48, 74, 600, 40));
+            var tag = M(48, 122, 84, 28);
+            SunFill(g, tag, 14);
             Txt(g, "v" + Strings.UpdatesVersion, F(14, true), Theme.OnAccent, tag, 1, false, true);
-            Txt(g, Strings.UpdatesDate + (latest != null && latest.Version > ParseVersion(AppVersion) ? "   ·   " + string.Format(T("ReadyUpdate"), latest.Tag) : ""), F(13, false), Theme.Muted, M(210, 126, 600, 30));
-            Cards(g, log, 2, 168, 70, 8);
+            Txt(g, LV("السلام عليكم، شكراً لكل من جرّب المود وبلّغ عن مشكلة فيه.", "Thank you to everyone who tried the mod and reported a problem."), F(14, false), A(215, 255, 255, 255), M(146, 122, 766, 28));
+            var list = Strings.Updates[lang];
+            for (int i = 0; i < list.Length; i++)
+            {
+                float x = 48 + (i % 2) * 438, y = 164 + (i / 2) * 176;
+                Sheet(g, M(x, y, 426, 164), 14);
+                var bar = M(x + 14, y + 18, 3.5f, 22);
+                using (var p = Round(bar, 2)) using (var b = new SolidBrush(Color.White)) g.FillPath(b, p);
+                Txt(g, list[i][0], F(17, true), Color.White, M(x + 28, y + 14, 384, 30));
+                Txt(g, list[i][1], F(13.5f, false), A(205, 255, 255, 255), M(x + 28, y + 50, 380, 106), 0, true);
+            }
+            Txt(g, "By Lqpv", F(14, true), A(200, 255, 255, 255), M(48, 520, 864, 28), 1, false, true);
         }
 
         // ---- The settings: the folders, and how cars come and are installed (the workshop keeps them) ----------
@@ -1890,22 +1879,17 @@ namespace ManualVI
             string inst = InstalledVersion();
             if (busy) { dot = Color.FromArgb(120, 200, 255); text = T("PillBusy"); }
             else if (inst == null) { dot = Color.FromArgb(240, 90, 90); text = T("PillNoLarp"); }
-            else if (offline) { dot = A(200, 160, 160, 170); text = T("PillOffline"); }
-            else if (AppUpdate() || (inst != "" && latest != null && ParseVersion(inst) < latest.Version)) { dot = Color.FromArgb(255, 190, 70); text = T("PillUpdate"); }
+            else if (inst != "" && ParseVersion(inst) < ParseVersion(AppVersion)) { dot = Color.FromArgb(255, 190, 70); text = LV("ثبّت الأخيرة", "Install the last"); }
             else if (inst == "") { dot = A(200, 200, 200, 210); text = T("PillNotInstalled"); }
             else { dot = Color.FromArgb(90, 220, 120); text = T("PillReady"); }
         }
-
-        bool AppUpdate() { return latest != null && latest.ExeUrl != null && latest.Version > ParseVersion(AppVersion); }
 
         void MainAction(out string label, out Action act)
         {
             string inst = InstalledVersion();
             if (inst == null) { label = T("BtnPick"); act = Browse; }
-            else if (latest == null) { label = T("BtnCheck"); act = CheckForUpdates; }
-            else if (AppUpdate()) { label = T("BtnApp"); act = UpdateApp; }
             else if (inst == "") { label = T("BtnInstall"); act = InstallMod; }
-            else if (ParseVersion(inst) < latest.Version) { label = T("BtnUpdate"); act = InstallMod; }
+            else if (ParseVersion(inst) < ParseVersion(AppVersion)) { label = T("BtnUpdate"); act = InstallMod; }
             else { label = T("BtnReinstall"); act = InstallMod; }
         }
 
@@ -2105,148 +2089,9 @@ namespace ManualVI
         {
             string inst = InstalledVersion();
             if (inst == null) Say(T("NotFound"));
-            else if (latest == null) Say(T("Ready"));
-            else if (AppUpdate()) Say(string.Format(T("ReadyApp"), latest.Tag));
             else if (inst == "") Say(T("ReadyInstall"));
-            else if (ParseVersion(inst) < latest.Version) Say(string.Format(T("ReadyUpdate"), latest.Tag));
+            else if (ParseVersion(inst) < ParseVersion(AppVersion)) Say(string.Format(T("ReadyUpdate"), "v" + AppVersion));
             else Say(T("ReadyLatest"));
-        }
-
-        // ---- GitHub ----------------------------------------------------------------------------------------
-        static WebClient Client()
-        {
-            var c = new WebClient();
-            c.Headers[HttpRequestHeader.UserAgent] = "ManualVI-App/" + AppVersion;
-            c.Encoding = Encoding.UTF8;
-            return c;
-        }
-
-        static string Sha(object digest)
-        {
-            string d = digest as string;
-            if (d != null && d.StartsWith("sha256:") && d.Length == 71) return d.Substring(7).ToLowerInvariant();
-            return "";
-        }
-
-        // The API first; when it refuses (its limit is 60 asks an hour from one address) the release page,
-        // which is not limited and lists the same files and SHA-256s.
-        static Release GetLatest()
-        {
-            try { return GetLatestApi(); }
-            catch (WebException apiError)
-            {
-                try { return GetLatestPage(); }
-                catch (Exception) { throw apiError; }
-            }
-        }
-
-        static Release GetLatestPage()
-        {
-            var q = (HttpWebRequest)WebRequest.Create("https://github.com/" + Repo + "/releases/latest");
-            q.UserAgent = "ManualVI-App/" + AppVersion;
-            q.AllowAutoRedirect = false;
-            string where;
-            using (var r = (HttpWebResponse)q.GetResponse()) where = r.Headers["Location"] ?? "";
-            int at = where.IndexOf("/releases/tag/", StringComparison.Ordinal);
-            if (at < 0) throw new WebException("no latest release");
-            string tag = Uri.UnescapeDataString(where.Substring(at + 14));
-            string html;
-            using (var c = Client()) html = c.DownloadString("https://github.com/" + Repo + "/releases/expanded_assets/" + Uri.EscapeDataString(tag));
-            var rel = new Release { Tag = tag, Version = ParseVersion(tag) };
-            var links = System.Text.RegularExpressions.Regex.Matches(html, "href=\"(/" + System.Text.RegularExpressions.Regex.Escape(Repo) + "/releases/download/[^\"]+)\"");
-            for (int i = 0; i < links.Count; i++)
-            {
-                string href = links[i].Groups[1].Value;
-                string name = Uri.UnescapeDataString(href.Substring(href.LastIndexOf('/') + 1));
-                int from = links[i].Index, to = i + 1 < links.Count ? links[i + 1].Index : html.Length;
-                var d = System.Text.RegularExpressions.Regex.Match(html.Substring(from, to - from), "sha256:[0-9a-f]{64}");
-                string sha = Sha(d.Success ? d.Value : null), url = "https://github.com" + href;
-                if (name.StartsWith("CarsVIMod-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    rel.ZipName = name; rel.ZipUrl = url; rel.ZipSha256 = sha;
-                }
-                else if (name.Equals("CarsVIMod.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    rel.ExeUrl = url; rel.ExeSha256 = sha;
-                }
-            }
-            return rel;
-        }
-
-        static Release GetLatestApi()
-        {
-            string json;
-            using (var c = Client())
-            {
-                c.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                json = c.DownloadString("https://api.github.com/repos/" + Repo + "/releases/latest");
-            }
-            var r = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(json);
-            var rel = new Release { Tag = (string)r["tag_name"] };
-            rel.Version = ParseVersion(rel.Tag);
-            foreach (var o in (object[])r["assets"])
-            {
-                var a = (Dictionary<string, object>)o;
-                string name = (string)a["name"];
-                object digest;
-                a.TryGetValue("digest", out digest);
-                if (name.StartsWith("CarsVIMod-", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                {
-                    rel.ZipName = name; rel.ZipUrl = (string)a["browser_download_url"]; rel.ZipSha256 = Sha(digest);
-                }
-                else if (name.Equals("CarsVIMod.exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    rel.ExeUrl = (string)a["browser_download_url"]; rel.ExeSha256 = Sha(digest);
-                }
-            }
-            return rel;
-        }
-
-        static string FileSha256(string path)
-        {
-            using (var s = File.OpenRead(path))
-            using (var h = SHA256.Create())
-                return string.Concat(h.ComputeHash(s).Select(b => b.ToString("x2")));
-        }
-
-        void Download(string url, string to, string sha256)
-        {
-            Say(string.Format(T("Downloading"), Path.GetFileName(to)));
-            using (var c = Client()) c.DownloadFile(url, to);
-            if (sha256 != "" && FileSha256(to) != sha256)
-            {
-                File.Delete(to);
-                throw new Exception(T("BadHash"));
-            }
-        }
-
-        void CheckForUpdates()
-        {
-            if (busy) return;
-            SetBusy(true);
-            if (larpDir != "") Say(T("Checking"));
-            Task.Factory.StartNew(() =>
-            {
-                Release rel = null;
-                string error = null;
-                try { rel = GetLatest(); } catch (Exception e) { error = e.Message; }
-                string local = CarsVI.ModFiles.Local;
-                if (local != null && (rel == null || rel.ZipUrl == null || rel.Version <= ParseVersion(CarsVI.ModFiles.VersionOf(Path.Combine(local, "package")))))
-                {
-                    string v = CarsVI.ModFiles.VersionOf(Path.Combine(local, "package"));
-                    rel = new Release { Tag = "v" + v, Version = ParseVersion(v), Local = local, ZipUrl = "local" };
-                    error = null;
-                }
-                BeginInvoke(new Action(() =>
-                {
-                    SetBusy(false);
-                    offline = error != null;
-                    if (error != null) { Say(string.Format(T("CheckFailed"), error)); return; }
-                    latest = rel;
-                    if (latest.ZipUrl == null) { latest = null; Say(T("NoRelease")); return; }
-                    SayState();
-                }));
-            });
         }
 
         // ---- The mod ----------------------------------------------------------------------------------------
@@ -2260,23 +2105,20 @@ namespace ManualVI
         void InstallMod()
         {
             if (busy || !ReadyToInstall()) return;
-            if (latest == null || latest.ZipUrl == null) { CheckForUpdates(); return; }
-            var rel = latest;
             string dir = larpDir;
             SetBusy(true);
             Task.Factory.StartNew(() =>
             {
                 try
                 {
-                    string files = Unpack(rel);
                     Say(T("Installing"));
                     var log = new StringBuilder();
-                    try { CarsVI.ModFiles.Install(Path.Combine(files, "package"), dir, l => log.AppendLine(l)); }
+                    try { CarsVI.ModFiles.Install(CarsVI.ModFiles.Package, dir, l => log.AppendLine(l)); }
                     catch (Exception e) { log.AppendLine("! " + e); throw; }
                     finally { try { File.WriteAllText(Path.Combine(DataDir, "install.log"), log.ToString(), Encoding.UTF8); } catch { } }
-                    Say(!Runners.BySwitch(dir) ? string.Format(T("Installed"), rel.Tag)
+                    Say(!Runners.BySwitch(dir) ? string.Format(T("Installed"), "v" + AppVersion)
                         : string.Format(LV("تم تثبيت المود {0}. باقي خطوة: افتح صفحة اللعبة في اللانشر، وشغّل CarsVIMod من تبويب Mods.",
-                                           "Mod {0} installed. One step left: open the game's page in your launcher and turn CarsVIMod on in its Mods tab."), rel.Tag));
+                                           "Mod {0} installed. One step left: open the game's page in your launcher and turn CarsVIMod on in its Mods tab."), "v" + AppVersion));
                 }
                 catch (Exception e) { Say(string.Format(T("Failed"), e.Message)); }
                 SetBusy(false);
@@ -2308,27 +2150,10 @@ namespace ManualVI
             });
         }
 
-        // The release zip, checked and unpacked under %LOCALAPPDATA%\ManualVI\releases\<tag>; the folder with package\.
-        string Unpack(Release rel)
-        {
-            if (rel.Local != null) return rel.Local;
-            string root = Path.Combine(DataDir, "releases", rel.Tag);
-            string zip = Path.Combine(DataDir, rel.ZipName);
-            Directory.CreateDirectory(DataDir);
-            Download(rel.ZipUrl, zip, rel.ZipSha256);
-            if (Directory.Exists(root)) Directory.Delete(root, true);
-            ZipFile.ExtractToDirectory(zip, root);
-            File.Delete(zip);
-            string dll = Directory.GetFiles(root, "CarsVIMod.dll", SearchOption.AllDirectories)
-                .FirstOrDefault(f => Path.GetFileName(Path.GetDirectoryName(f)) == "package");
-            if (dll == null)
-                throw new Exception(T("BadZip"));
-            return Path.GetDirectoryName(Path.GetDirectoryName(dll));
-        }
-
         // ---- The app itself ----------------------------------------------------------------------------------
         static string ExePath { get { return Application.ExecutablePath; } }
 
+        // (an older version that brought this one left itself beside it under another name)
         static void CleanOldExe()
         {
             string old = ExePath + ".old";
@@ -2338,33 +2163,5 @@ namespace ManualVI
             }
         }
 
-        // Downloads the release's ManualVI.exe next to this one, swaps it in (a running exe can be renamed) and starts it.
-        void UpdateApp()
-        {
-            if (busy) return;
-            var rel = latest;
-            SetBusy(true);
-            Task.Factory.StartNew(() =>
-            {
-                string fresh = ExePath + ".new";
-                try
-                {
-                    Download(rel.ExeUrl, fresh, rel.ExeSha256);
-                    string old = ExePath + ".old";
-                    if (File.Exists(old)) File.Delete(old);
-                    File.Move(ExePath, old);
-                    File.Move(fresh, ExePath);
-                    Process.Start(new ProcessStartInfo(ExePath, "--updated") { UseShellExecute = false });
-                    BeginInvoke(new Action(Close));
-                }
-                catch (Exception e)
-                {
-                    try { if (!File.Exists(ExePath) && File.Exists(ExePath + ".old")) File.Move(ExePath + ".old", ExePath); } catch { }
-                    try { if (File.Exists(fresh)) File.Delete(fresh); } catch { }
-                    Say(string.Format(T("Failed"), e.Message));
-                    SetBusy(false);
-                }
-            });
-        }
     }
 }

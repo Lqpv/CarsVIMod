@@ -1016,11 +1016,6 @@ fn overlay() {
     }
     let mut command = std::process::Command::new(&program);
     command.arg(hud_file()).arg(std::process::id().to_string());
-    // With its own version the display asks GitHub once for the latest release, and says so on the screen
-    // when that one is newer (Update.cs).
-    if !std::env::var("MANUAL6_UPDATE_CHECK").is_ok_and(|v| v == "0" || v == "off") {
-        command.arg(env!("CARGO_PKG_VERSION"));
-    }
     match command.spawn() {
         Ok(child) => tracing::info!(pid = child.id(), "manual6: gear display started"),
         Err(e) => tracing::warn!(error = %e, "manual6: gear display not started"),

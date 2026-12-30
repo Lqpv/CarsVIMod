@@ -7,6 +7,50 @@
 
 <div dir="rtl">
 
+## رسالة النسخة الأخيرة · 1.9.0
+
+السلام عليكم، شكراً لكل من جرّب المود وبلّغ عن مشكلة فيه.
+
+- **المود كامل والكمال لله:** هذا آخر تحديث للمود. وصل للشكل اللي كنت أبيه له، وما ينقصه شي.
+- **حذفت نظام التحديثات:** عشان أضمن لكم إنه ما يوصلكم أي ملف ضار عن طريقه. البرنامج ما يتحدّث ولا ينزّل أي برنامج من النت، والمود كله
+  موجود داخله.
+- **النسخة نظيفة، لكن حماية مايكروسوفت تعتبرها فيروس:** لأن المود يشتغل داخل اللعبة ويعدّل عليها، فتشتبه فيه بالتخمين. هذي نتيجة فحص نفس
+  الملفات بحوالي 70 برنامج حماية، والكود كله موجود هنا لمن يبي يتأكد.
+- **المعرض مستمر:** السيارات ما وقفت، وبتنزل في [المعرض](https://github.com/Lqpv/CarsVIMod-Showroom) سيارات من تصميمي.
+
+| الملف | كم برنامج اشتبه فيه (اضغط الرقم تشوف التقرير) |
+|---|---|
+| `CarsVIMod.exe` | [**1 / 68**](https://www.virustotal.com/gui/file/b301aa2bb5374653684288572b74a533d744cc0343259925e666b598b9a62005) |
+| `CarsVIMod.dll` | [**1 / 68**](https://www.virustotal.com/gui/file/43c90adcae6f4aef44528425abc1d2eafb8811adeee47434010d4da70bafb853) |
+| `CarsVIMod-Gauge.exe` | [**2 / 70**](https://www.virustotal.com/gui/file/9a70ecf19fb4fe4896192bdba2034cfd4e815480b285567a9aaef6e0641f2941) |
+
+الاشتباه من مايكروسوفت، وفي العداد من SecureAge معها. باقي البرامج ما لقت شي. [تفاصيل أكثر](#تنبيه-الحماية-أو-فيروس)
+
+</div>
+
+## A word on the last version · 1.9.0
+
+Thank you to everyone who tried the mod and reported a problem.
+
+- **This mod is complete:** this is its last update. It is what I wanted it to be, and nothing is missing.
+- **The update system is gone:** I took it out so that no harmful file can ever reach you through it. The app does not update itself or
+  download any program: the whole mod is inside it.
+- **This version is clean, but Microsoft's protection takes it for a virus:** the mod works inside the game and changes it, so it is
+  suspected by guessing. Below is what about 70 antivirus engines said of these same files, and all the code is here for anyone to check.
+- **The showroom goes on:** cars of my design will keep coming to the [showroom](https://github.com/Lqpv/CarsVIMod-Showroom).
+
+| File | Engines that suspected it (press the number for the report) |
+|---|---|
+| `CarsVIMod.exe` | [**1 / 68**](https://www.virustotal.com/gui/file/b301aa2bb5374653684288572b74a533d744cc0343259925e666b598b9a62005) |
+| `CarsVIMod.dll` | [**1 / 68**](https://www.virustotal.com/gui/file/43c90adcae6f4aef44528425abc1d2eafb8811adeee47434010d4da70bafb853) |
+| `CarsVIMod-Gauge.exe` | [**2 / 70**](https://www.virustotal.com/gui/file/9a70ecf19fb4fe4896192bdba2034cfd4e815480b285567a9aaef6e0641f2941) |
+
+The suspicion is Microsoft's, and SecureAge's too for the gauge. The other engines found nothing. [More on this](#a-protection-or-virus-warning)
+
+---
+
+<div dir="rtl">
+
 ## العربية
 
 مود واحد وبرنامج واحد للسيارات في اللعبة (GTA VI، نسخة إكس بوكس **1.0.2.1**) على **كل لانشرات اللعبة** من عائلة larp
@@ -15,7 +59,7 @@
 
 - **المود** `CarsVIMod.dll`: ينحط في مجلد `mods` حق اللانشر. فيه القير العادي بست سرعات، وتعديلات القيادة، وخيارات الكراج،
   وعداد القير، وهو اللي يحمّل سياراتك المركّبة. كل خياراته في منيو واحد داخل اللعبة.
-- **البرنامج** `CarsVIMod.exe`: يثبّت المود ويحدّثه، وفيه إعدادات العداد، و**الورشة**: محرر واحد للتلبيسات وملصقات الزجاج وتركيب السيارات.
+- **البرنامج** `CarsVIMod.exe`: المود كله داخله ويثبّته، وفيه إعدادات العداد، و**الورشة**: محرر واحد للتلبيسات وملصقات الزجاج وتركيب السيارات.
 
 اللي عنده ManualVI أو Czft من قبل: التثبيت يشيل `manual6.dll` و `carloader.dll` القديمين وينقل سياراتك المركّبة لمكانها
 الجديد (`mods\CarsVIMod\cars`)، وإعداداتك وتلبيساتك وملصقاتك تبقى.
@@ -30,34 +74,24 @@
 
 1. سكّر اللعبة.
 2. نزّل **`CarsVIMod.exe`** من صفحة الإصدارات (Releases) وشغّله واضغط "ثبّت المود". يدوّر على مجلد اللانشر بنفسه (أو اختره من
-   "تغيير المجلد": المجلد اللي فيه برنامج اللانشر أو فيه `bin` ومجلد `mods`). ينزّل المود من GitHub ويتأكد إنه نفس اللي
-   في GitHub (SHA-256).
+   "تغيير المجلد": المجلد اللي فيه برنامج اللانشر أو فيه `bin` ومجلد `mods`). المود كله داخل البرنامج، ما ينزّل شي.
 3. للإزالة: زر الحذف في البرنامج (سياراتك المركّبة تبقى).
-
-كل ما تفتح البرنامج يتحقق إذا فيه نسخة جديدة من المود أو منه هو، وإذا فيه يحدّث بضغطة. وصفحة **التحديثات** فيها وش الجديد.
 
 ### تنبيه الحماية أو "فيروس"
 
-**ملفات الإصدار 1.8.1** (الأخير). ما انفحصت على VirusTotal للحين، وهذي أرقامها عشان تتأكد إن ملفك هو الأصلي:
+حماية مايكروسوفت تعتبر البرنامج والمود فيروس، وهو نظيف: يشتغل داخل اللعبة ويعدّل عليها، فتشتبه فيه بالتخمين. والكود كله موجود
+هنا لمن يبي يتأكد.
 
-| الملف | sha256 |
-|---|---|
-| `CarsVIMod-v1.8.1.zip` | `705bb1283024494bef8af976f270bc21a487441e16741a3d6245b32f5bbbf425` |
-| `CarsVIMod.exe` | `bf401fa2caaa759c6714c17fc9dbccaffd777780ca0b03c3413138ae1bce50c6` |
-| `CarsVIMod.dll` | `367cde0be3564e52cdc5a7ce71dddfef80bd491f0fdee1c680d64320304933fc` |
-| `CarsVIMod-Gauge.exe` | `7965ea1dabdc6c0f75030106064b20ca9cb98998ae8dd8e8c239b93a4d3d208d` |
-
-**فحص ملفات الإصدار 1.8.0** في VirusTotal بحوالي 70 برنامج حماية (30 ديسمبر 2026). الرقم يعني كم برنامج اشتبه في الملف، واضغط عليه
-تشوف التقرير كامل:
+**فحص ملفات الإصدار 1.9.0** في VirusTotal (30 ديسمبر 2026)، وأرقامها عشان تتأكد إن ملفك هو الأصلي:
 
 | الملف | النتيجة | sha256 |
 |---|---|---|
-| `CarsVIMod-v1.8.0.zip` | [**0 / 67**](https://www.virustotal.com/gui/file/4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c) | `4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c` |
-| `CarsVIMod.exe` | [**افتح التقرير**](https://www.virustotal.com/gui/file/1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4) | `1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4` |
-| `CarsVIMod.dll` | [**0 / 67**](https://www.virustotal.com/gui/file/9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25) | `9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25` |
-| `CarsVIMod-Gauge.exe` | [**2 / 69**](https://www.virustotal.com/gui/file/904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e) | `904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e` |
+| `CarsVIMod.exe` | [**1 / 68**](https://www.virustotal.com/gui/file/b301aa2bb5374653684288572b74a533d744cc0343259925e666b598b9a62005) | `b301aa2bb5374653684288572b74a533d744cc0343259925e666b598b9a62005` |
+| `CarsVIMod.dll` | [**1 / 68**](https://www.virustotal.com/gui/file/43c90adcae6f4aef44528425abc1d2eafb8811adeee47434010d4da70bafb853) | `43c90adcae6f4aef44528425abc1d2eafb8811adeee47434010d4da70bafb853` |
+| `CarsVIMod-Gauge.exe` | [**2 / 70**](https://www.virustotal.com/gui/file/9a70ecf19fb4fe4896192bdba2034cfd4e815480b285567a9aaef6e0641f2941) | `9a70ecf19fb4fe4896192bdba2034cfd4e815480b285567a9aaef6e0641f2941` |
+| `CarsVIMod-v1.9.0.zip` | ما انفحص لحاله، وفيه `CarsVIMod.dll` و `CarsVIMod-Gauge.exe` نفسهم | `bfff94091c6ae8a72e34a077b797108fdf1bbaac4e39a547c8754af43a4bcbcf` |
 
-الاشتباه في العداد من CrowdStrike و SecureAge بس، والباقي ما لقى فيه شي. النتيجة ممكن تتغير مع الوقت.
+الاشتباه من مايكروسوفت، وفي العداد من SecureAge معها. النتيجة ممكن تتغير مع الوقت.
 
 - **نافذة زرقاء "Windows protected your PC"**: معناها إن ويندوز ما يعرف الملف لأنه جديد ومو موقّع بشهادة مدفوعة، مو إنه لقى
   فيه فيروس. إذا نزّلته من هنا اضغط **More info** وبعدها **Run anyway**.
@@ -66,14 +100,13 @@
   التنبيه في [Issues](https://github.com/Lqpv/CarsVIMod/issues).
 - **التحميل من هنا بس**: صفحة الإصدارات في هذا المستودع هي المكان الوحيد الرسمي. أي نسخة من موقع أو قناة ثانية لا تشغّلها.
 - **كيف تتأكد من ملفك**: في صفحة الإصدار جنب كل ملف رقم `sha256`. افتح PowerShell في مجلد التنزيل واكتب
-  `Get-FileHash .\CarsVIMod.exe` وقارن الرقمين: إذا نفس الشي فملفك هو الأصلي، وإذا اختلفوا احذفه ونزّله من جديد. البرنامج
-  يسوي هذا الفحص بنفسه للمود وللتحديثات اللي ينزّلها.
+  `Get-FileHash .\CarsVIMod.exe` وقارن الرقمين: إذا نفس الشي فملفك هو الأصلي، وإذا اختلفوا احذفه ونزّله من جديد.
 - **وش يشتغل في جهازك**: `CarsVIMod.exe` لما تفتحه أنت، و `CarsVIMod.dll` داخل اللعبة، و `CarsVIMod-Gauge.exe` يرسم العداد
   والمنيو فوق اللعبة ويقفل معها. ما فيه شي يشتغل مع ويندوز. والكود كله موجود هنا وتقدر تقراه.
 
 ### البرنامج
 
-- **الرئيسية**: تثبيت المود وتحديثه وحذفه، ومجلد اللانشر، و**سوّ تقرير**: ملف نصي صغير فيه السجلات وحال سياراتك، بدون اسمك، ترسله أنت لمن يساعدك. البرنامج ما يرسل شي لحاله.
+- **الرئيسية**: تثبيت المود وحذفه، ومجلد اللانشر، و**سوّ تقرير**: ملف نصي صغير فيه السجلات وحال سياراتك، بدون اسمك، ترسله أنت لمن يساعدك. البرنامج ما يرسل شي لحاله.
 - **المميزات**: معاينة لمنيو المود مثل ما يطلع في اللعبة. حرّك الماوس على الصفوف واقرا شرح كل خيار، واضغط عليه تجربه. معاينة بس، ما تغيّر شي في لعبتك.
 - **العداد**: شكل عداد القير (عدادين، دائري، رقمي، رياضي، بسيط) ولونه (6 ألوان) وحجمه ووضوحه، وتسحبه لأي مكان في الشاشة.
   التغيير ينحفظ على طول، وإذا اللعبة شغالة يتغير فيها خلال ثانية.
@@ -88,7 +121,7 @@
   - **جنوطي**: جنوط سياراتك المركّبة، وأي جنط تضيفه لحاله من ملف (glb أو gltf أو obj أو yft أو ydr). تغيّر اسمه أو تحذفه.
   - **المعرض**: سيارات مجرّبة بصورها وملاحظاتها من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom). تختار السيارة،
     ينزل موديلها هي بس، وينفتح في قسم التركيب بإعداداته. المعرض فيه الموديل وإعداداته فقط، والبرنامج يبني السيارة على لعبتك.
-- **التحديثات**: وش تغيّر في كل نسخة.
+- **التحديثات**: رسالة النسخة الأخيرة.
 - **الإعدادات**: مجلد اللانشر، ومجلد ملفات اللعبة، وخيار التركيب المتقدم.
 - **دليل المصمم**: شرح لمصممين السيارات في Blender وغيره: الأسماء والمقاسات والأنوار والأبواب والداخلية، ملفات PDF تتحمّل من [معرض CarsVIMod](https://github.com/Lqpv/CarsVIMod-Showroom/tree/main/guide).
 
@@ -153,7 +186,7 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 
 - **عداد القير**: عداد فوق اللعبة وأنت سايق، فيه القير والسرعة (الحقيقية من فيزياء اللعبة) والـ rpm والبنزين ونوع الدفع، ويشتغل
   مع ملء الشاشة. شكله ولونه وحجمه ووضوحه ومكانه ووحدة السرعة تغيّرها من صفحة العداد في المنيو أو في البرنامج. يطلع وأنت راكب سيارة ويختفي لما تنزل أو توقف اللعبة (للحين
-  ممكن يرمش أحياناً أو يتأخر في الاختفاء، وبنصلحه في تحديث جاي).
+  ممكن يرمش أحياناً أو يتأخر في الاختفاء).
 - **المنيو داخل اللعبة** (R1 + → أو Home): كل خيار له أيقونة وتحت الخيارات سطر يشرح الخيار اللي أنت عليه. فيه نوع الدفع، وتشغيل
   القير العادي وإطفاؤه، وزر "العداد ولوحة الأداء" يفتح صفحة العداد ومعها إعدادات لوحة الأداء، وزر "إعدادات المنيو" فيه
   مكان المنيو (يسار، بالنص، يمين) وحجمه، واللغة (عربي أو إنجليزي) آخر خيار في الصفحة الرئيسية (✕ أو Enter يدخل، ○ أو Esc يرجع). وهو مفتوح، أزراره ما توصل للعبة (ما يطلع الجوال).
@@ -246,8 +279,6 @@ R1 + → أو Home، وتختار أزرار ثانية من صفحة الممي
 - `MANUAL6=0` يطفي جزء القير والكراج، و `CARSVIMOD_CARS=0` يطفي جزء السيارات المركّبة، و `MANUAL6_OVERLAY=0` يطفي العداد والمنيو.
 - `MANUAL6_MENU_KEY` يغيّر زر المنيو بدل Home (رقم الزر، مثلاً `0x76` لزر F7).
 - السجلات جنب مجلد `mods`: `logs\manual6.log` و `logs\carsvimod-cars.log`.
-- أول ما تشتغل اللعبة يشيّك المود على آخر إصدار في GitHub، وإذا فيه تحديث يطلع تنبيه فوق الشاشة (التحديث نفسه من
-  `CarsVIMod.exe`). `MANUAL6_UPDATE_CHECK=0` يطفّي الفحص.
 
 ### شكر
 
@@ -279,7 +310,7 @@ gauge) and **Czft** (your own cars in the game). The mod never goes by the runne
 
 - **The mod** `CarsVIMod.dll` goes in the runner's `mods` folder: the six-speed manual gearbox, the driving changes, the
   garage options, the gear gauge, and the loader of your installed cars. All its options are in one in-game menu.
-- **The app** `CarsVIMod.exe` installs and updates the mod, holds the gauge settings, and the **workshop**: one editor
+- **The app** `CarsVIMod.exe` has the whole mod inside it and installs it, holds the gauge settings, and the **workshop**: one editor
   for liveries, window stickers and installing cars.
 
 Coming from ManualVI or Czft: the install removes the old `manual6.dll` and `carloader.dll` and moves your installed cars
@@ -296,34 +327,25 @@ to their new place (`mods\CarsVIMod\cars`); your settings, liveries and stickers
 
 1. Close the game.
 2. Download **`CarsVIMod.exe`** from the Releases page, run it and press "Install the mod". It finds the runner's folder
-   itself (or pick it with "Change folder": the folder with the runner's program, or with `bin` and a `mods` folder). It
-   downloads the mod from GitHub and checks it against GitHub's SHA-256.
+   itself (or pick it with "Change folder": the folder with the runner's program, or with `bin` and a `mods` folder). The
+   whole mod is inside the app; nothing is downloaded.
 3. To remove it: the app's remove button (your installed cars stay).
-
-Each time the app opens it checks for a newer mod or app and updates on a press. The **Updates** page lists what is new.
 
 ### A protection or "virus" warning
 
-**The files of version 1.8.1** (the latest). Not scanned on VirusTotal yet; their numbers, to check that yours is the original:
+Microsoft's protection takes the app and the mod for a virus, and they are clean: they work inside the game and change it, so
+it suspects them by guessing. All the code is here for anyone to check.
 
-| File | sha256 |
-|---|---|
-| `CarsVIMod-v1.8.1.zip` | `705bb1283024494bef8af976f270bc21a487441e16741a3d6245b32f5bbbf425` |
-| `CarsVIMod.exe` | `bf401fa2caaa759c6714c17fc9dbccaffd777780ca0b03c3413138ae1bce50c6` |
-| `CarsVIMod.dll` | `367cde0be3564e52cdc5a7ce71dddfef80bd491f0fdee1c680d64320304933fc` |
-| `CarsVIMod-Gauge.exe` | `7965ea1dabdc6c0f75030106064b20ca9cb98998ae8dd8e8c239b93a4d3d208d` |
-
-**The files of version 1.8.0, scanned** on VirusTotal by about 70 antivirus engines (30 December 2026). The number is how many
-engines suspected the file; press it for the full report:
+**The files of version 1.9.0, scanned** on VirusTotal (30 December 2026), and their numbers, to check that yours is the original:
 
 | File | Result | sha256 |
 |---|---|---|
-| `CarsVIMod-v1.8.0.zip` | [**0 / 67**](https://www.virustotal.com/gui/file/4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c) | `4a46b9eea1c738645c82bf89e0d50427d7dfbb45b4841421775b85505893659c` |
-| `CarsVIMod.exe` | [**Open the report**](https://www.virustotal.com/gui/file/1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4) | `1ccaf185c7bf56c44e239eb9d697b952d8dfb75a2c8a9ae6ca22ef4409793cc4` |
-| `CarsVIMod.dll` | [**0 / 67**](https://www.virustotal.com/gui/file/9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25) | `9a6569575caa8b46b8e043272490f5176872079dccb8cac6875597bcc2fd7c25` |
-| `CarsVIMod-Gauge.exe` | [**2 / 69**](https://www.virustotal.com/gui/file/904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e) | `904da465264ef3c71278fd455008419fc973b47fd7ef712da4d7fd185aa3b11e` |
+| `CarsVIMod.exe` | [**1 / 68**](https://www.virustotal.com/gui/file/b301aa2bb5374653684288572b74a533d744cc0343259925e666b598b9a62005) | `b301aa2bb5374653684288572b74a533d744cc0343259925e666b598b9a62005` |
+| `CarsVIMod.dll` | [**1 / 68**](https://www.virustotal.com/gui/file/43c90adcae6f4aef44528425abc1d2eafb8811adeee47434010d4da70bafb853) | `43c90adcae6f4aef44528425abc1d2eafb8811adeee47434010d4da70bafb853` |
+| `CarsVIMod-Gauge.exe` | [**2 / 70**](https://www.virustotal.com/gui/file/9a70ecf19fb4fe4896192bdba2034cfd4e815480b285567a9aaef6e0641f2941) | `9a70ecf19fb4fe4896192bdba2034cfd4e815480b285567a9aaef6e0641f2941` |
+| `CarsVIMod-v1.9.0.zip` | not scanned by itself; it holds the same `CarsVIMod.dll` and `CarsVIMod-Gauge.exe` | `bfff94091c6ae8a72e34a077b797108fdf1bbaac4e39a547c8754af43a4bcbcf` |
 
-The gauge is suspected by CrowdStrike and SecureAge only; the others found nothing in it. Results can change with time.
+The suspicion is Microsoft's, and SecureAge's too for the gauge. Results can change with time.
 
 - **The blue "Windows protected your PC" window** means Windows does not know the file, because it is new and not signed
   with a paid certificate; it does not mean a virus was found. If you downloaded it from here, press **More info** then
@@ -336,14 +358,14 @@ The gauge is suspected by CrowdStrike and SecureAge only; the others found nothi
   other site or channel.
 - **Checking your file:** the release page shows a `sha256` number beside each file. Open PowerShell in your downloads
   folder, type `Get-FileHash .\CarsVIMod.exe` and compare the two: the same number means it is the original; if they
-  differ, delete the file and download it again. The app does this check itself for the mod and the updates it downloads.
+  differ, delete the file and download it again.
 - **What runs on your computer:** `CarsVIMod.exe` when you open it, `CarsVIMod.dll` inside the game, and
   `CarsVIMod-Gauge.exe`, which draws the gauge and the menu over the game and closes with it. Nothing starts with Windows.
   All the source is here to read.
 
 ### The app
 
-- **Home**: install, update and remove the mod; the runner's folder; and **Report**: one small text file with the logs and the state of your cars, without your name, for you to send to whoever helps. The app sends nothing by itself.
+- **Home**: install and remove the mod; the runner's folder; and **Report**: one small text file with the logs and the state of your cars, without your name, for you to send to whoever helps. The app sends nothing by itself.
 - **Features**: a preview of the mod's menu as it shows in the game. Move the mouse over the rows to read each option's
   note and click one to try it. A preview only: nothing changes in your game.
 - **Gauge**: the gear gauge's style (dual, round, digital, sport, minimal), colour (6), size and opacity, dragged to any
@@ -363,7 +385,7 @@ The gauge is suspected by CrowdStrike and SecureAge only; the others found nothi
   - **Gallery**: tried cars with their pictures and notes, from the [CarsVIMod showroom](https://github.com/Lqpv/CarsVIMod-Showroom).
     Pick a car: only its model is downloaded, and it opens in Install with its settings. The showroom holds the model and
     its settings only; the program builds the car on your own game.
-- **Updates**: what changed in each version.
+- **Updates**: a word on the last version.
 - **Settings**: the runner's folder, the game's files, and the advanced way of installing.
 - **Designers**: guides for people who draw cars in Blender and other 3D programs (names, sizes, lamps, doors, cabin), PDF files downloaded from the [CarsVIMod showroom](https://github.com/Lqpv/CarsVIMod-Showroom/tree/main/guide).
 
@@ -418,7 +440,7 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
 
 - **Gear gauge**: drawn over the game (full screen too) while you drive: gear, speed (the real one, from the game's physics), rpm, throttle
   and drive layout. Style, colours, size, opacity, place and speed unit are set on the menu's gauge page or the app's. It shows in a car and hides on foot or while the game is paused (it may
-  still flicker now and then or hide late; a later update will fix that). `MANUAL6_OVERLAY=0` turns it off.
+  still flicker now and then or hide late). `MANUAL6_OVERLAY=0` turns it off.
 - **In-game menu** (R1 + → or Home): every row has an icon, and a line under the rows says what the selected one
   does. Drive layout, manual gearbox on / off, "Gauge and performance", which opens the gauge's page with the
   performance panel's settings, "Menu settings": the menu's place (left, centre, right) and size, and the language
@@ -501,8 +523,6 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
   Cars of the same model nearby may drive the same way while it is switched. `MANUAL6_MENU_KEY` sets another menu
   key than Home (a virtual-key code, e.g. `0x76` for F7).
 - `MANUAL6=0` turns the whole mod off. Log: `logs\manual6.log` beside the `mods` folder the mod is in.
-- When the game starts the mod asks GitHub for its latest release; if there is a newer one, a note at the top of
-  the screen says so (the update itself is done with `CarsVIMod.exe`). `MANUAL6_UPDATE_CHECK=0` turns the check off.
 - **Your own window stickers** (from the app): two new garage rows under Decals, windscreen and rear window, with
   the pictures and texts you put in the app's workshop (Stickers). Fitted like any garage sticker.
 - **Your own livery** (from the app): the "Mystery Paint Job" item of the garage's My Creations row (the game's Willie's Creations, moved to the PRO BUILDS tab) becomes
@@ -550,7 +570,6 @@ Works with XInput pads, with DualSense / DualShock 4 pads the runner reads itsel
   and the menu.
 - `MANUAL6_MENU_KEY` changes the menu's key from Home (a key number, for example `0x76` for F7).
 - Logs beside the `mods` folder: `logs\manual6.log` and `logs\carsvimod-cars.log`.
-- `MANUAL6_UPDATE_CHECK=0` turns off the in-game check for a newer release.
 
 ### Build
 

@@ -967,7 +967,7 @@ namespace Czft
             }
             if (page == 3)
             {
-                showScroll = Math.Max(0, Math.Min(Math.Max(0, showCars.Count - ShowRows), showScroll - Math.Sign(e.Delta)));
+                showScroll = Math.Max(0, Math.Min(Math.Max(0, showCars.Count - ShowTiles), showScroll - Math.Sign(e.Delta)));
                 Invalidate();
                 return;
             }

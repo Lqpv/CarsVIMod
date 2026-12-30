@@ -11,6 +11,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -44,14 +45,14 @@ namespace Czft
 
         readonly List<ShowCar> showCars = new List<ShowCar>();
         readonly Dictionary<string, Image> showPics = new Dictionary<string, Image>();
+        readonly Dictionary<string, Image> showSmall = new Dictionary<string, Image>();      // the same pictures, at the size of a tile
         readonly HashSet<string> showAsked = new HashSet<string>();
         int showState;                      // 0 not read yet, 1 reading, 2 read, 3 could not be read
-        int showScroll;
+        int showScroll, showAt;             // the first tile of the strip, and the car on the page
         string showNote = "", showGetting;  // the car being downloaded (its id), or null
         int showPct;
         string pendingNames;                // the pieces' names of a showroom car, for the work folder it is about to get
-        const int ShowRows = 2;
-        const float ShowH = 200, ShowTop = 160;
+        const int ShowTiles = 5;
 
         static string ShowDir { get { return Path.Combine(DataDir, "showroom"); } }
         static string ShowRoot { get { string e = Environment.GetEnvironmentVariable("CARSVI_SHOWROOM"); return string.IsNullOrEmpty(e) ? ShowBase : e; } }
@@ -160,33 +161,33 @@ namespace Czft
                 BeginInvoke(new Action(() =>
                 {
                     if (err != null) { showState = 3; showNote = Two.T("ما قدرت أقرا قائمة المعرض: ", "The gallery list could not be read: ") + err; }
-                    else { showCars.Clear(); showCars.AddRange(list); showState = 2; showScroll = 0; }
+                    else { showCars.Clear(); showCars.AddRange(list); showState = 2; showScroll = 0; showAt = 0; }
                     Invalidate();
                 }));
             });
         }
 
-        // The car's picture, or null while it is on its way (asked for once).
-        Image ShowPic(ShowCar c)
+        // One of the car's pictures (small: at the size of a tile), or null while it is on its way (asked for once).
+        Image ShowPic(ShowCar c, int at, bool small)
         {
-            if (c.Pictures.Count == 0) return null;
-            int at = Math.Max(0, Math.Min(c.Pictures.Count - 1, c.Shown));
+            if (at < 0 || at >= c.Pictures.Count) return null;
             string key = c.Id + "#" + at; Image img;
-            if (showPics.TryGetValue(key, out img)) return img;
+            if ((small ? showSmall : showPics).TryGetValue(key, out img)) return img;
             if (!showAsked.Add(key)) return null;
             string address = c.Pictures[at];
             ThreadPool.QueueUserWorkItem(delegate
             {
-                Image got = null;
+                Image got = null, tile = null;
                 try
                 {
                     // (kept under the picture's own name: a picture that was changed in the list has a new name and is fetched anew)
                     string file = Path.Combine(ShowDir, c.Id, ShowSafe(Path.GetFileName(address.Replace('\\', '/'))));
                     if (!File.Exists(file) || new FileInfo(file).Length == 0) ShowFetch(address, file, null);
                     using (var m = new MemoryStream(File.ReadAllBytes(file))) using (var raw = Image.FromStream(m)) got = new Bitmap(raw);
+                    tile = new Bitmap(got, 384, Math.Max(1, 384 * got.Height / got.Width));
                 }
                 catch { }
-                BeginInvoke(new Action(() => { showPics[key] = got; Invalidate(); }));
+                BeginInvoke(new Action(() => { showPics[key] = got; showSmall[key] = tile; Invalidate(); }));
             });
             return null;
         }
@@ -309,18 +310,54 @@ namespace Czft
             Open(file, new Inst { Key = "S:" + c.Id, Car = c.Title, Info = "", Made = made });
         }
 
+        // A picture that fills its frame, cut at the sides it runs over.
+        void ShowFrame(Graphics g, Image img, RectangleF r, float rad, string none)
+        {
+            Fill(g, r, rad, A(255, 12, 12, 14));
+            if (img == null) { Txt(g, none, F(13, false), A(110, 255, 255, 255), r, 1); return; }
+            float k = Math.Max(r.Width / img.Width, r.Height / img.Height), sw = r.Width / k, sh = r.Height / k;
+            var st = g.Save(); var real = Real(r);
+            using (var path = Round(r, rad)) g.SetClip(path);
+            Upright(g, () => g.DrawImage(img, real, new RectangleF((img.Width - sw) / 2, (img.Height - sh) / 2, sw, sh), GraphicsUnit.Pixel));
+            g.Restore(st);
+        }
+
+        // An arrow in a round button. `on` points to the page's end (left in Arabic), the way the list goes.
+        void ShowArrow(Graphics g, string id, RectangleF r, bool on, Action act)
+        {
+            Fill(g, r, r.Width / 2, Hov(id) ? A(235, 70, 70, 74) : A(170, 12, 12, 14));
+            Border(g, r, r.Width / 2, A(60, 255, 255, 255));
+            float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, d = on ? 3 : -3;
+            using (var pen = new Pen(Color.White, 2) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                g.DrawLines(pen, new[] { new PointF(cx + d, cy - 6), new PointF(cx - d, cy), new PointF(cx + d, cy + 6) });
+            AddHot(id, r, act);
+        }
+
+        // The page: the picked car, large, with its notes beside it, and every car in a strip below.
         void DrawShowroom(Graphics g)
+        {
+            // laid out like the other pages and drawn larger, about the middle of the window, with its hot places
+            const float k = 1.2f, cx = W / 2f, cy = 395;
+            var st = g.Save(); int from = hots.Count;
+            g.TranslateTransform(cx, cy); g.ScaleTransform(k, k); g.TranslateTransform(-cx, -cy);
+            DrawShowPage(g);
+            g.Restore(st);
+            for (int i = from; i < hots.Count; i++) { var r = hots[i].Rect; hots[i].Rect = new RectangleF(cx + (r.X - cx) * k, cy + (r.Y - cy) * k, r.Width * k, r.Height * k); }
+        }
+
+        void DrawShowPage(Graphics g)
         {
             var card = M(24, 74, 952, 530);
             Fill(g, card, 16, A(240, 17, 17, 19));
             Border(g, card, 16, A(34, 255, 255, 255));
-            Txt(g, Two.T("المعرض", "Gallery"), F(22, true), Color.White, M(48, 90, 500, 34));
-            Txt(g, Two.T("سيارات مجرّبة في اللعبة بصورها وملاحظاتها. اختر اللي تبيها: ينزل موديلها هي بس، وينفتح في المحرر بإعداداته جاهز للتركيب.", "Cars tried in the game, with pictures and notes. Pick one: only its model is downloaded, and it opens ready to install."), F(13, false), A(170, 255, 255, 255), M(48, 124, 760, 24));
-            var re = M(826, 96, 130, 36);
-            Fill(g, re, 10, Hov("showre") ? A(235, 55, 55, 57) : A(200, 28, 28, 30));
-            Border(g, re, 10, A(90, 255, 255, 255));
-            Txt(g, Two.T("حدّث القائمة", "Refresh"), F(14, true), Color.White, re, 1);
-            AddHot("showre", re, () => { if (showGetting == null) { showAsked.Clear(); showPics.Clear(); ShowLoad(true); Invalidate(); } });
+            Txt(g, Two.T("المعرض", "Gallery"), F(22, true), Color.White, M(44, 84, 200, 36));
+            bool said = showNote != "" && showState == 2;
+            Txt(g, said ? showNote : Two.T("سيارات من تصميمي، مجرّبة في اللعبة", "Cars of my design, tried in the game"), F(13, said), A(said ? 235 : 160, 255, 255, 255), M(150, 86, 640, 34));
+            var re = M(826, 85, 130, 32);
+            Fill(g, re, 16, Hov("showre") ? A(235, 55, 55, 57) : A(200, 28, 28, 30));
+            Border(g, re, 16, A(60, 255, 255, 255));
+            Txt(g, Two.T("حدّث القائمة", "Refresh"), F(13, true), Color.White, re, 1);
+            AddHot("showre", re, () => { if (showGetting == null) { showNote = ""; showAsked.Clear(); showPics.Clear(); showSmall.Clear(); ShowLoad(true); Invalidate(); } });
 
             if (showState == 0) ShowLoad(false);
             if (showState != 2 || showCars.Count == 0)
@@ -331,74 +368,106 @@ namespace Czft
                 Txt(g, showNote, F(13, false), A(225, 255, 255, 255), M(44, 572, 912, 26), 1);
                 return;
             }
-            showScroll = Math.Max(0, Math.Min(showScroll, Math.Max(0, showCars.Count - ShowRows)));
-            for (int i = 0; i < ShowRows && showScroll + i < showCars.Count; i++)
+            showAt = Math.Max(0, Math.Min(showAt, showCars.Count - 1));
+            DrawShowCar(g, showCars[showAt]);
+            DrawShowStrip(g);
+        }
+
+        void DrawShowCar(Graphics g, ShowCar c)
+        {
+            c.Shown = Math.Max(0, Math.Min(c.Shown, c.Pictures.Count - 1));
+            var pr = M(44, 126, 592, 333);
+            ShowFrame(g, ShowPic(c, c.Shown, false) ?? ShowPic(c, c.Shown, true), pr, 14, c.Pictures.Count == 0 ? Two.T("بدون صورة", "No picture") : "...");
+            Border(g, pr, 14, A(40, 255, 255, 255));
+            if (c.Pictures.Count > 1)
             {
-                ShowCar c = showCars[showScroll + i];
-                float y = ShowTop + i * ShowH;
-                var r = M(44, y, 912, ShowH - 10);
-                Fill(g, r, 12, A(150, 28, 28, 30));
-                Border(g, r, 12, A(26, 255, 255, 255));
-
-                var pr = M(56, y + 12, 296, 166);
-                Fill(g, pr, 10, A(255, 12, 12, 14));
-                Image img = ShowPic(c);
-                if (img != null)
+                AddHot("showpic", pr, () => { c.Shown = (c.Shown + 1) % c.Pictures.Count; });
+                // its other pictures, along the foot of the large one
+                int n = Math.Min(6, c.Pictures.Count);
+                float w = 74, gap = 8, all = n * w + (n - 1) * gap;
+                Fill(g, M(44 + (592 - all) / 2 - 8, 399, all + 16, 54), 12, A(150, 8, 8, 10));
+                for (int i = 0; i < n; i++)
                 {
-                    // the picture fills its frame, cut at the sides it runs over
-                    float k = Math.Max(pr.Width / img.Width, pr.Height / img.Height), sw = pr.Width / k, sh = pr.Height / k;
-                    var st = g.Save(); var real = Real(pr);
-                    using (var path = Round(pr, 10)) g.SetClip(path);
-                    Upright(g, () => g.DrawImage(img, real, new RectangleF((img.Width - sw) / 2, (img.Height - sh) / 2, sw, sh), GraphicsUnit.Pixel));
-                    g.Restore(st);
+                    int at = i; string id = "showth" + i;
+                    var t = M(44 + (592 - all) / 2 + i * (w + gap), 405, w, 42);
+                    ShowFrame(g, ShowPic(c, i, true), t, 7, "");
+                    if (i != c.Shown) Fill(g, t, 7, A(Hov(id) ? 20 : 110, 0, 0, 0));
+                    Border(g, t, 7, A(i == c.Shown ? 255 : 60, 255, 255, 255), i == c.Shown ? 2 : 1);
+                    AddHot(id, t, () => { c.Shown = at; });
                 }
-                else Txt(g, c.Pictures.Count == 0 ? Two.T("بدون صورة", "No picture") : "...", F(13, false), A(120, 255, 255, 255), pr, 1);
-                Border(g, pr, 10, A(40, 255, 255, 255));
-                if (c.Pictures.Count > 1)
-                {
-                    Txt(g, (c.Shown + 1) + " / " + c.Pictures.Count, F(11, true), Color.White, new RectangleF(pr.X + 8, pr.Bottom - 24, 60, 18), 0, false, true);
-                    ShowCar pick = c;
-                    AddHot("showpic" + (showScroll + i), pr, () => { pick.Shown = (pick.Shown + 1) % pick.Pictures.Count; });
-                }
-
-                Txt(g, c.Title, F(18, true), Color.White, M(366, y + 10, 420, 30), 0, false, true);
-                string notes = string.Join("\r\n", c.Notes.Select(n => "• " + n));
-                Txt(g, notes, F(12, false), A(205, 255, 255, 255), M(366, y + 40, 420, 108), 0, true);
-                string by = (c.Credit != "" ? Two.T("الموديل: ", "Model: ") + c.Credit : "") + (c.License != "" ? "  ·  " + c.License : "");
-                Txt(g, by, F(11, false), A(140, 255, 255, 255), M(366, y + 150, 420, 20));
-                if (c.Page.StartsWith("https://"))
-                {
-                    string page0 = c.Page;
-                    AddHot("showby" + (showScroll + i), M(366, y + 150, 420, 20), () => { try { System.Diagnostics.Process.Start(page0); } catch { } });
-                }
-
-                bool have = ShowHas(c), mine = showGetting == c.Id;
-                var b = M(800, y + 58, 144, 44);
-                string id = "showget" + (showScroll + i);
-                if (mine)
-                {
-                    Fill(g, b, 10, A(200, 28, 28, 30));
-                    Fill(g, new RectangleF(b.Right - b.Width * showPct / 100f, b.Y, b.Width * showPct / 100f, b.Height), 10, A(120, Violet.R, Violet.G, Violet.B));
-                    Txt(g, showPct + "%", F(15, true), Color.White, b, 1);
-                }
-                else
-                {
-                    Grad(g, b, 10, Violet, Pink, 0f);
-                    if (Hov(id)) Fill(g, b, 10, A(30, 255, 255, 255));
-                    Txt(g, have ? Two.T("افتح في المحرر", "Open in editor") : Two.T("نزّل وافتح", "Download"), F(15, true), Color.White, b, 1);
-                    ShowCar pick = c;
-                    AddHot(id, b, () => ShowGet(pick));
-                }
-                Txt(g, have ? Two.T("نازل عندك", "Downloaded") : ShowSize(c.Size), F(11.5f, false), A(150, 255, 255, 255), M(800, y + 106, 144, 20), 1);
-                if (c.Tested != "") Txt(g, Two.T("مجرّبة على ", "Tested on ") + c.Tested, F(11, false), A(130, 255, 255, 255), M(800, y + 126, 144, 20), 1);
             }
-            if (showCars.Count > ShowRows)
+
+            const float x = 654, iw = 302;
+            float size = 21;
+            while (size > 13 && g.MeasureString(Two.S(c.Title), F(size, true)).Width > iw) size -= 1;
+            Txt(g, c.Title, F(size, true), Color.White, M(x, 126, iw, 32), 0, false, true);
+            string by = (c.Credit != "" ? Two.T("الموديل: ", "Model: ") + c.Credit : "") + (c.License != "" ? "  ·  " + c.License : "");
+            bool link = c.Page.StartsWith("https://");
+            float small = 11.5f;
+            while (small > 8.5f && g.MeasureString(Two.S(by), F(small, false)).Width > iw - 2) small -= 0.5f;
+            Txt(g, by, F(small, false), A(link && Hov("showby") ? 235 : 145, 255, 255, 255), M(x, 158, iw, 20));
+            if (link) { string page0 = c.Page; AddHot("showby", M(x, 158, iw, 20), () => { try { System.Diagnostics.Process.Start(page0); } catch { } }); }
+            Fill(g, M(x, 186, iw, 1), 0, A(30, 255, 255, 255));
+
+            // the notes, as large as they fit
+            float top = 0, line = 13.5f;
+            const float room = 196;
+            for (; line > 10.5f; line -= 0.5f)
             {
-                float track = ShowRows * ShowH - 10, thumb = track * ShowRows / showCars.Count, top = ShowTop + (track - thumb) * showScroll / (showCars.Count - ShowRows);
-                Fill(g, M(962, ShowTop, 3, track), 1.5f, A(25, 255, 255, 255));
-                Fill(g, M(962, top, 3, thumb), 1.5f, A(120, 255, 255, 255));
+                top = 0;
+                foreach (string s in c.Notes) top += g.MeasureString(Two.S(s), F(line, false), new SizeF(iw - 16, 1000)).Height + 6;
+                if (top <= room) break;
             }
-            Txt(g, showNote, F(13, false), A(225, 255, 255, 255), M(44, 572, 912, 26), 1);
+            top = 194;
+            foreach (string s in c.Notes)
+            {
+                float h = g.MeasureString(Two.S(s), F(line, false), new SizeF(iw - 16, 1000)).Height + 1;
+                if (top + h > 194 + room + 8) break;
+                Fill(g, M(x + 2, top + line * 0.72f, 5, 5), 2.5f, A(170, 255, 255, 255));
+                Txt(g, s, F(line, false), A(212, 255, 255, 255), M(x + 14, top, iw - 14, h + 4), 0, true);
+                top += h + 5;
+            }
+
+            bool have = ShowHas(c), mine = showGetting == c.Id;
+            string foot = (have ? Two.T("نازل عندك", "Downloaded") : ShowSize(c.Size)) + (c.Tested != "" ? "   ·   " + Two.T("مجرّبة على ", "Tested on ") + c.Tested : "");
+            Txt(g, foot, F(11.5f, false), A(145, 255, 255, 255), M(x, 392, iw, 20));
+            var b = M(x, 415, iw, 44);
+            if (mine)
+            {
+                Fill(g, b, 12, A(220, 34, 34, 37));
+                if (showPct > 2) Fill(g, new RectangleF(b.Right - b.Width * showPct / 100f, b.Y, b.Width * showPct / 100f, b.Height), 12, A(130, Violet.R, Violet.G, Violet.B));
+                Txt(g, showPct + "%", F(15, true), Color.White, b, 1);
+            }
+            else
+            {
+                bool wait = showGetting != null;
+                if (wait) Fill(g, b, 12, A(255, 53, 53, 55)); else Grad(g, b, 12, Violet, Pink, 0f);
+                if (Hov("showget")) Fill(g, b, 12, A(40, 255, 255, 255));
+                Txt(g, have ? Two.T("افتح في المحرر", "Open in editor") : Two.T("نزّل وافتح في المحرر", "Download and open"), F(16, true), wait ? A(150, 255, 255, 255) : Theme.OnAccent, b, 1);
+                if (!wait) AddHot("showget", b, () => ShowGet(c));
+            }
+        }
+
+        void DrawShowStrip(Graphics g)
+        {
+            int n = showCars.Count; const float w = 176, h = 122, y = 472; const float gap = (912 - ShowTiles * w) / (ShowTiles - 1);
+            showScroll = Math.Max(0, Math.Min(showScroll, Math.Max(0, n - ShowTiles)));
+            for (int i = 0; i < ShowTiles && showScroll + i < n; i++)
+            {
+                int at = showScroll + i; ShowCar c = showCars[at]; string id = "showcar" + at; bool on = at == showAt;
+                var r = M(44 + i * (w + gap), y, w, h);
+                Fill(g, r, 11, on ? A(255, 52, 52, 56) : Hov(id) ? A(220, 40, 40, 43) : A(150, 28, 28, 30));
+                var p = M(44 + i * (w + gap) + 5, y + 5, w - 10, 88);
+                ShowFrame(g, ShowPic(c, 0, true), p, 8, c.Pictures.Count == 0 ? Two.T("بدون صورة", "No picture") : "...");
+                if (!on && !Hov(id)) Fill(g, p, 8, A(70, 0, 0, 0));
+                Border(g, r, 11, A(on ? 230 : 30, 255, 255, 255), on ? 1.6f : 1);
+                float size = 12.5f;
+                while (size > 9.5f && g.MeasureString(Two.S(c.Title), F(size, on)).Width > w - 10) size -= 0.5f;
+                Txt(g, c.Title, F(size, on), A(on ? 255 : 200, 255, 255, 255), M(44 + i * (w + gap) + 4, y + 95, w - 8, 24), 1, false, true);
+                AddHot(id, r, () => { showAt = at; if (showGetting == null) showNote = ""; });
+            }
+            if (showScroll > 0) ShowArrow(g, "showback", M(30, y + 32, 32, 32), false, () => { showScroll--; });
+            if (showScroll + ShowTiles < n) ShowArrow(g, "shownext", M(938, y + 32, 32, 32), true, () => { showScroll++; });
         }
     }
 }

@@ -1,5 +1,5 @@
-// CarsVIMod.exe: what the two halves of the program share. The mod's files (the one beside the program, or the
-// one of the last release it unpacked) and how they get into a runner's mods folder, the CVM mark, the icons of
+// CarsVIMod.exe: what the two halves of the program share. The mod's files (they are
+// inside the program) and how they get into a runner's mods folder, the CVM mark, the icons of
 // the sections, and the program's entry. Copyright (c) 2026 Lqpv, see LICENSE.
 
 using System;
@@ -15,46 +15,30 @@ namespace CarsVI
     static class ModFiles
     {
         public const string DllName = "CarsVIMod.dll", Folder = "CarsVIMod";
-        static readonly string AppDir = Path.GetDirectoryName(Application.ExecutablePath);
 
-        // The folder that holds "package" with the mod's file: the program's own, or the one above it (the program
-        // run from the project's "app" folder).
-        static string Home
-        {
-            get
-            {
-                foreach (string d in new[] { AppDir, Path.GetDirectoryName(AppDir) })
-                    if (d != null && File.Exists(Path.Combine(d, "package", DllName))) return d;
-                return null;
-            }
-        }
+        // The mod's files as a package holds them; the program has each in its own resources, as "mod/<name>".
+        static readonly string[] Inside = { DllName, "version.txt", Folder + "\\CarsVIMod-Gauge.exe" };
+        static string package;
 
-        // The folder with CarsVIMod.dll and the display's files: "package" beside the program, else that of the
-        // newest release the program unpacked. null: none on this computer yet.
+        // The folder with CarsVIMod.dll and the display's program, written out of this program itself: the mod is
+        // never fetched from anywhere, and always is the one this program was made with.
         public static string Package
         {
             get
             {
-                if (Home != null) return Path.Combine(Home, "package");
-                try
+                if (package != null && Inside.All(n => File.Exists(Path.Combine(package, n)))) return package;
+                string to = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManualVI", "package");
+                foreach (string name in Inside)
                 {
-                    string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManualVI", "releases");
-                    if (Directory.Exists(root))
-                        return Directory.GetFiles(root, DllName, SearchOption.AllDirectories)
-                            .Where(f => Path.GetFileName(Path.GetDirectoryName(f)) == "package")
-                            .OrderByDescending(f => File.GetLastWriteTimeUtc(f)).Select(Path.GetDirectoryName).FirstOrDefault();
+                    byte[] own;
+                    using (var s = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("mod/" + Path.GetFileName(name)))
+                    using (var m = new MemoryStream()) { s.CopyTo(m); own = m.ToArray(); }
+                    string file = Path.Combine(to, name);
+                    if (File.Exists(file) && File.ReadAllBytes(file).SequenceEqual(own)) continue;
+                    Directory.CreateDirectory(Path.GetDirectoryName(file));
+                    File.WriteAllBytes(file, own);
                 }
-                catch { }
-                return null;
-            }
-        }
-
-        // The package that came with the program itself (a folder handed over, not a download), and its version.
-        public static string Local
-        {
-            get
-            {
-                return Home != null && File.Exists(Path.Combine(Home, "package", "version.txt")) ? Home : null;
+                return package = to;
             }
         }
 
@@ -63,7 +47,7 @@ namespace CarsVI
             try { return File.ReadAllLines(Path.Combine(package, "version.txt"))[0].Trim(); } catch { return "?"; }
         }
 
-        public static string Dll { get { return Path.Combine(Package ?? Path.Combine(AppDir, "package"), DllName); } }
+        public static string Dll { get { return Path.Combine(Package, DllName); } }
 
         // The version written beside the mod in a mods folder ("?": none).
         static string InstalledIn(string own)
@@ -124,7 +108,6 @@ namespace CarsVI
 
         static void Put(string mods, string package, bool always)
         {
-            if (package == null) throw new Exception(Czft.Two.T("ما لقيت ملفات المود (package) جنب البرنامج: ركّب المود من الصفحة الرئيسية أول", "The mod's files (package) were not found beside the app: install the mod from the main page first"));
             string dll = Path.Combine(package, DllName), target = Path.Combine(mods, DllName), own = Path.Combine(mods, Folder);
             Directory.CreateDirectory(own);
             string oldCars = Path.Combine(mods, "carloader"), cars = Path.Combine(own, "cars");
